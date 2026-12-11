@@ -39,7 +39,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.google.android.filament.ColorGrading
 import com.google.android.filament.Engine
+import com.google.android.filament.ToneMapper
 import kotlin.math.sqrt
 import io.github.sceneview.Scene
 import io.github.sceneview.collision.HitResult
@@ -55,6 +57,7 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberView
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.max
@@ -236,6 +239,8 @@ private class SceneRig(
     /** Não nulo quando o modelo tem animações glTF (esqueleto); nulo = animação procedural. */
     val clips: MascotClipPlayer?,
     val root: RootProbe,
+    /** Modelo toon (unlit + contorno `contorno_*`): a cor sai exatamente da rampa, sem luz e sem tone mapping. */
+    val toon: Boolean,
 )
 
 private class TouchState {
@@ -260,8 +265,13 @@ private fun MascotScene(
     val context = LocalContext.current
     // A ordem importa: o que é declarado depois é destruído antes (nós antes do Engine).
     val engine = rememberEngine()
+    // Materiais toon são unlit: a luz não os afeta, mas o SceneView liga o tone mapper FILMIC por padrão, que mudaria as
+    // cores da rampa. Para toon usamos tone mapping linear. Declarado ANTES da View para ser destruído DEPOIS dela.
+    val toonGrading = remember(engine) { ColorGrading.Builder().toneMapper(ToneMapper.Linear()).build(engine) }
+    DisposableEffect(toonGrading) { onDispose { runCatching { engine.destroyColorGrading(toonGrading) } } }
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
+    val view = rememberView(engine)
     // Ambiente (IBL "neutral") é o padrão do SceneView: é criado pelo próprio Scene (isOpaque = false).
     val cameraNode = rememberCameraNode(engine) {
         focalLength = MascotStage.FOCAL_MM
@@ -302,7 +312,8 @@ private fun MascotScene(
                 }
             }
             val player = if (clipMap.containsKey(MascotClipNames.IDLE)) MascotClipPlayer(clipMap) else null
-            SceneRig(pivot, model, eyes, player, RootProbe(engine, asset.getFirstEntityByName("raiz"), s))
+            SceneRig(pivot, model, eyes, player, RootProbe(engine, asset.getFirstEntityByName("raiz"), s),
+                toon = asset.getFirstEntityByName("contorno_corpo") != 0)
         } catch (e: Throwable) {
             null
         }
@@ -316,6 +327,9 @@ private fun MascotScene(
             runCatching { rig?.pivot?.destroy() }
         }
     }
+
+    val isToon = rig?.toon == true
+    SideEffect { if (isToon && view.colorGrading !== toonGrading) view.colorGrading = toonGrading }
 
     val childNodes = remember(rig) { rig?.let { listOf(it.pivot) } ?: emptyList() }
     val animator = remember(rig) { MascotAnimator() }
@@ -428,6 +442,7 @@ private fun MascotScene(
                 engine = engine,
                 modelLoader = modelLoader,
                 environmentLoader = environmentLoader,
+                view = view,
                 isOpaque = false,
                 mainLightNode = mainLight,
                 cameraNode = cameraNode,

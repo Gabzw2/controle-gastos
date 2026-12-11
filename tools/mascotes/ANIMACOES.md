@@ -72,3 +72,55 @@ Modelos sem animações (ou "remover animações" do sistema) seguem o caminho p
 - Se o resultado da detecção ficar ruim, rode com `-v` (imprime pescoço/pés/braços/rabo e os ossos dominantes) e ajuste
   `PERFIS` no topo do `animar_blender.py`.
 - Para novos clipes, crie uma função `clip_xxx(g, H)` que devolve um `Pose` e registre em `CLIPES`.
+
+---
+
+# Fluxo toon (cartoon com contorno, materiais unlit) — `toon/esqueleto_toon.py`
+
+Os mascotes novos (`tools/mascotes/toon/<especie>.py`, veja `toon/LEIAME.md`) têm materiais `KHR_materials_unlit` com rampa
+NEAREST + UVs que codificam o sombreamento, cascos `contorno_*` (inverted hull) e membros como ilhas de malha separadas.
+Para eles use `esqueleto_toon.py` (o `animar_blender.py` continua sendo o do pipeline SDF antigo e fornece os clipes base).
+
+```bash
+/tmp/bvenv/bin/python tools/mascotes/toon/esqueleto_toon.py /tmp/toon_pato /tmp/toon_dragao ... -o /tmp/mascotes_anim   # (uma pasta por vez)
+/tmp/bvenv/bin/python tools/mascotes/toon/esqueleto_toon.py ENTRADA/gato_mago.glb -o /tmp/gato_mago.glb -v             # -v: ilhas, juntas, ossos dominantes
+# prévias (GIF 320 px / folha de N quadros), emulando o celular (emissão pura + culling): um processo Blender por vez
+/tmp/bvenv/bin/python tools/mascotes/toon/previa_anim_toon.py /tmp/gato_mago.glb -o /tmp/toon_anim --gif --clipes idle,feliz
+/tmp/bvenv/bin/python tools/mascotes/toon/previa_anim_toon.py /tmp/gato_mago.glb -o /tmp/toon_anim --folha 8 --tam 320
+cp /tmp/mascotes_anim/*.glb app/src/main/assets/mascotes/
+```
+
+Perfil por espécie = prefixo do arquivo (`PERFIS` no topo do script; `--perfil` força; `psicopato` usa o do pato).
+
+## Como funciona
+1. **Ilhas**: vértices coincidentes são soldados (o glb divide vértices por UV) e a malha do corpo é separada em ilhas.
+   Pés = ilhas baixas laterais; asas/braços = maior ilha lateral por lado (|x| >= 0,11 H); aletas (dragão) = ilha lateral
+   atrás do tronco; rabo = ilha alongada atrás do tronco; orelhas = ilhas laterais pequenas na altura da cabeça.
+   Pescoço = estreitamento da largura entre tronco e cabeça (só vira 1-2 ossos se for de fato um pescoço, no máx. 0,24 H).
+2. **Esqueleto**: `raiz > quadril > tronco > [pescoco, pescoco2] > cabeca`, `tronco > asa_e/asa_d (+asa2_*)`,
+   `tronco > aleta_e/aleta_d (+aleta2_*)`, `raiz > pe_e/pe_d`, `quadril > rabo [> rabo2]`, `cabeca > orelha_e/orelha_d`.
+   Slime: `raiz > corpo > topo`. Ossos que não são achados na geometria simplesmente não existem.
+3. **Pesos por posição** (sem "automatic weights": a malha tem partes sobrepostas): coluna por altura com transições
+   suaves; ilhas de membro seguem o osso do membro (mistura com a coluna perto da junta); ilhas pequenas encostadas num
+   membro (garras, dedos da asa) seguem o membro. Máx. 4 influências, quantizado em ubyte.
+4. **Contornos**: `contorno_corpo` (e de acessórios colados no corpo) copia os pesos por proximidade da ilha do corpo mais
+   próxima; contorno de acessório rígido vai para o mesmo osso do acessório (chapéu/faca/coroa -> `cabeca`; objetos na mão
+   colados no braço seguem o braço). Olhos `olho_e/olho_d` filhos de `cabeca` (`topo` no slime) com nome e origem mantidos.
+5. **Clipes** (mesmos nomes/durações) = clipes base do `animar_blender.py` + `adaptar()`: amplitudes por espécie, pescoço
+   com atraso em cadeia (cabeça balança), rabo/ponta de asa/orelhas com follow-through (mola + inércia do pulo), braços em
+   T-pose abaixados pelo ângulo de repouso (o `acenar` levanta o braço certo), aletas que batem no `feliz`,
+   slime com squash & stretch exagerado e topo gelatinoso. Todos os clipes têm os mesmos canais de todos os ossos.
+6. **Export**: o Blender só fornece geometria + pele + animações; **materiais, textura, sampler NEAREST e imagem da rampa
+   são copiados do glb de entrada** e conferidos no fim (nós, olhos, materiais, sampler, bytes da PNG, UVs, canais).
+   Pesos viram ubyte normalizado; orçamento < 600 KB (40 skins: 176-508 KB).
+
+## No app
+`MascotView` não precisa mudar para os clipes. Mudança feita: o SceneView 2.3.1 cria a `View` com tone mapper **FILMIC**,
+que alteraria as cores da rampa dos materiais unlit; quando o modelo tem o nó `contorno_corpo` a view usa tone mapping
+`ToneMapper.Linear`. Luz e IBL não afetam unlit (ficam, sem custo relevante); halo e sombra de contato em Compose seguem.
+
+## Fluxo final toon (pipeline único)
+`/tmp/bvenv/bin/python tools/mascotes/toon/gerar_todos.py` roda estático -> `linhas_internas.py` (linhas pretas internas
+na mesma malha, última linha da rampa, sampler NEAREST) -> `esqueleto_toon.py` (a tinta é separada, recebe pesos da ilha
+vizinha e é re-unida) -> copia para `app/src/main/assets/mascotes/` e atualiza `catalogo.json`, removendo glbs órfãos.
+Orçamento < 650 KB por skin. Detalhes em `tools/mascotes/toon/LEIAME.md`.
