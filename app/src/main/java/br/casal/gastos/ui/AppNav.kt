@@ -1,0 +1,148 @@
+package br.casal.gastos.ui
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Badge
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import br.casal.gastos.data.TransactionRepository
+import br.casal.gastos.ui.screens.EditTransactionScreen
+import br.casal.gastos.ui.screens.ReviewScreen
+import br.casal.gastos.ui.screens.SettingsScreen
+import br.casal.gastos.ui.screens.SummaryScreen
+import br.casal.gastos.ui.screens.TransactionsScreen
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+
+private object Routes {
+    const val SUMMARY = "summary"
+    const val TRANSACTIONS = "transactions"
+    const val REVIEW = "review"
+    const val SETTINGS = "settings"
+    const val EDIT = "edit?id={id}"
+    fun edit(id: String?) = if (id == null) "edit" else "edit?id=$id"
+}
+
+private data class TabItem(val route: String, val label: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    TabItem(Routes.SUMMARY, "Resumo", Icons.Filled.Home),
+    TabItem(Routes.TRANSACTIONS, "Lançamentos", Icons.AutoMirrored.Filled.List),
+    TabItem(Routes.REVIEW, "A revisar", Icons.Filled.Notifications),
+    TabItem(Routes.SETTINGS, "Ajustes", Icons.Filled.Settings),
+)
+
+class RootViewModel(repository: TransactionRepository) : ViewModel() {
+    val pendingCount: StateFlow<Int> = repository.observePendingCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+}
+
+@Composable
+fun AppNav() {
+    val navController = rememberNavController()
+    val rootVm = containerViewModel { RootViewModel(it.repository) }
+    val pendingCount by rootVm.pendingCount.collectAsStateWithLifecycle()
+
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val destination = backStackEntry?.destination
+    val showTabs = tabs.any { tab -> destination?.hierarchy?.any { it.route == tab.route } == true }
+    val showFab = destination?.route == Routes.SUMMARY || destination?.route == Routes.TRANSACTIONS
+
+    Scaffold(
+        bottomBar = {
+            if (showTabs) {
+                NavigationBar {
+                    tabs.forEach { tab ->
+                        val selected = destination?.hierarchy?.any { it.route == tab.route } == true
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = {
+                                if (tab.route == Routes.REVIEW && pendingCount > 0) {
+                                    BadgedBox(badge = { Badge { Text(pendingCount.toString()) } }) {
+                                        Icon(tab.icon, contentDescription = tab.label)
+                                    }
+                                } else {
+                                    Icon(tab.icon, contentDescription = tab.label)
+                                }
+                            },
+                            label = { Text(tab.label) },
+                        )
+                    }
+                }
+            }
+        },
+        floatingActionButton = {
+            if (showFab) {
+                FloatingActionButton(onClick = { navController.navigate(Routes.edit(null)) }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Novo lançamento")
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = Routes.SUMMARY,
+            modifier = Modifier.padding(if (showTabs) padding else PaddingValues()),
+        ) {
+            composable(Routes.SUMMARY) { SummaryScreen() }
+            composable(Routes.TRANSACTIONS) {
+                TransactionsScreen(onEdit = { id -> navController.navigate(Routes.edit(id)) })
+            }
+            composable(Routes.REVIEW) {
+                ReviewScreen(onEdit = { id -> navController.navigate(Routes.edit(id)) })
+            }
+            composable(Routes.SETTINGS) { SettingsScreen() }
+            composable(
+                route = Routes.EDIT,
+                arguments = listOf(
+                    navArgument("id") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
+            ) { entry ->
+                EditTransactionScreen(
+                    transactionId = entry.arguments?.getString("id"),
+                    onClose = { navController.popBackStack() },
+                )
+            }
+        }
+    }
+}

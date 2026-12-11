@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isMemberOf(code) {
+      return signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/households/$(code)).data.members;
+    }
+
+    match /households/{code} {
+      // só membros leem
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+
+      // criar: a casa nasce com apenas o próprio usuário como membro
+      allow create: if signedIn() && request.resource.data.members == [request.auth.uid];
+
+      // membros editam; quem não é membro só pode entrar adicionando o próprio uid
+      allow update: if signedIn() && (
+        request.auth.uid in resource.data.members
+        || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+          && request.resource.data.members.hasAll(resource.data.members)
+          && request.resource.data.members.hasOnly(resource.data.members.concat([request.auth.uid]))
+        )
+      );
+
+      allow delete: if false;
+
+      match /transactions/{id} {
+        allow read, write: if isMemberOf(code);
+      }
+    }
+  }
+}
