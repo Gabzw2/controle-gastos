@@ -2,6 +2,7 @@ package br.casal.gastos.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,14 +35,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
+import br.casal.gastos.mascot.AuraCor
+import br.casal.gastos.mascot.AuraTipo
+import br.casal.gastos.mascot.MascotAura
 import br.casal.gastos.mascot.MascotCatalog
 import br.casal.gastos.mascot.MascotMood
 import br.casal.gastos.mascot.MascotSkin
@@ -62,6 +70,9 @@ fun MascotScreen(onBack: () -> Unit) {
             MascotCatalog.findSpecies(catalog, previewFile)?.id ?: catalog.firstOrNull()?.id,
         )
     }
+
+    var savedAura by remember { mutableStateOf(prefs.mascotAuraValue) }
+    var previewAura by remember { mutableStateOf(savedAura) }
 
     val species = catalog.firstOrNull { it.id == speciesId }
     val previewSkin = MascotCatalog.findSkin(catalog, previewFile)
@@ -101,6 +112,7 @@ fun MascotScreen(onBack: () -> Unit) {
                         fallbackEmoji = MascotCatalog.emojiFor(species?.id),
                         modifier = Modifier.fillMaxWidth().height(260.dp),
                         mood = MascotMood.HAPPY,
+                        aura = previewAura,
                     )
                     Text(
                         "Toque para pular · arraste para girar",
@@ -155,18 +167,27 @@ fun MascotScreen(onBack: () -> Unit) {
                 }
             }
 
-            val canChoose = previewFile != null && previewFile != savedFile
+            AuraSection(
+                aura = previewAura,
+                savedAura = savedAura,
+                onChange = { previewAura = it },
+            )
+
+            val fileChanged = previewFile != null && previewFile != savedFile
+            val canChoose = fileChanged || previewAura != savedAura
             Button(
                 onClick = {
                     previewFile?.let {
                         prefs.mascotFile = it
                         savedFile = it
                     }
+                    prefs.mascotAuraValue = previewAura
+                    savedAura = previewAura
                 },
                 enabled = canChoose,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(if (canChoose || previewFile == null) "Escolher este mascote" else "Este é o seu mascote")
+                Text(if (canChoose || previewFile == null) "Escolher este mascote e aura" else "Este é o seu mascote")
             }
         }
     }
@@ -212,6 +233,91 @@ private fun SkinCell(
             if (current) {
                 Text("atual", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
+        }
+    }
+}
+
+/** Seção "Aura": tipos em chips (com emoji) e grade de bolinhas de cor; a pré-visualização do topo reflete na hora. */
+@Composable
+private fun AuraSection(
+    aura: MascotAura,
+    savedAura: MascotAura,
+    onChange: (MascotAura) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Aura", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            if (aura.isNone) "Sem aura" else "${aura.tipo.rotulo} · ${aura.cor.rotulo}" +
+                if (aura == savedAura) " (atual)" else "",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AuraTipo.entries.forEach { tipo ->
+                FilterChip(
+                    selected = tipo == aura.tipo,
+                    onClick = { onChange(aura.copy(tipo = tipo)) },
+                    label = { Text("${tipo.emoji} ${tipo.rotulo}") },
+                )
+            }
+        }
+        val enabled = !aura.isNone
+        AuraCor.entries.chunked(5).forEach { rowCores ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowCores.forEach { cor ->
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        AuraSwatch(
+                            cor = cor,
+                            selected = enabled && cor == aura.cor,
+                            enabled = enabled,
+                            onClick = {
+                                // escolher uma cor com "Nenhuma" ativa liga o Brilho
+                                val tipo = if (aura.isNone) AuraTipo.BRILHO else aura.tipo
+                                onChange(MascotAura(tipo, cor))
+                            },
+                        )
+                    }
+                }
+                repeat(5 - rowCores.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** Bolinha de cor da aura; o Arco-íris é um gradiente circular. */
+@Composable
+private fun AuraSwatch(cor: AuraCor, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val fill = if (cor.rainbow) {
+        Brush.sweepGradient(AuraCor.SWATCH_RAINBOW.map { Color(it) })
+    } else {
+        Brush.linearGradient(listOf(Color(cor.glow), Color(cor.main)))
+    }
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .clip(CircleShape)
+            .background(fill, CircleShape)
+            .border(
+                width = if (selected) 3.dp else 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else outline,
+                shape = CircleShape,
+            )
+            .semantics { contentDescription = "Cor ${cor.rotulo}" }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Text(
+                "✓",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (cor == AuraCor.BRANCO || cor == AuraCor.PRATA || cor == AuraCor.AMARELO) Color(0xFF263238) else Color.White,
+            )
         }
     }
 }

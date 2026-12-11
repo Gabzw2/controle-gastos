@@ -74,7 +74,11 @@ fun MascotAgentCard(
     val catalog = remember { MascotCatalog.load(context) }
 
     var file by remember { mutableStateOf(prefs.mascotFile) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { file = prefs.mascotFile }
+    var aura by remember { mutableStateOf(prefs.mascotAuraValue) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        file = prefs.mascotFile
+        aura = prefs.mascotAuraValue
+    }
 
     val skin = MascotCatalog.resolve(catalog, file)
     var tipSeed by remember { mutableIntStateOf(Random.nextInt(1000)) }
@@ -101,6 +105,8 @@ fun MascotAgentCard(
                 modifier = Modifier.size(120.dp),
                 mood = mood,
                 onTap = { tipSeed++ },
+                aura = aura,
+                compactAura = true,
             )
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 SpeechBubble(

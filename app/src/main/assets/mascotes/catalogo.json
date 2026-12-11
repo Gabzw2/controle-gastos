@@ -127,6 +127,13 @@
           "descricao": "Vigia suas dívidas na escuridão.",
           "personalidade": "sombrio",
           "arquivo": "mascotes/dragao_sombrio.glb"
+        },
+        {
+          "id": "negro",
+          "nome": "Dragão Negro",
+          "descricao": "Dorme em cima do cofre e só acorda pra cortar gasto.",
+          "personalidade": "sombrio",
+          "arquivo": "mascotes/dragao_negro.glb"
         }
       ]
     },

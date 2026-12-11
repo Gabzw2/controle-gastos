@@ -1,0 +1,186 @@
+package br.casal.gastos.mascot
+
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+/*
+ * Modelo das "auras" dos mascotes. Lógica pura (sem Android/Compose) para ser testada na JVM.
+ * Cores são ARGB (Int, 0xAARRGGBB); a camada Compose converte com Color(argb).
+ */
+
+/** Tipo de efeito da aura. [emoji] e [rotulo] são usados nos chips da tela Mascote. */
+enum class AuraTipo(val rotulo: String, val emoji: String) {
+    NENHUMA("Nenhuma", "🚫"),
+
+    /** Halo pulsante suave. */
+    BRILHO("Brilho", "✨"),
+
+    /** Labaredas estilizadas subindo atrás do mascote. */
+    CHAMA("Chama", "🔥"),
+
+    /** Partículas que sobem e piscam. */
+    FAISCAS("Faíscas", "🎇"),
+
+    /** Raios elétricos em zigue-zague, esporádicos. */
+    RAIOS("Raios", "⚡"),
+
+    /** Estrelinhas orbitando em elipse. */
+    ESTRELAS("Estrelas", "⭐"),
+
+    /** Bolhas subindo. */
+    BOLHAS("Bolhas", "🫧"),
+
+    /** Fumaça sombria espiralando. */
+    FUMACA("Fumaça", "🌫️"),
+}
+
+/**
+ * Cor da aura: principal ([main]), de brilho (mais clara, [glow]) e de borda ([edge], contorno fino).
+ * Em [dark] (Preto) o corpo da aura é escuro e a borda é clara para aparecer no fundo escuro.
+ * Em [rainbow] as três cores giram no matiz com o tempo (e com a "fase" de cada partícula).
+ * Para as demais cores, a borda é um tom mais fechado, que aparece no tema claro.
+ */
+enum class AuraCor(
+    val rotulo: String,
+    val main: Int,
+    val glow: Int,
+    val edge: Int,
+    val dark: Boolean = false,
+    val rainbow: Boolean = false,
+) {
+    VERMELHO("Vermelho", 0xFFE53935.toInt(), 0xFFFF8A80.toInt(), 0xFFB71C1C.toInt()),
+    LARANJA("Laranja", 0xFFFB8C00.toInt(), 0xFFFFC27A.toInt(), 0xFFE65100.toInt()),
+    AMARELO("Amarelo", 0xFFFBC02D.toInt(), 0xFFFFF176.toInt(), 0xFFF57F17.toInt()),
+    VERDE("Verde", 0xFF43A047.toInt(), 0xFF8BE59B.toInt(), 0xFF2E7D32.toInt()),
+    CIANO("Ciano", 0xFF00ACC1.toInt(), 0xFF7FE3F0.toInt(), 0xFF00838F.toInt()),
+    AZUL("Azul", 0xFF1E88E5.toInt(), 0xFF82B8FF.toInt(), 0xFF1565C0.toInt()),
+    ROXO("Roxo", 0xFF8E4EC6.toInt(), 0xFFCBA0F5.toInt(), 0xFF5E2CA5.toInt()),
+    ROSA("Rosa", 0xFFEC407A.toInt(), 0xFFFF9EC4.toInt(), 0xFFC2185B.toInt()),
+    BRANCO("Branco", 0xFFF4F6FA.toInt(), 0xFFFFFFFF.toInt(), 0xFF8FA3B5.toInt()),
+    PRETO("Preto", 0xFF2A2A38.toInt(), 0xFF8C8CB0.toInt(), 0xFFD8D8EE.toInt(), dark = true),
+    DOURADO("Dourado", 0xFFE2A82B.toInt(), 0xFFFFE08A.toInt(), 0xFF9C6B0A.toInt()),
+    PRATA("Prata", 0xFFB4BFCC.toInt(), 0xFFF1F4F8.toInt(), 0xFF6F8296.toInt()),
+    ARCO_IRIS("Arco-íris", 0xFFE53935.toInt(), 0xFFFFB3C0.toInt(), 0xFFB71C1C.toInt(), rainbow = true),
+    ;
+
+    /** Cor principal no instante [t] (s); [phase] 0..1 desloca o matiz do Arco-íris (ex.: por partícula). */
+    fun mainAt(t: Float, phase: Float = 0f): Int =
+        if (rainbow) AuraColors.rainbowArgb(t, phase, saturation = 0.78f, value = 0.95f) else main
+
+    /** Cor de brilho (mais clara) no instante [t]. */
+    fun glowAt(t: Float, phase: Float = 0f): Int =
+        if (rainbow) AuraColors.rainbowArgb(t, phase, saturation = 0.42f, value = 1f) else glow
+
+    /** Cor de borda no instante [t]. */
+    fun edgeAt(t: Float, phase: Float = 0f): Int =
+        if (rainbow) AuraColors.rainbowArgb(t, phase, saturation = 0.9f, value = 0.72f) else edge
+
+    companion object {
+        /** Cores varridas pelo gradiente da bolinha "Arco-íris" na tela de escolha. */
+        val SWATCH_RAINBOW: IntArray = IntArray(7) { i ->
+            AuraColors.hsvToArgb(i * 360f / 6f, 0.80f, 0.95f)
+        }
+    }
+}
+
+object AuraColors {
+    /** Segundos para o Arco-íris dar uma volta completa no matiz. */
+    const val RAINBOW_PERIOD_S = 6f
+
+    /** Matiz (0..360) do Arco-íris no instante [t] (s), com [phase] (0..1 = volta inteira) de deslocamento. */
+    fun rainbowHue(t: Float, phase: Float = 0f): Float {
+        val h = (t / RAINBOW_PERIOD_S + phase) * 360f
+        val m = h % 360f
+        return if (m < 0f) m + 360f else m
+    }
+
+    fun rainbowArgb(t: Float, phase: Float = 0f, saturation: Float = 0.78f, value: Float = 0.95f): Int =
+        hsvToArgb(rainbowHue(t, phase), saturation, value)
+
+    /** HSV (h em graus 0..360, s e v em 0..1) -> ARGB opaco. */
+    fun hsvToArgb(h: Float, s: Float, v: Float): Int {
+        val hh = ((h % 360f) + 360f) % 360f / 60f
+        val i = floor(hh).toInt()
+        val f = hh - i
+        val p = v * (1f - s)
+        val q = v * (1f - s * f)
+        val u = v * (1f - s * (1f - f))
+        val (r, g, b) = when (i % 6) {
+            0 -> Triple(v, u, p)
+            1 -> Triple(q, v, p)
+            2 -> Triple(p, v, u)
+            3 -> Triple(p, q, v)
+            4 -> Triple(u, p, v)
+            else -> Triple(v, p, q)
+        }
+        return (0xFF shl 24) or (to255(r) shl 16) or (to255(g) shl 8) or to255(b)
+    }
+
+    private fun to255(x: Float): Int = (x.coerceIn(0f, 1f) * 255f).roundToInt()
+
+    /** Componentes (0..255) do ARGB, para testes e para misturas. */
+    fun red(argb: Int) = (argb shr 16) and 0xFF
+    fun green(argb: Int) = (argb shr 8) and 0xFF
+    fun blue(argb: Int) = argb and 0xFF
+
+    /** Distância cromática simples (0..765) entre duas cores ARGB. */
+    fun distance(a: Int, b: Int): Int =
+        abs(red(a) - red(b)) + abs(green(a) - green(b)) + abs(blue(a) - blue(b))
+}
+
+/** Aura escolhida: tipo + cor. Vale para qualquer mascote. */
+data class MascotAura(val tipo: AuraTipo, val cor: AuraCor) {
+    /** "TIPO:COR" (nomes dos enums), ex.: "BRILHO:DOURADO". */
+    fun serialize(): String = "${tipo.name}:${cor.name}"
+
+    val isNone: Boolean get() = tipo == AuraTipo.NENHUMA
+
+    companion object {
+        val DEFAULT = MascotAura(AuraTipo.BRILHO, AuraCor.DOURADO)
+
+        /** Lê "TIPO:COR" (sem diferenciar maiúsculas); null, vazio ou qualquer parte inválida -> [DEFAULT]. */
+        fun parse(raw: String?): MascotAura {
+            if (raw.isNullOrBlank()) return DEFAULT
+            val parts = raw.trim().split(':')
+            if (parts.size != 2) return DEFAULT
+            val tipo = AuraTipo.entries.firstOrNull { it.name.equals(parts[0].trim(), ignoreCase = true) }
+                ?: return DEFAULT
+            val cor = AuraCor.entries.firstOrNull { it.name.equals(parts[1].trim(), ignoreCase = true) }
+                ?: return DEFAULT
+            return MascotAura(tipo, cor)
+        }
+    }
+}
+
+/** Intensidade (força/opacidade) e velocidade da aura, derivadas do humor do mês. */
+data class AuraDynamics(val intensity: Float, val speed: Float) {
+    companion object {
+        fun forMood(mood: MascotMood): AuraDynamics = when (mood) {
+            MascotMood.HAPPY -> AuraDynamics(1.2f, 1.35f)
+            MascotMood.NEUTRAL -> AuraDynamics(0.9f, 1.0f)
+            MascotMood.ATTENTION -> AuraDynamics(1.0f, 1.15f)
+            MascotMood.SAD -> AuraDynamics(0.5f, 0.6f)
+        }
+    }
+}
+
+/**
+ * "Pulso" da aura: [trigger] (pode ser chamado de qualquer lugar, ex.: no toque/pulo do mascote) faz a aura
+ * dar um clarão e crescer por instantes. A camada consome o pedido uma vez por quadro.
+ */
+class AuraPulse {
+    @Volatile
+    private var pending = 0f
+
+    fun trigger(strength: Float = 1f) {
+        if (strength > pending) pending = strength
+    }
+
+    /** Devolve a força pendente e zera. */
+    fun consume(): Float {
+        val p = pending
+        pending = 0f
+        return p
+    }
+}

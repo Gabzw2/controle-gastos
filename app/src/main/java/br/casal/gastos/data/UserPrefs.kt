@@ -2,6 +2,7 @@ package br.casal.gastos.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import br.casal.gastos.mascot.MascotAura
 
 class UserPrefs(context: Context) {
     private val prefs: SharedPreferences =
@@ -30,10 +31,29 @@ class UserPrefs(context: Context) {
             else prefs.edit().putString(KEY_MASCOT, value).apply()
         }
 
+    /**
+     * Aura do mascote serializada como "TIPO:COR" (ex.: "BRILHO:DOURADO"); null = nunca escolhida (padrão
+     * [MascotAura.DEFAULT], BRILHO:Dourado). Vale para qualquer mascote.
+     */
+    var mascotAura: String?
+        get() = prefs.getString(KEY_MASCOT_AURA, null)
+        set(value) {
+            if (value == null) prefs.edit().remove(KEY_MASCOT_AURA).apply()
+            else prefs.edit().putString(KEY_MASCOT_AURA, value).apply()
+        }
+
+    /** Aura já interpretada; valor ausente ou inválido vira o padrão. */
+    var mascotAuraValue: MascotAura
+        get() = MascotAura.parse(mascotAura)
+        set(value) {
+            mascotAura = value.serialize()
+        }
+
     private companion object {
         const val KEY_PERSON = "person_name"
         const val KEY_CAPTURE = "capture_enabled"
         const val KEY_HOUSEHOLD = "household_code"
         const val KEY_MASCOT = "mascot_file"
+        const val KEY_MASCOT_AURA = "mascot_aura"
     }
 }

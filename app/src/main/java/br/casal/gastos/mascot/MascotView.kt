@@ -87,6 +87,8 @@ fun rememberReducedMotion(): Boolean {
  * - Em ambos: piscadas (nós "olho_e"/"olho_d"), arrastar na horizontal gira, com inércia e volta suave.
  * - [mood] muda o temperamento do idle. Troca de [file]: o atual encolhe com giro e o novo aparece com pop.
  * - Respeita "remover animações" do sistema e pausa quando está fora da tela / app em segundo plano.
+ * - [aura] (opcional): aura em Compose desenhada atrás do mascote ([MascotAuraLayer]); dá um pulso ao toque/pulo.
+ *   [auraPulse] permite disparar o pulso de fora; [compactAura] usa a versão menor (menos partículas).
  *
  * Se o arquivo não existir ou o modelo falhar ao carregar, mostra um emoji.
  * Cuidado: cada MascotView cria um Engine do Filament; use no máximo 1 ou 2 por tela.
@@ -99,6 +101,9 @@ fun MascotView(
     mood: MascotMood = MascotMood.NEUTRAL,
     interactive: Boolean = true,
     onTap: (() -> Unit)? = null,
+    aura: MascotAura? = null,
+    auraPulse: AuraPulse? = null,
+    compactAura: Boolean = false,
 ) {
     val context = LocalContext.current
     val reduced = rememberReducedMotion()
@@ -129,7 +134,7 @@ fun MascotView(
     var failed by remember(current) { mutableStateOf(false) }
 
     if (current == null || !available || failed) {
-        MascotFallback(fallbackEmoji, reduced, modifier)
+        MascotFallback(fallbackEmoji, reduced, modifier, aura, mood, auraPulse, compactAura)
     } else {
         // key(current): destrói o Engine anterior por completo ao trocar de modelo.
         key(current) {
@@ -141,6 +146,9 @@ fun MascotView(
                 exiting = exiting,
                 reducedMotion = reduced,
                 onTap = onTap,
+                aura = aura,
+                auraPulse = auraPulse,
+                compactAura = compactAura,
                 onError = { failed = true },
             )
         }
@@ -148,7 +156,15 @@ fun MascotView(
 }
 
 @Composable
-private fun MascotFallback(emoji: String, reduced: Boolean, modifier: Modifier) {
+private fun MascotFallback(
+    emoji: String,
+    reduced: Boolean,
+    modifier: Modifier,
+    aura: MascotAura?,
+    mood: MascotMood,
+    auraPulse: AuraPulse?,
+    compactAura: Boolean,
+) {
     val transition = rememberInfiniteTransition(label = "mascotFallback")
     val breath by transition.animateFloat(
         initialValue = 1f,
@@ -157,6 +173,16 @@ private fun MascotFallback(emoji: String, reduced: Boolean, modifier: Modifier) 
         label = "breath",
     )
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        if (aura != null) {
+            MascotAuraLayer(
+                aura = aura,
+                modifier = Modifier.fillMaxSize(),
+                mood = mood,
+                pulse = auraPulse,
+                compact = compactAura,
+                reducedMotion = reduced,
+            )
+        }
         Text(
             text = emoji,
             fontSize = 56.sp,
@@ -260,6 +286,9 @@ private fun MascotScene(
     exiting: Boolean,
     reducedMotion: Boolean,
     onTap: (() -> Unit)?,
+    aura: MascotAura?,
+    auraPulse: AuraPulse?,
+    compactAura: Boolean,
     onError: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -350,7 +379,11 @@ private fun MascotScene(
     // sombra de contato: encolhe/clareia quando o mascote pula
     val shadowLift = remember { mutableFloatStateOf(0f) }
     val shadowWidth = remember { mutableFloatStateOf(1f) }
+    // pulso da aura (toque e início de pulo) e última elevação vista (para detectar o início do pulo)
+    val pulse = auraPulse ?: remember { AuraPulse() }
+    val lastLift = remember { floatArrayOf(0f) }
     val haloColor = MaterialTheme.colorScheme.primary
+    val auraOn = aura != null && !aura.isNone
     val slop = remember { ViewConfiguration.get(context).scaledTouchSlop.toFloat() }
     val touch = remember { TouchState() }
 
@@ -382,6 +415,7 @@ private fun MascotScene(
                         e.eventTime - e.downTime < TAP_TIMEOUT_MS
                     ) {
                         animator.tap()
+                        pulse.trigger(1f)
                         rig?.clips?.tap()
                         onTap?.invoke()
                     }
@@ -402,18 +436,20 @@ private fun MascotScene(
                 visible = c.isAttached && b.bottom > 0f && b.top < screenHeightPx && b.width > 0f
             }
             .drawBehind {
-                // halo suave atrás do mascote
-                val center = Offset(size.width / 2f, size.height * 0.52f)
-                val r = minOf(size.width, size.height) * 0.62f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(haloColor.copy(alpha = 0.20f), haloColor.copy(alpha = 0.07f), Color.Transparent),
-                        center = center,
+                // halo suave atrás do mascote (some quando há aura, que traz o próprio halo colorido)
+                if (!auraOn) {
+                    val center = Offset(size.width / 2f, size.height * 0.52f)
+                    val r = minOf(size.width, size.height) * 0.62f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(haloColor.copy(alpha = 0.20f), haloColor.copy(alpha = 0.07f), Color.Transparent),
+                            center = center,
+                            radius = r,
+                        ),
                         radius = r,
-                    ),
-                    radius = r,
-                    center = center,
-                )
+                        center = center,
+                    )
+                }
                 // sombra de contato (elipse) no chão
                 val lift = shadowLift.floatValue
                 val k = 1f / (1f + lift * 2.4f)
@@ -436,6 +472,19 @@ private fun MascotScene(
                 }
             },
     ) {
+        if (aura != null && rig != null) {
+            // atrás do Scene: o SurfaceView transparente do SceneView fica por cima de tudo que é Compose
+            MascotAuraLayer(
+                aura = aura,
+                modifier = Modifier.fillMaxSize(),
+                mood = mood,
+                pulse = pulse,
+                lift = { shadowLift.floatValue },
+                compact = compactAura,
+                active = visible && !exiting,
+                reducedMotion = reducedMotion,
+            )
+        }
         if (rig != null) {
             Scene(
                 modifier = Modifier.fillMaxSize(),
@@ -479,6 +528,8 @@ private fun MascotScene(
                         width *= rig.root.widthScale()
                     }
                     rig.eyes.apply(pose.eyeScaleY)
+                    if (lift > AURA_JUMP_LIFT && lastLift[0] <= AURA_JUMP_LIFT) pulse.trigger(0.6f)
+                    lastLift[0] = lift
                     if (abs(shadowLift.floatValue - lift) > 0.002f) shadowLift.floatValue = lift
                     if (abs(shadowWidth.floatValue - width) > 0.004f) shadowWidth.floatValue = width
                 },
@@ -489,3 +540,6 @@ private fun MascotScene(
 
 private const val DEG_PER_PX = 0.45f
 private const val TAP_TIMEOUT_MS = 350L
+
+/** Elevação (unidades do mundo) a partir da qual contamos um pulo para dar o pulso da aura. */
+private const val AURA_JUMP_LIFT = 0.10f

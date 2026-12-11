@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dragão (filhote chibi de RPG) em 3D toon, 5 skins, por script (Blender como módulo `bpy`).
+"""Dragão (filhote chibi de RPG) em 3D toon, 6 skins, por script (Blender como módulo `bpy`).
 
 Uso:  /tmp/bvenv/bin/python dragao.py -o DIR [--skin ID] [-v]     -> DIR/dragao_<skin>.glb
 
@@ -47,7 +47,15 @@ SKINS = {
     "sombrio": dict(
         pele="6B4AA2", barriga="AE93DB", barriga2="9479CB", focinho="9A80CF", chifre="E9E0F7", asa="4A3280",
         osso="2B1D49", espinho="D3C7EC", rubor="A55CB8", iris="FFE23A", chama="9B5BFF", chama2="EBCBFF"),
+    # preto-azulado: a base (faixa clara da rampa) já é azul-escuro legível sobre o contorno preto; as sombras
+    # ficam azul-marinho e o brilho vira cinza-azulado/petróleo (BRILHO_CUSTOM), para não virar mancha preta.
+    "negro": dict(
+        pele="2C4058", barriga="7C8898", barriga2="66727F", focinho="3B5370", chifre="EADFC6", asa="741525",
+        osso="223049", espinho="C9BFA6", rubor="B04462", iris="FF2438", chama="C2307A", chama2="FF8A86"),
 }
+# brilho próprio por skin (faixa mais clara da rampa) em vez do "base clareado 42%"
+BRILHO_CUSTOM = {"negro": {"pele": "5C93A8", "barriga": "B4C2D0", "barriga2": "A0AEBE", "focinho": "6BA3B8",
+                           "asa": "B02A44", "osso": "4D7A92", "rubor": "D4708A"}}
 
 
 def hexrgb(h):
@@ -58,7 +66,7 @@ def mul(c, f):
     return tuple(max(0, min(255, round(c[i] * f[i]))) for i in range(3))
 
 
-TINTAS = {"tesouro": ((0.86, 0.66, 0.74), (0.66, 0.44, 0.58)), "fogo": ((0.80, 0.62, 0.78), (0.58, 0.40, 0.62))}
+TINTAS = {"negro": ((0.62, 0.70, 0.88), (0.36, 0.42, 0.66)), "tesouro": ((0.86, 0.66, 0.74), (0.66, 0.44, 0.58)), "fogo": ((0.80, 0.62, 0.78), (0.58, 0.40, 0.62))}
 SKIN_ATUAL = None
 
 
@@ -67,6 +75,7 @@ def linha_rampa(nome, hexa):
     if nome in PLANAS:
         return (base,) * 4
     brilho = tuple(round(base[i] + (255 - base[i]) * 0.42) for i in range(3)) if nome in BRILHO else base
+    brilho = hexrgb(BRILHO_CUSTOM.get(SKIN_ATUAL, {}).get(nome, "")) if nome in BRILHO_CUSTOM.get(SKIN_ATUAL, {}) else brilho
     sm, fm = TINTAS.get(SKIN_ATUAL, (SOMBRA_MUL, FUNDA_MUL))
     return (mul(base, fm), mul(base, sm), base, brilho)
 
@@ -742,13 +751,25 @@ def acc_tesouro(partes, add, maos, tp, bvh):
 
 def acc_sombrio(partes, add, maos, tp, bvh):
     c = maos[-1] + Vector((-0.01, 0.02, 0.06))
-    fogueira(add, "acc_mao", tuple(c), 1.0, R("chama"), R("chama2"))
+    fogueira(add, "acc_mao", tuple(c), 1.2, R("chama"), R("chama2"))
     # colar de espinhos
     for k in range(7):
         a = math.radians(-70 + k * 23.3)
         pos = (0.14 * math.sin(a), 0.47, 0.115 * math.cos(a) + 0.015)
         d = (math.sin(a) * 0.9, -0.3, math.cos(a) * 0.9 + 0.2)
         add("acc_corpo", espinho("colar", pos, d, 0.055, 0.020, R("espinho")), 0.006)
+
+
+def acc_negro(partes, add, maos, tp, bvh):
+    # brasa roxa-avermelhada na mão (maior que a do sombrio; as narinas ficam limpas, a chama lá virava "espeto" no focinho)
+    c = maos[-1] + Vector((-0.01, 0.02, 0.06))
+    fogueira(add, "acc_mao", tuple(c), 1.2, R("chama"), R("chama2"))
+    # gola de placas na nuca/peito: pontas curtas ao redor do pescoço
+    for k in range(9):
+        a = math.radians(-100 + k * 25)
+        pos = (0.15 * math.sin(a), 0.468, 0.12 * math.cos(a) + 0.012)
+        d = (math.sin(a) * 0.9, -0.15, math.cos(a) * 0.9 + 0.1)
+        add("acc_corpo", espinho("gola", pos, d, 0.045, 0.019, R("osso")), 0.006)
 
 
 # ---------------------------------------------------------------- configuração por skin
@@ -804,9 +825,18 @@ CONFIG = {
                 [0.050, 0.043, 0.031, 0.016, 0.004]),
         asa=asa_cfg(1.2, dedos=4, alt=0.07, sag=0.24), cauda=TAIL_SOMB, ponta_cauda="losango", ponta_tam=(0.17, 0.065),
         acessorios=[acc_sombrio]),
+    "negro": dict(
+        orelha=(0.09, 0.03), olho_y=0.70, boca=(0.062, 0.575, 0.010, 0.0), dorsal=(0.135, 0.036), presas=True,
+        sobrancelha=[(0.158, 0.775), (0.125, 0.762), (0.09, 0.752), (0.058, 0.738)], sobr_esp=0.011, queixo=0.06,
+        chifre=([(0.10, 0.84, 0.0), (0.128, 0.905, -0.035), (0.145, 0.97, -0.10), (0.138, 1.02, -0.19),
+                 (0.108, 1.05, -0.285), (0.07, 1.06, -0.35)],
+                [0.060, 0.053, 0.041, 0.027, 0.014, 0.003]),
+        asa=asa_cfg(1.32, dedos=4, alt=0.10, sag=0.26, abre=0.95), cauda=TAIL_SOMB, ponta_cauda="losango",
+        ponta_tam=(0.19, 0.075),
+        acessorios=[acc_negro]),
 }
 
-ESTILO_OLHO = {"classico": "normal", "fogo": "bravo", "gelo": "calmo", "tesouro": "normal", "sombrio": "fenda"}
+ESTILO_OLHO = {"negro": "fenda", "classico": "normal", "fogo": "bravo", "gelo": "calmo", "tesouro": "normal", "sombrio": "fenda"}
 
 
 def criar_olhos(skin, olhos_def):
