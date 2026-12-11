@@ -13,6 +13,7 @@ import json
 import math
 import pathlib
 import struct
+import sys
 
 import bpy
 import bmesh
@@ -21,6 +22,8 @@ from mathutils.bvhtree import BVHTree
 from PIL import Image
 
 AQUI = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))
+EPICOS = ("negro", "vermelho")
 
 # ---------------------------------------------------------------- paleta
 SOMBRA_MUL = (0.76, 0.72, 0.92)
@@ -990,6 +993,9 @@ preparar_paleta_cache = None
 
 def gerar(skin, pasta, verbose=False):
     global preparar_paleta_cache
+    if skin in EPICOS:   # corpo heroico (negro, vermelho): dragao_epico.py compartilha este módulo
+        import importlib
+        return importlib.import_module("dragao_epico").gerar(sys.modules[__name__], skin, pasta, verbose)
     preparar_paleta_cache = preparar_paleta(skin)
     partes, olhos_def, cfg = construir(skin, verbose)
     saida = pathlib.Path(pasta) / f"dragao_{skin}.glb"
@@ -1004,7 +1010,7 @@ def main():
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args()
     pathlib.Path(a.saida).mkdir(parents=True, exist_ok=True)
-    for skin in ([a.skin] if a.skin else list(SKINS)):
+    for skin in ([a.skin] if a.skin else list(dict.fromkeys(list(SKINS) + list(EPICOS)))):
         arq = gerar(skin, a.saida, a.verbose)
         print(skin, json.dumps(verificar(arq), ensure_ascii=False))
 

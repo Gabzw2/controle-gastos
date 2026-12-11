@@ -134,6 +134,13 @@
           "descricao": "Dorme em cima do cofre e só acorda pra cortar gasto.",
           "personalidade": "sombrio",
           "arquivo": "mascotes/dragao_negro.glb"
+        },
+        {
+          "id": "vermelho",
+          "nome": "Dragão Vermelho",
+          "descricao": "Torra a fatura antes que ela torre você.",
+          "personalidade": "bravo",
+          "arquivo": "mascotes/dragao_vermelho.glb"
         }
       ]
     },
