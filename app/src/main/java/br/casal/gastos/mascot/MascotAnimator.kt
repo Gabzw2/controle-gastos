@@ -110,6 +110,12 @@ class MascotAnimator(private val random: Random = Random.Default) {
     /** "Remover animações" do sistema: só uma respiração mínima, sem pulos/piscadas/pop. */
     var reducedMotion: Boolean = false
 
+    /**
+     * Modelo com esqueleto e clipes glTF ("idle", "feliz"...): o movimento do corpo vem dos clipes
+     * (veja [MascotClipPlayer]); aqui ficam só entrada/saída, arrasto com inércia e o piscar.
+     */
+    var skeletal: Boolean = false
+
     /** Fase do pulo atual (útil para testes e para a sombra). */
     val phase: MascotPhase
         get() {
@@ -233,7 +239,48 @@ class MascotAnimator(private val random: Random = Random.Default) {
             exitPending = false
         }
         updateDrag(dt)
-        return if (reducedMotion) updateReduced(dt) else updateFull(dt)
+        return when {
+            reducedMotion -> updateReduced(dt)
+            skeletal -> updateSkeletal(dt)
+            else -> updateFull(dt)
+        }
+    }
+
+    // ---------------------------------------------------------------- esqueleto (clipes glTF)
+
+    private fun updateSkeletal(dt: Float): MascotPose {
+        val entering = t - enterStart < ENTER_DURATION
+        val exiting = exitStart != null
+        jump = null
+        look = null
+        tapPending = false
+        if (t >= nextBlinkAt && !exiting) {
+            blinkStart = t
+            blinkDouble = random.nextFloat() < 0.25f
+            nextBlinkAt = t + (if (blinkDouble) 0.5f else 0.2f) + random.nextFloat(2f, 6f)
+        }
+        var uniform = 1f
+        var yaw = 0f
+        if (entering) {
+            val u = (t - enterStart) / ENTER_DURATION
+            uniform *= max(MIN_SCALE, Ease.outBack(u))
+            yaw += -140f * (1f - Ease.outCubic(u))
+        }
+        exitStart?.let { es ->
+            val u = (t - es) / EXIT_DURATION
+            uniform *= max(MIN_SCALE, 1f - Ease.inBack(u))
+            yaw += 220f * Ease.inCubic(u)
+        }
+        val p = pose
+        p.offsetY = 0f
+        p.scaleX = uniform
+        p.scaleY = uniform
+        p.scaleZ = uniform
+        p.yawDeg = yaw + dragYaw
+        p.pitchDeg = 0f
+        p.rollDeg = 0f
+        p.eyeScaleY = eyeScale()
+        return p
     }
 
     // ---------------------------------------------------------------- reduzido

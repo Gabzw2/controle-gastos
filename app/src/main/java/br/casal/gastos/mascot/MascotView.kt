@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.google.android.filament.Engine
+import kotlin.math.sqrt
 import io.github.sceneview.Scene
 import io.github.sceneview.collision.HitResult
 import io.github.sceneview.math.Direction
@@ -75,8 +76,12 @@ fun rememberReducedMotion(): Boolean {
 /**
  * Mascote 3D (SceneView/Filament) com fundo transparente, halo suave e sombra de contato em Compose.
  *
- * - Idle vivo: respiração com squash & stretch, balanço, pulinhos, piscadas (nós "olho_e"/"olho_d").
- * - Toque: pulo feliz com giro de 360°. Arrastar na horizontal gira, com inércia e volta suave.
+ * - Modelos com esqueleto (glTF animations "idle", "feliz", "acenar", "triste", "atencao", "andar", gerados por
+ *   tools/mascotes/animar_blender.py): toca "idle" em loop e troca com crossfade (Animator do Filament) para "feliz"
+ *   no toque, "triste" quando [mood] é SAD e "atencao" de tempos em tempos quando há pendentes ([MascotClipPlayer]).
+ * - Modelos sem animações: animação procedural de fallback (respiração com squash & stretch, balanço, pulinhos,
+ *   toque com pulo e giro de 360°) em [MascotAnimator].
+ * - Em ambos: piscadas (nós "olho_e"/"olho_d"), arrastar na horizontal gira, com inércia e volta suave.
  * - [mood] muda o temperamento do idle. Troca de [file]: o atual encolhe com giro e o novo aparece com pop.
  * - Respeita "remover animações" do sistema e pausa quando está fora da tela / app em segundo plano.
  *
@@ -190,7 +195,48 @@ private class EyeRig(private val engine: Engine, entities: List<Int>) {
     }
 }
 
-private class SceneRig(val pivot: Node, val model: ModelNode, val eyes: EyeRig)
+/** Lê o nó "raiz" do esqueleto: quanto ele sobe (pulo) e achata (squash) para a sombra de contato acompanhar o clipe. */
+private class RootProbe(private val engine: Engine, entity: Int, private val modelScale: Float) {
+    private val inst: Int
+    private val baseY: Float
+    private val baseW: Float
+    private val buf = FloatArray(16)
+    val isEmpty: Boolean
+
+    init {
+        val tm = engine.transformManager
+        if (entity != 0 && tm.hasComponent(entity)) {
+            inst = tm.getInstance(entity)
+            tm.getTransform(inst, buf)
+            baseY = buf[13]
+            baseW = width()
+            isEmpty = false
+        } else {
+            inst = 0; baseY = 0f; baseW = 1f; isEmpty = true
+        }
+    }
+
+    private fun width() = sqrt(buf[0] * buf[0] + buf[1] * buf[1] + buf[2] * buf[2])
+
+    /** Elevação do mascote em unidades do mundo. */
+    fun lift(): Float {
+        if (isEmpty) return 0f
+        engine.transformManager.getTransform(inst, buf)
+        return (buf[13] - baseY) * modelScale
+    }
+
+    /** Largura relativa (squash & stretch) do corpo. */
+    fun widthScale(): Float = if (isEmpty || baseW <= 0f) 1f else (width() / baseW)
+}
+
+private class SceneRig(
+    val pivot: Node,
+    val model: ModelNode,
+    val eyes: EyeRig,
+    /** Não nulo quando o modelo tem animações glTF (esqueleto); nulo = animação procedural. */
+    val clips: MascotClipPlayer?,
+    val root: RootProbe,
+)
 
 private class TouchState {
     var downX = 0f
@@ -248,7 +294,15 @@ private fun MascotScene(
                 engine,
                 listOf(asset.getFirstEntityByName("olho_e"), asset.getFirstEntityByName("olho_d")),
             )
-            SceneRig(pivot, model, eyes)
+            // clipes glTF (esqueleto): nome -> (índice, duração). Sem "idle" usamos a animação procedural.
+            val filAnimator = model.animator
+            val clipMap = buildMap {
+                for (i in 0 until filAnimator.animationCount) {
+                    put(filAnimator.getAnimationName(i).orEmpty(), MascotClip(i, filAnimator.getAnimationDuration(i)))
+                }
+            }
+            val player = if (clipMap.containsKey(MascotClipNames.IDLE)) MascotClipPlayer(clipMap) else null
+            SceneRig(pivot, model, eyes, player, RootProbe(engine, asset.getFirstEntityByName("raiz"), s))
         } catch (e: Throwable) {
             null
         }
@@ -268,6 +322,8 @@ private fun MascotScene(
     SideEffect {
         animator.mood = mood
         animator.reducedMotion = reducedMotion
+        animator.skeletal = rig?.clips != null
+        rig?.clips?.let { it.mood = mood; it.reducedMotion = reducedMotion }
     }
     LaunchedEffect(exiting) { if (exiting) animator.startExit() }
 
@@ -312,6 +368,7 @@ private fun MascotScene(
                         e.eventTime - e.downTime < TAP_TIMEOUT_MS
                     ) {
                         animator.tap()
+                        rig?.clips?.tap()
                         onTap?.invoke()
                     }
                     touch.dragging = false
@@ -393,9 +450,22 @@ private fun MascotScene(
                         rotation = Rotation(pose.pitchDeg, pose.yawDeg, pose.rollDeg),
                         scale = Scale(pose.scaleX, pose.scaleY, pose.scaleZ),
                     )
+                    var lift = pose.offsetY
+                    var width = pose.scaleX
+                    rig.clips?.let { player ->
+                        // esqueleto: aplica o clipe atual (com crossfade) e atualiza as matrizes dos ossos.
+                        // O onFrame do ModelNode roda antes deste callback, por isso atualizamos aqui também.
+                        val fr = player.update(dt)
+                        val an = rig.model.animator
+                        an.applyAnimation(fr.curIndex, fr.curTime)
+                        if (fr.isCrossFading) an.applyCrossFade(fr.prevIndex, fr.prevTime, fr.alpha)
+                        an.updateBoneMatrices()
+                        lift += rig.root.lift()
+                        width *= rig.root.widthScale()
+                    }
                     rig.eyes.apply(pose.eyeScaleY)
-                    if (abs(shadowLift.floatValue - pose.offsetY) > 0.002f) shadowLift.floatValue = pose.offsetY
-                    if (abs(shadowWidth.floatValue - pose.scaleX) > 0.004f) shadowWidth.floatValue = pose.scaleX
+                    if (abs(shadowLift.floatValue - lift) > 0.002f) shadowLift.floatValue = lift
+                    if (abs(shadowWidth.floatValue - width) > 0.004f) shadowWidth.floatValue = width
                 },
             )
         }

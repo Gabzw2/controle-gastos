@@ -323,4 +323,41 @@ class MascotAnimatorTest {
         val p = a.update(5f) // app voltou do background: não pode "pular" no tempo
         assertTrue(p.scaleY < 1.3f)
     }
+
+    // ------------------------------------------------------------- modo esqueleto (clipes glTF)
+
+    @Test
+    fun skeletalModeLeavesBodyMotionToClipsButKeepsBlinkAndTap() {
+        val a = animator()
+        a.skeletal = true
+        var minEye = 1f
+        var maxOffset = 0f
+        var maxPitch = 0f
+        a.tap()
+        run(a, 20f) { p ->
+            minEye = min(minEye, p.eyeScaleY)
+            maxOffset = max(maxOffset, p.offsetY)
+            maxPitch = max(maxPitch, abs(p.pitchDeg))
+            if (a.tapJumpCount == 0) assertTrue(p.scaleY <= 1.3f)
+        }
+        assertTrue("piscou: $minEye", minEye < 0.3f)
+        assertEquals(0f, maxOffset, 0f)
+        assertEquals(0f, maxPitch, 0f)
+        assertEquals(0, a.tapJumpCount) // o pulo do toque vem do clipe "feliz", não do procedural
+        assertEquals(0, a.hopCount)
+    }
+
+    @Test
+    fun skeletalModeStillPopsInAndShrinksOnExit() {
+        val a = animator()
+        a.skeletal = true
+        val first = a.update(dt)
+        assertTrue(first.scaleX < 0.2f)
+        run(a, 1f)
+        val settled = a.update(dt)
+        assertEquals(1f, settled.scaleX, 0.02f)
+        a.startExit()
+        run(a, MascotAnimator.EXIT_DURATION + 0.1f)
+        assertTrue(a.update(dt).scaleX < 0.05f)
+    }
 }
