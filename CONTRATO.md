@@ -136,3 +136,12 @@ O app precisa compilar e rodar **sem** google-services.json (sync desativado, `i
   `createHousehold()` lança exceção se sem Firebase/sem rede; `joinHousehold()` devolve false se o código não existe ou sem rede.
   `start()` é idempotente; criar/entrar numa casa reinicia a escuta automaticamente.
 - `UserPrefs.householdCode: String?` existe. Regras do Firestore em `docs/firestore.rules`.
+
+## Memória de nomes
+- `:core` `NameQuality`: `isStrange(name)` (códigos de gateway PAG*/PG */MP*/IFD*/EC *, `*`, ≥4 dígitos, <3 letras, só siglas sem vogais, só LTDA/ME/EIRELI),
+  `prettify(name)` (tira prefixo de gateway, `*`, números finais, LTDA/ME/EIRELI/SA; CAIXA ALTA -> Title Case pt-BR) e `normalizeKey(name)` (sem acento, minúsculo, só letras/dígitos/espaço).
+- Room v2 (`Migration(1,2)` manual): tabela `name_aliases` (`NameAliasEntity`: key=normalizeKey(rawName), rawName, displayName, category, type?, updatedAtMillis);
+  `transactions` ganha `rawName: String?` e `needsName: Boolean` (default 0). `AppContainer.names: NameAliasRepository` (`find(raw)`, `remember(raw, display, category, type)`, `observeAll()`).
+- Listener: com alias (e tipo compatível) usa displayName/categoria do alias; sem alias usa `prettify(raw)`, `needsName = isStrange(raw)` e guarda `rawName`.
+- Revisão: `needsName` mostra "Nome estranho: quem é?" com campo pré-preenchido; categoria só do tipo (`expenseCategories`/`incomeCategories`); ao confirmar grava o alias. Alias existente mostra "Lembrado".
+- Edição de lançamento com `rawName` também atualiza o alias. Notificações de ganhos (Pix recebido, salário, depósito, transferência recebida) são lidas como INCOME (testes em `NotificationParserTest`).

@@ -6,6 +6,7 @@ import android.service.notification.StatusBarNotification
 import br.casal.gastos.GastosApp
 import br.casal.gastos.core.BankApps
 import br.casal.gastos.core.BankNotification
+import br.casal.gastos.core.NameQuality
 import br.casal.gastos.core.NotificationParser
 import br.casal.gastos.data.TransactionEntity
 import br.casal.gastos.data.TxSource
@@ -47,18 +48,29 @@ class BankNotificationListener : NotificationListenerService() {
         val person = prefs.personName
         scope.launch {
             try {
+                val raw = parsed.description
+                val alias = try {
+                    container.names.find(raw)?.takeIf { it.type == null || it.type == parsed.type }
+                } catch (e: Exception) {
+                    null
+                }
+                val description = alias?.displayName ?: NameQuality.prettify(raw)
+                val category = alias?.category ?: parsed.category
+                val needsName = alias == null && NameQuality.isStrange(raw)
                 container.repository.addFromNotification(
                     TransactionEntity(
                         amountCents = parsed.amountCents,
                         type = parsed.type,
-                        description = parsed.description,
-                        category = parsed.category,
+                        description = description,
+                        category = category,
                         person = person,
                         bankName = parsed.bankName,
                         source = TxSource.NOTIFICATION,
                         status = TxStatus.PENDING_REVIEW,
                         occurredAtMillis = parsed.occurredAtMillis,
                         dedupKey = parsed.dedupKey,
+                        rawName = raw,
+                        needsName = needsName,
                     )
                 )
             } catch (e: Exception) {

@@ -79,9 +79,10 @@ fun CategoryDropdown(
     onSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
     label: String = "Categoria",
+    categories: List<String> = CategoryGuesser.categories,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val options = (CategoryGuesser.categories + selected).filter { it.isNotBlank() }.distinct()
+    val options = (categories + selected).filter { it.isNotBlank() }.distinct()
     ExposedDropdownMenuBox(
         expanded = expanded,
         onExpandedChange = { expanded = it },

@@ -41,6 +41,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.casal.gastos.core.CategoryGuesser
 import br.casal.gastos.core.TransactionType
+import br.casal.gastos.data.NameAliasRepository
 import br.casal.gastos.data.TransactionEntity
 import br.casal.gastos.data.TransactionRepository
 import br.casal.gastos.data.TxSource
@@ -60,13 +61,14 @@ import java.time.ZoneOffset
 
 class EditViewModel(
     private val repository: TransactionRepository,
+    private val names: NameAliasRepository,
     private val prefs: UserPrefs,
     private val id: String?,
 ) : ViewModel() {
     var type by mutableStateOf(TransactionType.EXPENSE)
     var amountText by mutableStateOf("")
     var description by mutableStateOf("")
-    var category by mutableStateOf(CategoryGuesser.categories.firstOrNull() ?: "Outros")
+    var category by mutableStateOf(CategoryGuesser.expenseCategories.firstOrNull() ?: "Outros")
         private set
     var categoryTouched by mutableStateOf(false)
         private set
@@ -104,9 +106,19 @@ class EditViewModel(
         }
     }
 
+    val categoriesForType: List<String>
+        get() = if (type == TransactionType.INCOME) CategoryGuesser.incomeCategories else CategoryGuesser.expenseCategories
+
     fun onTypeChange(newType: TransactionType) {
+        if (newType == type) return
         type = newType
-        suggestCategory()
+        // categoria do tipo anterior não vale no novo tipo
+        if (category !in categoriesForType) {
+            categoryTouched = false
+            category = if (description.isNotBlank()) CategoryGuesser.guess(description, type) else categoriesForType.first()
+        } else {
+            suggestCategory()
+        }
     }
 
     fun onDescriptionChange(text: String) {
@@ -164,9 +176,14 @@ class EditViewModel(
                         person = person.trim().ifBlank { "Eu" },
                         occurredAtMillis = millis,
                         note = note.trim().ifBlank { null },
+                        needsName = false,
                     ),
                 )
                 if (o.status == TxStatus.PENDING_REVIEW) repository.confirm(o.id)
+                // memória de nomes: lançamentos vindos de notificação lembram nome/categoria
+                o.rawName?.takeIf { it.isNotBlank() }?.let {
+                    names.remember(it, description.trim(), category, type)
+                }
             }
             onDone()
         }
@@ -177,7 +194,7 @@ class EditViewModel(
 @Composable
 fun EditTransactionScreen(transactionId: String?, onClose: () -> Unit) {
     val vm = containerViewModel(key = "edit-${transactionId ?: "new"}") {
-        EditViewModel(it.repository, it.prefs, transactionId)
+        EditViewModel(it.repository, it.names, it.prefs, transactionId)
     }
     var showDatePicker by remember { mutableStateOf(false) }
 
@@ -242,6 +259,8 @@ fun EditTransactionScreen(transactionId: String?, onClose: () -> Unit) {
                 selected = vm.category,
                 onSelected = vm::onCategoryChange,
                 modifier = Modifier.fillMaxWidth(),
+                label = if (vm.type == TransactionType.INCOME) "Categoria do ganho" else "Categoria do gasto",
+                categories = vm.categoriesForType,
             )
 
             OutlinedTextField(

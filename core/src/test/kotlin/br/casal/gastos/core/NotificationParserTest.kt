@@ -76,4 +76,31 @@ class NotificationParserTest {
         val r = NotificationParser.parse(n("com.picpay", "Pagamento realizado", "Pagamento de R$ 12,00 efetuado"))!!
         assertEquals("Pagamento realizado", r.description)
     }
+
+    // --- ganhos ---
+    @Test fun pixRecebidoDeEmpresa() {
+        val r = NotificationParser.parse(n("com.nu.production", "Pix recebido",
+            "Você recebeu um Pix de R$ 1.500,00 de EMPRESA X LTDA"))!!
+        assertEquals(150000L, r.amountCents)
+        assertEquals(TransactionType.INCOME, r.type)
+    }
+    @Test fun salarioCreditado() {
+        val r = NotificationParser.parse(n("com.itau", "Salário creditado", "Salário creditado: R$ 3.200,00"))!!
+        assertEquals(320000L, r.amountCents)
+        assertEquals(TransactionType.INCOME, r.type)
+        assertEquals("Salário", r.category)
+    }
+    @Test fun depositoRealizado() {
+        val r = NotificationParser.parse(n("br.com.intermedium", "Depósito recebido",
+            "Depósito de R$ 200,00 realizado na sua conta"))!!
+        assertEquals(20000L, r.amountCents)
+        assertEquals(TransactionType.INCOME, r.type)
+    }
+    @Test fun itauTransferenciaRecebida() {
+        val r = NotificationParser.parse(n("com.itau", "Transferência recebida",
+            "Você recebeu uma transferência de R$ 350,00 de MARIA SILVA"))!!
+        assertEquals(35000L, r.amountCents)
+        assertEquals(TransactionType.INCOME, r.type)
+        assertEquals("Itaú", r.bankName)
+    }
 }

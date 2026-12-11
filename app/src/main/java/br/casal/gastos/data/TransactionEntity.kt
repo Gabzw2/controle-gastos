@@ -1,5 +1,6 @@
 package br.casal.gastos.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -21,4 +22,8 @@ data class TransactionEntity(
     val createdAtMillis: Long = System.currentTimeMillis(),
     val dedupKey: String? = null,
     val note: String? = null,
+    /** Nome original vindo da notificação (base da memória de nomes). */
+    val rawName: String? = null,
+    /** true = nome estranho, pedir ao usuário para revisar. */
+    @ColumnInfo(defaultValue = "0") val needsName: Boolean = false,
 )
