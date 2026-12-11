@@ -1,5 +1,16 @@
 package br.casal.gastos.mascot
 
+import android.content.Context
+import android.provider.Settings
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -7,20 +18,35 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.google.android.filament.Engine
 import io.github.sceneview.Scene
+import io.github.sceneview.collision.HitResult
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
+import io.github.sceneview.math.Transform
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.rememberCameraNode
@@ -28,12 +54,31 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberModelLoader
+import kotlinx.coroutines.delay
+import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.sin
+import io.github.sceneview.math.Color as FilamentColor
+
+/** True quando o usuário desligou as animações do sistema (ANIMATOR_DURATION_SCALE == 0). */
+fun isSystemAnimationOff(context: Context): Boolean = runCatching {
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+}.getOrDefault(false)
+
+@Composable
+fun rememberReducedMotion(): Boolean {
+    val context = LocalContext.current
+    var reduced by remember { mutableStateOf(isSystemAnimationOff(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reduced = isSystemAnimationOff(context) }
+    return reduced
+}
 
 /**
- * Mascote 3D (SceneView/Filament) com fundo transparente, centralizado e escalado,
- * girando devagar (ou balançando, se [spin] = false) com leve "respiração" e pulinho.
+ * Mascote 3D (SceneView/Filament) com fundo transparente, halo suave e sombra de contato em Compose.
+ *
+ * - Idle vivo: respiração com squash & stretch, balanço, pulinhos, piscadas (nós "olho_e"/"olho_d").
+ * - Toque: pulo feliz com giro de 360°. Arrastar na horizontal gira, com inércia e volta suave.
+ * - [mood] muda o temperamento do idle. Troca de [file]: o atual encolhe com giro e o novo aparece com pop.
+ * - Respeita "remover animações" do sistema e pausa quando está fora da tela / app em segundo plano.
  *
  * Se o arquivo não existir ou o modelo falhar ao carregar, mostra um emoji.
  * Cuidado: cada MascotView cria um Engine do Filament; use no máximo 1 ou 2 por tela.
@@ -43,28 +88,51 @@ fun MascotView(
     file: String?,
     modifier: Modifier = Modifier,
     fallbackEmoji: String = "🐾",
-    spin: Boolean = true,
+    mood: MascotMood = MascotMood.NEUTRAL,
+    interactive: Boolean = true,
+    onTap: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val available = remember(file) {
-        file != null && try {
-            context.assets.open(file).close()
+    val reduced = rememberReducedMotion()
+
+    // [shown] é o arquivo realmente em cena; ao trocar, o atual faz a animação de saída antes.
+    var shown by remember { mutableStateOf(file) }
+    var exiting by remember { mutableStateOf(false) }
+    LaunchedEffect(file) {
+        if (file != shown) {
+            if (shown != null) {
+                exiting = true
+                delay(if (reduced) 0L else 300L)
+            }
+            shown = file
+            exiting = false
+        }
+    }
+
+    val current = shown
+    val available = remember(current) {
+        current != null && try {
+            context.assets.open(current).close()
             true
         } catch (e: Exception) {
             false
         }
     }
-    var failed by remember(file) { mutableStateOf(false) }
+    var failed by remember(current) { mutableStateOf(false) }
 
-    if (file == null || !available || failed) {
-        MascotFallback(fallbackEmoji, modifier)
+    if (current == null || !available || failed) {
+        MascotFallback(fallbackEmoji, reduced, modifier)
     } else {
-        // key(file): destrói o Engine anterior por completo ao trocar de modelo.
-        key(file) {
+        // key(current): destrói o Engine anterior por completo ao trocar de modelo.
+        key(current) {
             MascotScene(
-                file = file,
+                file = current,
                 modifier = modifier,
-                spin = spin,
+                mood = mood,
+                interactive = interactive,
+                exiting = exiting,
+                reducedMotion = reduced,
+                onTap = onTap,
                 onError = { failed = true },
             )
         }
@@ -72,91 +140,267 @@ fun MascotView(
 }
 
 @Composable
-private fun MascotFallback(emoji: String, modifier: Modifier) {
+private fun MascotFallback(emoji: String, reduced: Boolean, modifier: Modifier) {
+    val transition = rememberInfiniteTransition(label = "mascotFallback")
+    val breath by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (reduced) 1f else 1.07f,
+        animationSpec = infiniteRepeatable(tween(1700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "breath",
+    )
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Text(
             text = emoji,
             fontSize = 56.sp,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.graphicsLayer {
+                scaleX = breath
+                scaleY = breath
+            },
         )
     }
+}
+
+/** Escala o eixo Y local dos nós de olho para piscar (preserva a posição original). */
+private class EyeRig(private val engine: Engine, entities: List<Int>) {
+    private class Eye(val instance: Int, val base: FloatArray, val out: FloatArray)
+
+    private val eyes: List<Eye> = entities.filter { it != 0 }.mapNotNull { entity ->
+        val tm = engine.transformManager
+        if (!tm.hasComponent(entity)) return@mapNotNull null
+        val ti = tm.getInstance(entity)
+        val base = FloatArray(16)
+        tm.getTransform(ti, base)
+        Eye(ti, base, FloatArray(16))
+    }
+    private var last = 1f
+
+    val isEmpty get() = eyes.isEmpty()
+
+    fun apply(scaleY: Float) {
+        if (eyes.isEmpty() || abs(scaleY - last) < 0.004f) return
+        last = scaleY
+        val tm = engine.transformManager
+        for (e in eyes) {
+            System.arraycopy(e.base, 0, e.out, 0, 16)
+            // coluna 1 (índices 4..7) = eixo Y local
+            for (i in 4..7) e.out[i] = e.base[i] * scaleY
+            tm.setTransform(e.instance, e.out)
+        }
+    }
+}
+
+private class SceneRig(val pivot: Node, val model: ModelNode, val eyes: EyeRig)
+
+private class TouchState {
+    var downX = 0f
+    var downY = 0f
+    var lastX = 0f
+    var dragging = false
+    var cancelled = false
 }
 
 @Composable
 private fun MascotScene(
     file: String,
     modifier: Modifier,
-    spin: Boolean,
+    mood: MascotMood,
+    interactive: Boolean,
+    exiting: Boolean,
+    reducedMotion: Boolean,
+    onTap: (() -> Unit)?,
     onError: () -> Unit,
 ) {
+    val context = LocalContext.current
     // A ordem importa: o que é declarado depois é destruído antes (nós antes do Engine).
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
+    // Ambiente (IBL "neutral") é o padrão do SceneView: é criado pelo próprio Scene (isOpaque = false).
     val cameraNode = rememberCameraNode(engine) {
-        position = Position(0f, 0.1f, 2.2f)
-        lookAt(Position(0f, 0f, 0f), smooth = false)
+        focalLength = MascotStage.FOCAL_MM
+        position = Position(0f, MascotStage.cameraY, MascotStage.cameraZ)
+        lookAt(Position(0f, MascotStage.TARGET_Y, 0f), smooth = false)
     }
     val mainLight = rememberMainLightNode(engine) {
-        // luz vinda da frente e um pouco de cima (a frente do modelo olha para +Z)
-        lightDirection = Direction(0.25f, -0.6f, -1f)
+        // luz quente suave vinda da frente, de cima e um pouco da direita (a frente do modelo olha para +Z)
+        color = FilamentColor(1f, 0.93f, 0.82f, 1f)
+        intensity = 105_000f
+        lightDirection = Direction(-0.35f, -0.55f, -1f)
     }
 
-    // pivô (gira/pula) -> ModelNode filho (centralizado e escalado para caber em ~1 unidade)
-    val nodes = remember(modelLoader, file) {
+    // pivô (nos pés: pula, gira, inclina, faz squash & stretch) -> ModelNode (centrado em X/Z, base no pivô)
+    val rig = remember(modelLoader, file) {
         try {
             val instance = modelLoader.createModelInstance(file)
             val model = ModelNode(instance, autoAnimate = false)
             val ext = model.extents
             val maxExtent = max(ext.x, max(ext.y, ext.z))
-            val s = if (maxExtent > 0f) 1f / maxExtent else 1f
+            val s = if (maxExtent > 0f) MascotStage.MODEL_SIZE / maxExtent else 1f
             model.scale = Scale(s)
             val c = model.center
-            model.position = Position(-c.x * s, -c.y * s, -c.z * s)
+            model.position = Position(-c.x * s, -(c.y - ext.y / 2f) * s, -c.z * s)
             val pivot = Node(engine)
+            pivot.position = Position(0f, MascotStage.GROUND_Y, 0f)
             pivot.addChildNode(model)
-            Pair(pivot, model)
+            val asset = model.model
+            val eyes = EyeRig(
+                engine,
+                listOf(asset.getFirstEntityByName("olho_e"), asset.getFirstEntityByName("olho_d")),
+            )
+            SceneRig(pivot, model, eyes)
         } catch (e: Throwable) {
             null
         }
     }
 
-    LaunchedEffect(nodes) { if (nodes == null) onError() }
+    LaunchedEffect(rig) { if (rig == null) onError() }
 
-    DisposableEffect(nodes) {
+    DisposableEffect(rig) {
         onDispose {
-            runCatching { nodes?.second?.destroy() }
-            runCatching { nodes?.first?.destroy() }
+            runCatching { rig?.model?.destroy() }
+            runCatching { rig?.pivot?.destroy() }
         }
     }
 
-    val childNodes = remember(nodes) { nodes?.let { listOf(it.first) } ?: emptyList() }
+    val childNodes = remember(rig) { rig?.let { listOf(it.pivot) } ?: emptyList() }
+    val animator = remember(rig) { MascotAnimator() }
+    SideEffect {
+        animator.mood = mood
+        animator.reducedMotion = reducedMotion
+    }
+    LaunchedEffect(exiting) { if (exiting) animator.startExit() }
 
-    if (nodes != null) {
-        val pivot = nodes.first
-        Scene(
-            modifier = modifier,
-            engine = engine,
-            modelLoader = modelLoader,
-            environmentLoader = environmentLoader,
-            isOpaque = false,
-            mainLightNode = mainLight,
-            cameraNode = cameraNode,
-            childNodes = childNodes,
-            cameraManipulator = null,
-            onGestureListener = null,
-            onFrame = { frameTimeNanos ->
-                val t = frameTimeNanos / 1_000_000_000f
-                val yaw = if (spin) (t * 35f) % 360f else 28f * sin(t * 0.9f)
-                pivot.rotation = Rotation(0f, yaw, 0f)
-                // pulinho suave + respiração (escala)
-                val hop = 0.025f * (0.5f + 0.5f * sin(t * 2.4f))
-                pivot.position = Position(0f, hop, 0f)
-                val breath = 1f + 0.015f * sin(t * 1.6f)
-                pivot.scale = Scale(breath)
+    // visibilidade (rolou para fora da tela?) -> congela a animação
+    var visible by remember { mutableStateOf(true) }
+    val screenHeightPx = context.resources.displayMetrics.heightPixels
+    val frameClock = remember { longArrayOf(0L) }
+    val sceneViewHolder = remember { arrayOfNulls<View>(1) }
+
+    // sombra de contato: encolhe/clareia quando o mascote pula
+    val shadowLift = remember { mutableFloatStateOf(0f) }
+    val shadowWidth = remember { mutableFloatStateOf(1f) }
+    val haloColor = MaterialTheme.colorScheme.primary
+    val slop = remember { ViewConfiguration.get(context).scaledTouchSlop.toFloat() }
+    val touch = remember { TouchState() }
+
+    val touchHandler: (MotionEvent, HitResult?) -> Boolean = { e, _ ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    touch.downX = e.x; touch.downY = e.y; touch.lastX = e.x
+                    touch.dragging = false; touch.cancelled = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.x - touch.downX
+                    val dy = e.y - touch.downY
+                    if (!touch.dragging && abs(dx) > slop && abs(dx) > abs(dy)) {
+                        touch.dragging = true
+                        animator.dragBegin()
+                        sceneViewHolder[0]?.parent?.requestDisallowInterceptTouchEvent(true)
+                    } else if (!touch.dragging && abs(dy) > slop * 1.5f) {
+                        touch.cancelled = true // rolagem vertical: não conta como toque
+                    }
+                    if (touch.dragging) {
+                        animator.dragMove((e.x - touch.lastX) * DEG_PER_PX)
+                        touch.lastX = e.x
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (touch.dragging) {
+                        animator.dragEnd()
+                    } else if (!touch.cancelled && abs(e.x - touch.downX) <= slop && abs(e.y - touch.downY) <= slop &&
+                        e.eventTime - e.downTime < TAP_TIMEOUT_MS
+                    ) {
+                        animator.tap()
+                        onTap?.invoke()
+                    }
+                    touch.dragging = false
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    if (touch.dragging) animator.dragEnd()
+                    touch.dragging = false
+                }
+            }
+            true
+    }
+
+    Box(
+        modifier = modifier
+            .onGloballyPositioned { c ->
+                val b = c.boundsInWindow()
+                visible = c.isAttached && b.bottom > 0f && b.top < screenHeightPx && b.width > 0f
+            }
+            .drawBehind {
+                // halo suave atrás do mascote
+                val center = Offset(size.width / 2f, size.height * 0.52f)
+                val r = minOf(size.width, size.height) * 0.62f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(haloColor.copy(alpha = 0.20f), haloColor.copy(alpha = 0.07f), Color.Transparent),
+                        center = center,
+                        radius = r,
+                    ),
+                    radius = r,
+                    center = center,
+                )
+                // sombra de contato (elipse) no chão
+                val lift = shadowLift.floatValue
+                val k = 1f / (1f + lift * 2.4f)
+                val gx = size.width / 2f
+                val gy = size.height * MascotStage.groundScreenFraction()
+                val unit = minOf(size.width, size.height) / MascotStage.visibleHeight
+                val rad = 0.30f * unit * k * shadowWidth.floatValue
+                if (rad > 1f) {
+                    scale(scaleX = 1f, scaleY = 0.24f, pivot = Offset(gx, gy)) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color.Black.copy(alpha = 0.34f * k * k), Color.Transparent),
+                                center = Offset(gx, gy),
+                                radius = rad,
+                            ),
+                            radius = rad,
+                            center = Offset(gx, gy),
+                        )
+                    }
+                }
             },
-        )
-    } else {
-        Box(modifier = modifier.fillMaxSize())
+    ) {
+        if (rig != null) {
+            Scene(
+                modifier = Modifier.fillMaxSize(),
+                engine = engine,
+                modelLoader = modelLoader,
+                environmentLoader = environmentLoader,
+                isOpaque = false,
+                mainLightNode = mainLight,
+                cameraNode = cameraNode,
+                childNodes = childNodes,
+                cameraManipulator = null,
+                onGestureListener = null,
+                onTouchEvent = if (interactive) touchHandler else null,
+                onViewCreated = { sceneViewHolder[0] = this },
+                onFrame = onFrame@{ frameTimeNanos ->
+                    if (!visible) {
+                        frameClock[0] = 0L
+                        return@onFrame
+                    }
+                    val last = frameClock[0]
+                    frameClock[0] = frameTimeNanos
+                    val dt = if (last == 0L) 0f else (frameTimeNanos - last) / 1_000_000_000f
+                    val pose = animator.update(dt)
+                    rig.pivot.transform = Transform(
+                        position = Position(0f, MascotStage.GROUND_Y + pose.offsetY, 0f),
+                        rotation = Rotation(pose.pitchDeg, pose.yawDeg, pose.rollDeg),
+                        scale = Scale(pose.scaleX, pose.scaleY, pose.scaleZ),
+                    )
+                    rig.eyes.apply(pose.eyeScaleY)
+                    if (abs(shadowLift.floatValue - pose.offsetY) > 0.002f) shadowLift.floatValue = pose.offsetY
+                    if (abs(shadowWidth.floatValue - pose.scaleX) > 0.004f) shadowWidth.floatValue = pose.scaleX
+                },
+            )
+        }
     }
 }
+
+private const val DEG_PER_PX = 0.45f
+private const val TAP_TIMEOUT_MS = 350L

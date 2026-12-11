@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
 import br.casal.gastos.mascot.MascotCatalog
+import br.casal.gastos.mascot.MascotMood
 import br.casal.gastos.mascot.MascotSkin
 import br.casal.gastos.mascot.MascotView
 import br.casal.gastos.ui.rememberContainer
@@ -99,6 +100,12 @@ fun MascotScreen(onBack: () -> Unit) {
                         file = previewFile,
                         fallbackEmoji = MascotCatalog.emojiFor(species?.id),
                         modifier = Modifier.fillMaxWidth().height(260.dp),
+                        mood = MascotMood.HAPPY,
+                    )
+                    Text(
+                        "Toque para pular · arraste para girar",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
                         previewSkin?.nome ?: "Sem mascote",

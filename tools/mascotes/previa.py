@@ -1,77 +1,93 @@
-"""Gera folhas de prévia (PNG) dos mascotes a partir dos .glb e do catálogo.
+"""Gera folhas de prévia (PNG) e GIFs idle dos mascotes, com o renderizador do sdf3d.
 
-Uso: python3 tools/mascotes/previa.py PASTA_SAIDA
-Render simples por software (ordenado por profundidade), só para conferência.
+Uso: python3 tools/mascotes/previa.py PASTA_SAIDA [--especie ID] [--glb-dir DIR] [--gif] [--yaw 25]
+- Lê os .glb de --glb-dir (padrão: assets do app) e nomes/descrições de especies/<id>.py.
+- Uma folha PNG por espécie (todas as skins lado a lado) e, com --gif, um GIF animado por skin.
+Funciona com .glb novos (sdf3d) e antigos (lib3d).
 """
-import json
+import argparse
+import importlib
+import multiprocessing as mp
 import pathlib
 import sys
-
-import numpy as np
-import trimesh
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib.collections import PolyCollection
+import textwrap
 
 AQUI = pathlib.Path(__file__).resolve().parent
-ASSETS = AQUI.parents[1] / "app" / "src" / "main" / "assets"
+sys.path.insert(0, str(AQUI))
+ASSETS = AQUI.parents[1] / "app" / "src" / "main" / "assets" / "mascotes"
+ORDEM = ["pato", "pinguim", "dragao", "slime", "unicornio", "gato", "cachorro", "coruja"]
+BG = (244, 241, 234)
 
 
-def tris_e_cores(glb_path):
-    scene = trimesh.load(glb_path, force="scene")
-    tris, cols = [], []
-    for node in scene.graph.nodes_geometry:
-        T, gname = scene.graph[node]
-        g = scene.geometry[gname].copy()
-        g.apply_transform(T)
+def _tile(args):
+    from sdf3d import render_array
+    glb, yaw, size = args
+    from sdf3d import load_glb
+    return render_array(load_glb(glb), yaw=yaw, size=size)
+
+
+def _fonte(tam, negrito=False):
+    from PIL import ImageFont
+    nomes = ["/usr/share/fonts/opentype/inter/Inter-Bold.otf" if negrito else "/usr/share/fonts/opentype/inter/Inter-Regular.otf",
+             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if negrito else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
+    for n in nomes:
         try:
-            c = np.array(g.visual.material.baseColorFactor[:3], float)
-            c = c / 255.0 if c.max() > 1 else c
-        except Exception:
-            c = np.array([0.8, 0.8, 0.8])
-        tris.append(g.vertices[g.faces])
-        cols.append(np.repeat(c[None, :], len(g.faces), axis=0))
-    return np.concatenate(tris), np.concatenate(cols)
+            return ImageFont.truetype(n, tam)
+        except OSError:
+            continue
+    return ImageFont.load_default()
 
 
-def desenhar(ax, tris, cols, yaw_deg=30, pitch_deg=12):
-    y, p = np.radians(yaw_deg), np.radians(pitch_deg)
-    Ry = np.array([[np.cos(y), 0, np.sin(y)], [0, 1, 0], [-np.sin(y), 0, np.cos(y)]])
-    Rx = np.array([[1, 0, 0], [0, np.cos(p), -np.sin(p)], [0, np.sin(p), np.cos(p)]])
-    R = Rx @ Ry
-    v = (tris - np.array([0, 0.5, 0])) @ R.T
-    n = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0])
-    n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
-    frente = n[:, 2] > 0
-    luz = np.array([-0.4, 0.7, 0.6]); luz /= np.linalg.norm(luz)
-    dif = np.clip(n @ luz, 0, 1)
-    spec = np.clip(n @ (luz + [0, 0, 1]) / np.linalg.norm(luz + [0, 0, 1]), 0, 1) ** 20
-    shade = np.clip(cols * (0.45 + 0.6 * dif)[:, None] + 0.25 * spec[:, None], 0, 1)
-    ordem = np.argsort(v[:, :, 2].mean(axis=1))
-    ordem = ordem[frente[ordem]]
-    ax.add_collection(PolyCollection(v[ordem][:, :, :2], facecolors=shade[ordem], edgecolors=shade[ordem], linewidths=0.2))
-    ax.set_xlim(-0.6, 0.6); ax.set_ylim(-0.58, 0.62); ax.set_aspect("equal"); ax.axis("off")
+def folha(esp_id, mod, glb_dir, saida, yaw=25, tile=380, gif=False):
+    from PIL import Image, ImageDraw
+    skins = mod.SKINS
+    glbs = [str(glb_dir / f"{esp_id}_{s['id']}.glb") for s in skins]
+    glbs_ok = [(s, g) for s, g in zip(skins, glbs) if pathlib.Path(g).exists()]
+    if not glbs_ok:
+        print(f"[aviso] sem .glb para {esp_id} em {glb_dir}")
+        return None
+    with mp.get_context("fork").Pool(min(4, len(glbs_ok))) as pool:
+        imgs = pool.map(_tile, [(g, yaw, tile) for _, g in glbs_ok])
+    n = len(glbs_ok)
+    topo, rodape = 78, 70
+    W = Image.new("RGB", (tile * n, topo + tile + rodape), BG)
+    d = ImageDraw.Draw(W)
+    ft, fn, fd = _fonte(34, True), _fonte(20, True), _fonte(14)
+    d.text((tile * n // 2, 20), mod.ESPECIE["nome"], font=ft, fill=(40, 36, 30), anchor="mt")
+    for i, ((s, g), im) in enumerate(zip(glbs_ok, imgs)):
+        W.paste(Image.fromarray(im), (i * tile, topo))
+        d.text((i * tile + tile // 2, topo + tile - 4), s["nome"], font=fn, fill=(40, 36, 30), anchor="mt")
+        linhas = textwrap.wrap(s["descricao"], 40)[:2]
+        for k, ln in enumerate(linhas):
+            d.text((i * tile + tile // 2, topo + tile + 26 + k * 18), ln, font=fd, fill=(95, 88, 78), anchor="mt")
+    out = pathlib.Path(saida) / f"{esp_id}.png"
+    W.save(out)
+    print(out)
+    if gif:
+        from sdf3d import render_gif
+        for s, g in glbs_ok:
+            p = pathlib.Path(saida) / f"{esp_id}_{s['id']}.gif"
+            render_gif(g, p, frames=24, size=360, yaw=yaw)
+            print(p)
+    return out
 
 
-def main(saida):
-    saida = pathlib.Path(saida); saida.mkdir(parents=True, exist_ok=True)
-    cat = json.loads((ASSETS / "mascotes" / "catalogo.json").read_text(encoding="utf-8"))
-    for esp in cat["especies"]:
-        skins = esp["skins"]
-        fig, axes = plt.subplots(1, len(skins), figsize=(3.2 * len(skins), 3.9), facecolor="#F4F1EA")
-        axes = np.atleast_1d(axes)
-        for ax, s in zip(axes, skins):
-            tris, cols = tris_e_cores(ASSETS / s["arquivo"])
-            desenhar(ax, tris, cols)
-            ax.set_title(s["nome"], fontsize=13, fontweight="bold")
-            ax.text(0, -0.56, s["descricao"], ha="center", va="top", fontsize=8, wrap=True)
-        fig.suptitle(esp["nome"], fontsize=18, fontweight="bold")
-        fig.tight_layout()
-        fig.savefig(saida / f"{esp['id']}.png", dpi=110, facecolor=fig.get_facecolor())
-        plt.close(fig)
-        print(saida / f"{esp['id']}.png")
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("saida", nargs="?", default="previas")
+    ap.add_argument("--especie")
+    ap.add_argument("--glb-dir", default=str(ASSETS))
+    ap.add_argument("--gif", action="store_true", help="também gera um GIF idle por skin")
+    ap.add_argument("--yaw", type=float, default=25)
+    a = ap.parse_args()
+    pathlib.Path(a.saida).mkdir(parents=True, exist_ok=True)
+    for eid in ([a.especie] if a.especie else ORDEM):
+        try:
+            mod = importlib.import_module(f"especies.{eid}")
+        except ModuleNotFoundError:
+            continue
+        folha(eid, mod, pathlib.Path(a.glb_dir), a.saida, a.yaw, gif=a.gif)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "previas")
+    main()

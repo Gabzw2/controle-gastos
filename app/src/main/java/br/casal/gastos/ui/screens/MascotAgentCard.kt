@@ -1,6 +1,12 @@
 package br.casal.gastos.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,12 +17,18 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -27,13 +39,17 @@ import androidx.lifecycle.viewModelScope
 import br.casal.gastos.data.TransactionRepository
 import br.casal.gastos.mascot.MascotCatalog
 import br.casal.gastos.mascot.MascotMonth
+import br.casal.gastos.mascot.MascotMood
 import br.casal.gastos.mascot.MascotTips
 import br.casal.gastos.mascot.MascotView
+import br.casal.gastos.mascot.rememberReducedMotion
 import br.casal.gastos.ui.containerViewModel
 import br.casal.gastos.ui.rememberContainer
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 class MascotAgentViewModel(repository: TransactionRepository) : ViewModel() {
@@ -41,7 +57,7 @@ class MascotAgentViewModel(repository: TransactionRepository) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 }
 
-/** Mascote pequeno + balão de fala no topo do Resumo. Tocar abre a tela Mascote. */
+/** Mascote pequeno + balão de fala no topo do Resumo. "Trocar mascote" abre a tela Mascote. */
 @Composable
 fun MascotAgentCard(
     incomeCents: Long,
@@ -61,15 +77,14 @@ fun MascotAgentCard(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { file = prefs.mascotFile }
 
     val skin = MascotCatalog.resolve(catalog, file)
-    val seed = remember { Random.nextInt(1000) }
-    val tip = MascotTips.tip(
-        skin?.personalidade,
-        MascotMonth(incomeCents, expenseCents, topCategory, topCategoryCents, pending),
-        seed,
-    )
+    var tipSeed by remember { mutableIntStateOf(Random.nextInt(1000)) }
+    val month = MascotMonth(incomeCents, expenseCents, topCategory, topCategoryCents, pending)
+    val mood = MascotMood.of(month)
+    val tip = MascotTips.tip(skin?.personalidade, month, tipSeed)
+    val reduced = rememberReducedMotion()
 
     Card(
-        modifier = modifier.fillMaxWidth().clickable(onClick = onOpen),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
         Row(
@@ -84,18 +99,84 @@ fun MascotAgentCard(
                         ?: MascotCatalog.speciesIdFromFile(skin?.arquivo),
                 ),
                 modifier = Modifier.size(120.dp),
-                spin = false,
+                mood = mood,
+                onTap = { tipSeed++ },
             )
-            Card(
-                modifier = Modifier.weight(1f),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                SpeechBubble(
+                    text = tip,
+                    reducedMotion = reduced,
+                    onClick = { tipSeed++ },
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Text(
-                    tip,
-                    modifier = Modifier.padding(12.dp),
-                    style = MaterialTheme.typography.bodyMedium,
+                    "Trocar mascote ›",
+                    modifier = Modifier
+                        .clickable(onClick = onOpen)
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
         }
     }
 }
+
+/**
+ * Balão de fala: aparece (fade + scale de baixo), digita o texto letra a letra e troca de dica ao tocar.
+ * A altura é reservada com o texto completo invisível para o card não "pular" enquanto digita.
+ */
+@Composable
+private fun SpeechBubble(
+    text: String,
+    reducedMotion: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val appear = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    var typed by remember { mutableIntStateOf(if (reducedMotion) text.length else 0) }
+
+    LaunchedEffect(text, reducedMotion) {
+        if (reducedMotion) {
+            appear.snapTo(1f)
+            typed = text.length
+            return@LaunchedEffect
+        }
+        // 1ª vez parte de 0; nas trocas de dica faz só um "pop" menor
+        if (appear.value >= 1f) appear.snapTo(0.55f)
+        typed = 0
+        launch {
+            appear.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow))
+        }
+        delay(120)
+        while (typed < text.length) {
+            typed++
+            val ch = text[typed - 1]
+            delay(if (ch == ',' || ch == '.' || ch == '!' || ch == '?') 90L else 18L)
+        }
+    }
+
+    Card(
+        modifier = modifier
+            .graphicsLayer {
+                val v = appear.value
+                val sc = 0.6f + 0.4f * v
+                scaleX = sc
+                scaleY = sc
+                alpha = v.coerceIn(0f, 1f)
+                transformOrigin = TransformOrigin(0f, 1f) // cresce de baixo, junto ao mascote
+                translationY = (1f - v) * 12.dp.toPx()
+            }
+            .clip(BubbleShape)
+            .clickable(onClick = onClick),
+        shape = BubbleShape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Box(Modifier.padding(12.dp)) {
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.alpha(0f))
+            Text(text.take(typed), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+private val BubbleShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 4.dp)

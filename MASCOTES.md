@@ -13,7 +13,8 @@
 
 ## Convenções dos modelos
 - Y para cima, frente olhando para +Z, base (pés) em y=0, centralizado em x=z=0, altura total ~1.0 unidade.
-- Estilo "toy" low-poly arredondado, cores chapadas, < 15 mil triângulos e < 400 KB por arquivo.
+- Estilo vinil/"massinha" (SDF suave + cores por vértice COLOR_0, normais suaves), < 15 mil triângulos e < 400 KB por arquivo. Olhos = nós `olho_e`/`olho_d` (pivô no centro, para piscar).
+- Modelagem nova: `tools/mascotes/sdf3d.py` (veja `tools/mascotes/GUIA_SDF.md`); módulos antigos (lib3d) continuam funcionando.
 - Designs originais (sem copiar personagens com marca registrada).
 
 ## App (`br.casal.gastos.mascot`)
