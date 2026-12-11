@@ -33,6 +33,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import br.casal.gastos.data.TransactionRepository
 import br.casal.gastos.ui.screens.EditTransactionScreen
+import br.casal.gastos.ui.screens.MascotScreen
 import br.casal.gastos.ui.screens.ReviewScreen
 import br.casal.gastos.ui.screens.SettingsScreen
 import br.casal.gastos.ui.screens.SummaryScreen
@@ -46,6 +47,7 @@ private object Routes {
     const val TRANSACTIONS = "transactions"
     const val REVIEW = "review"
     const val SETTINGS = "settings"
+    const val MASCOT = "mascote"
     const val EDIT = "edit?id={id}"
     fun edit(id: String?) = if (id == null) "edit" else "edit?id=$id"
 }
@@ -120,14 +122,15 @@ fun AppNav() {
             startDestination = Routes.SUMMARY,
             modifier = Modifier.padding(if (showTabs) padding else PaddingValues()),
         ) {
-            composable(Routes.SUMMARY) { SummaryScreen() }
+            composable(Routes.SUMMARY) { SummaryScreen(onOpenMascot = { navController.navigate(Routes.MASCOT) }) }
             composable(Routes.TRANSACTIONS) {
                 TransactionsScreen(onEdit = { id -> navController.navigate(Routes.edit(id)) })
             }
             composable(Routes.REVIEW) {
                 ReviewScreen(onEdit = { id -> navController.navigate(Routes.edit(id)) })
             }
-            composable(Routes.SETTINGS) { SettingsScreen() }
+            composable(Routes.SETTINGS) { SettingsScreen(onOpenMascot = { navController.navigate(Routes.MASCOT) }) }
+            composable(Routes.MASCOT) { MascotScreen(onBack = { navController.popBackStack() }) }
             composable(
                 route = Routes.EDIT,
                 arguments = listOf(

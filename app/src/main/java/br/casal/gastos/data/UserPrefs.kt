@@ -22,9 +22,18 @@ class UserPrefs(context: Context) {
             else prefs.edit().putString(KEY_HOUSEHOLD, value).apply()
         }
 
+    /** Caminho do .glb do mascote escolhido (ex.: "mascotes/pato_detetive.glb"); null = padrão. */
+    var mascotFile: String?
+        get() = prefs.getString(KEY_MASCOT, null)
+        set(value) {
+            if (value == null) prefs.edit().remove(KEY_MASCOT).apply()
+            else prefs.edit().putString(KEY_MASCOT, value).apply()
+        }
+
     private companion object {
         const val KEY_PERSON = "person_name"
         const val KEY_CAPTURE = "capture_enabled"
         const val KEY_HOUSEHOLD = "household_code"
+        const val KEY_MASCOT = "mascot_file"
     }
 }

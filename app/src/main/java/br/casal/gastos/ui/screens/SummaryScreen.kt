@@ -54,7 +54,7 @@ fun MonthSelector(month: YearMonth, onShift: (Long) -> Unit) {
 }
 
 @Composable
-fun SummaryScreen() {
+fun SummaryScreen(onOpenMascot: () -> Unit = {}) {
     val vm = containerViewModel { MonthViewModel(it.repository) }
     val month by vm.month.collectAsStateWithLifecycle()
     val items by vm.transactions.collectAsStateWithLifecycle()
@@ -75,6 +75,15 @@ fun SummaryScreen() {
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item {
+            MascotAgentCard(
+                incomeCents = income,
+                expenseCents = expenseTotal,
+                topCategory = byCategory.firstOrNull()?.first,
+                topCategoryCents = byCategory.firstOrNull()?.second ?: 0L,
+                onOpen = onOpenMascot,
+            )
+        }
         item { MonthSelector(month, vm::shift) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
