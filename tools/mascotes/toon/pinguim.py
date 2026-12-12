@@ -25,7 +25,7 @@ AQUI = pathlib.Path(__file__).resolve().parent
 # ---------------------------------------------------------------- paleta (linha = material)
 # (base, sombra, sombra_funda, brilho)
 PALETA = {
-    "corpo":    ("3B4766", "29324D", "1B2138", "62729A"),
+    "corpo":    ("3A4A75", "27345A", "19213F", "6879AA"),
     "branco":   ("FBFAF4", "D3DBEB", "A9B6D3", None),
     "laranja":  ("FFA52B", "E87B1C", "B9561A", "FFCB6B"),
     "rosa":     ("FF8FA3", "EA6A84", "BD4764", None),
@@ -46,6 +46,7 @@ PALETA = {
     "bolso":    ("D3E6F8", "ABC4E0", "8199BD", None),
     "armacao":  ("B8692B", "8A4A1E", "5E3113", "E29A55"),
     "pelo":     ("FFFFFF", "DDE4F2", "B6C2DE", None),
+    "boca":     ("6A1F2E", "4A1421", "300C16", None),
 }
 LINHAS = list(PALETA)
 ROW = {n: i for i, n in enumerate(LINHAS)}
@@ -224,7 +225,7 @@ def uv_chapado(ob, u=U_PLANO):
     bm.to_mesh(me); bm.free()
 
 
-def casco(ob, esp, nome, ratio=0.26):
+def casco(ob, esp, nome, ratio=0.22):
     bm = bmesh.new(); bm.from_mesh(ob.data)
     bm.normal_update()
     for v in bm.verts:
@@ -350,12 +351,12 @@ def interp(tab, x):
 # ---------------------------------------------------------------- o corpo do pinguim (compartilhado)
 PERFIL = [  # y, rx, rz  (pera: barriga larga, cabeça arredondada)
     (0.060, 0.100, 0.090), (0.095, 0.200, 0.165), (0.170, 0.268, 0.222), (0.280, 0.305, 0.248),
-    (0.400, 0.300, 0.245), (0.500, 0.272, 0.232), (0.580, 0.246, 0.222), (0.640, 0.250, 0.235),
-    (0.710, 0.268, 0.252), (0.780, 0.268, 0.252), (0.840, 0.235, 0.225), (0.885, 0.170, 0.165),
+    (0.400, 0.300, 0.245), (0.500, 0.272, 0.232), (0.580, 0.256, 0.225), (0.640, 0.272, 0.245),
+    (0.710, 0.292, 0.272), (0.780, 0.292, 0.272), (0.840, 0.250, 0.240), (0.885, 0.178, 0.172),
     (0.915, 0.090, 0.090), (0.932, 0.030, 0.030),
 ]
 HORIZ = Matrix(((1, 0, 0), (0, 0, 1), (0, -1, 0)))  # plano local XY -> plano horizontal XZ
-OLHO_X, OLHO_Y = 0.105, 0.760
+OLHO_X, OLHO_Y = 0.112, 0.765
 
 
 def rx_em(y):
@@ -425,17 +426,26 @@ def corpo_base(partes, add):
     subdiv(cd, 1); aplicar(cd)
     add("corpo", cd, 0.010)
 
-    # bico (cima e baixo)
-    bs = tubo("bico_cima", [(0, y, z) for y, z in zip((0.708, 0.707, 0.702, 0.694, 0.684), (0.185, 0.235, 0.290, 0.340, 0.380))],
-              [0.034, 0.044, 0.042, 0.028, 0.012], [0.056, 0.078, 0.072, 0.042, 0.014], segs=14,
+    # bico de cima (maior e mais legível) + cavidade escura da boca; a mandíbula é objeto separado
+    bs = tubo("bico_cima", [(0, y, z) for y, z in zip((0.716, 0.715, 0.710, 0.701, 0.690), (0.185, 0.240, 0.298, 0.352, 0.395))],
+              [0.040, 0.050, 0.047, 0.032, 0.013], [0.064, 0.090, 0.083, 0.048, 0.016], segs=14,
               linhas=[ROW["laranja"]] * 4, ref=(1, 0, 0))
     subdiv(bs, 1); aplicar(bs)
-    add("corpo", bs, 0.009)
-    bi = tubo("bico_baixo", [(0, y, z) for y, z in zip((0.668, 0.663, 0.657, 0.650), (0.195, 0.240, 0.290, 0.335))],
-              [0.018, 0.023, 0.018, 0.008], [0.044, 0.060, 0.048, 0.016], segs=12, linhas=[ROW["laranja"]] * 3,
-              ref=(1, 0, 0))
+    add("corpo", bs, 0.010)
+    # teto da boca (disco escuro sob o bico de cima) e fundo da garganta: ficam dentro do volume da mandíbula fechada
+    cav = elips("boca_teto", (0, 0.664, 0.272), (0.058, 0.011, 0.098), ROW["boca"], seg=14, an=6)
+    add("corpo", cav, 0.0, plano=True)
+    gar = elips("boca_garganta", (0, 0.668, 0.282), (0.046, 0.020, 0.052), ROW["boca"], seg=12, an=8)
+    add("corpo", gar, 0.0, plano=True)
+    # mandíbula (pivô na dobradiça: canto de trás da boca)
+    bi = tubo("bico_baixo", [(0, y, z) for y, z in zip((0.672, 0.667, 0.660, 0.652, 0.645), (0.175, 0.230, 0.290, 0.345, 0.378))],
+              [0.024, 0.031, 0.028, 0.019, 0.008], [0.054, 0.074, 0.062, 0.036, 0.013], segs=12,
+              linhas=[ROW["laranja"]] * 4, ref=(1, 0, 0))
     subdiv(bi, 1); aplicar(bi)
-    add("corpo", bi, 0.008)
+    add("mandibula", bi, 0.009)
+    lg = elips("lingua", (0, 0.683, 0.275), (0.036, 0.011, 0.066), ROW["rosa"], seg=12, an=6)
+    add("mandibula", lg, 0.0)
+    c.dobradica = (0.0, 0.676, 0.185)
     return c
 
 
@@ -697,7 +707,7 @@ SKINS = {
 # ---------------------------------------------------------------- montagem
 def construir(skin):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    partes = {"corpo": [], "cabeca": [], "tronco": [], "mao": []}
+    partes = {"corpo": [], "cabeca": [], "tronco": [], "mao": [], "mandibula": []}
 
     def add(grupo, ob, t, plano=False, vies=None):
         uv_toon(ob, plano, vies=vies)
@@ -734,9 +744,9 @@ def montar(partes, c, skin, saida, verbose=False):
     for nome, lado in (("olho_e", 1), ("olho_d", -1)):
         p, n = projetar(c.bvh, OLHO_X * lado, OLHO_Y, 0.0)
         M = base_de(n)
-        pu = elips("pupila_" + nome, p + n * 0.003, (0.034, 0.046, 0.014), ROW["preto"], M=M, seg=14, an=10)
-        br = elips("brilho", p + n * 0.003 + M @ Vector((-0.011 * lado * -1 * 0 - 0.010, 0.017, 0.010)),
-                   (0.0115, 0.0135, 0.006), ROW["branco"], M=M, seg=8, an=6)
+        pu = elips("pupila_" + nome, p + n * 0.003, (0.038, 0.051, 0.014), ROW["preto"], M=M, seg=14, an=10)
+        br = elips("brilho", p + n * 0.003 + M @ Vector((-0.012, 0.019, 0.010)),
+                   (0.013, 0.015, 0.006), ROW["branco"], M=M, seg=8, an=6)
         pu = juntar(nome, [pu, br])
         uv_chapado(pu)
         olhos.append(pu)
@@ -751,12 +761,21 @@ def montar(partes, c, skin, saida, verbose=False):
         xf(ob)
 
     nos = {"pinguim_corpo": juntar("pinguim_corpo", [o for o, _ in partes["corpo"]])}
-    for g in ("cabeca", "tronco", "mao"):
+    for g in ("cabeca", "tronco", "mao", "mandibula"):
         if partes[g]:
             nos[g] = juntar(g, [o for o, _ in partes[g]])
     for g, hs in contornos.items():
         if hs:
             nos["contorno_" + g] = juntar("contorno_" + g, hs)
+    # mandíbula: pivô na dobradiça (canto de trás da boca); o casco é filho dela
+    dob = (Vector(c.dobradica) + off) * esc
+    for nome in ("mandibula", "contorno_mandibula"):
+        ob = nos[nome]
+        for v in ob.data.vertices:
+            v.co -= V(dob)
+    nos["mandibula"].location = V(dob)
+    nos["contorno_mandibula"].parent = nos["mandibula"]
+    nos["contorno_mandibula"].location = (0, 0, 0)
     for ob in olhos:
         cen = sum((v.co for v in ob.data.vertices), Vector()) / len(ob.data.vertices)
         for v in ob.data.vertices:
@@ -805,6 +824,10 @@ def montar(partes, c, skin, saida, verbose=False):
         export_image_format="AUTO", export_extras=False)
 
 
+def i_of(j, nd):
+    return next(k for k, q in enumerate(j["nodes"]) if q is nd)
+
+
 def verificar(glb):
     d = pathlib.Path(glb).read_bytes()
     n = struct.unpack("<I", d[12:16])[0]
@@ -813,7 +836,10 @@ def verificar(glb):
     mn = [1e9] * 3; mx = [-1e9] * 3
     for nd in j["nodes"]:
         a = j["accessors"][j["meshes"][nd["mesh"]]["primitives"][0]["attributes"]["POSITION"]]
-        t = nd.get("translation", [0, 0, 0])
+        t = list(nd.get("translation", [0, 0, 0]))
+        pai = next((q for q in j["nodes"] if i_of(j, nd) in q.get("children", [])), None)
+        if pai is not None:
+            t = [t[i] + pai.get("translation", [0, 0, 0])[i] for i in range(3)]
         for i in range(3):
             mn[i] = min(mn[i], a["min"][i] + t[i]); mx[i] = max(mx[i], a["max"][i] + t[i])
     return {

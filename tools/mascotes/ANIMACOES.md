@@ -2,7 +2,8 @@
 
 Os .glb gerados por `gerar_mascotes.py` são estáticos. O `animar_blender.py` pega esses arquivos, cria um esqueleto
 chibi genérico no Blender (módulo Python `bpy`, grátis) e exporta o mesmo .glb com **6 animações glTF** com
-squash & stretch, antecipação, overshoot e follow-through.
+squash & stretch, antecipação, overshoot e follow-through. O fluxo toon (`toon/esqueleto_toon.py`, abaixo) acrescenta
+mais **7 clipes de expressão** (13 no total).
 
 ## Pipeline
 
@@ -67,6 +68,20 @@ Pato (6 skins): 374 a 467 KB com esqueleto de 9 ossos e 6 clipes.
 arrastar com inércia e piscar continuam no `MascotAnimator` (modo `skeletal`); a sombra de contato acompanha o osso `raiz`.
 Modelos sem animações (ou "remover animações" do sistema) seguem o caminho procedural antigo.
 
+### Clipes de expressão e fala no app (`MascotClips.kt`, `MascotEvents.kt`, `MascotTalk.kt`, `MascotController.kt`)
+- **Fala com lip-sync** (`MascotTalk`): enquanto o balão digita, cada letra define o alvo da boca (a=1,0; o=0,8; e=0,65;
+  u=0,5; i=0,4; consoante ~0,25; b/m/p, espaço e pontuação fecham) com suavização exponencial (ataque mais rápido que a
+  soltura). O `MascotView` aplica em `mandibula` (rotação X, 25° no máximo, sobre a transformação de repouso do nó) ou em
+  `boca` (escala Y 0,05..1,0). Durante a fala toca `falar` em loop; modelo sem `falar` segue no `idle`.
+- **Eventos** (`MascotEvent` -> clipe, com substituto em modelos antigos): gasto >= R$ 500 `surpreso` (antes `atencao`),
+  ganho/meta `comemorar` (antes `feliz`), saldo do mês ficou negativo `bravo` (antes `atencao`), revisão de categoria
+  `pensar`, 4 toques em 3 s `timido`, 40 s sem interação `dormir` (loop; qualquer toque/fala/evento acorda; não dorme
+  com humor `ATTENTION`). Telas postam em `MascotEventBus` (salvar lançamento, mudar categoria na revisão) e o card do
+  Resumo consome ao voltar; o card também compara o mês assentado com o anterior (estouro/meta).
+- **Tela do mascote**: seção "Testar animação" com um chip por clipe (desativado se o modelo não tem o clipe) e o botão
+  "Falar" (frase no tom da personalidade, balão digitando + lip-sync). Tudo via `MascotController`.
+- Testes (kotlinc + JUnit): `MascotTalkTest`, `MascotEventsTest`, `MascotClipPlayerExpressionTest`.
+
 ## Convenções para novas espécies
 - Corpo em malha única chamada `corpo`; olhos `olho_e`/`olho_d`; pés em y=0, Y para cima, frente +Z (como no `MASCOTES.md`).
 - Se o resultado da detecção ficar ruim, rode com `-v` (imprime pescoço/pés/braços/rabo e os ossos dominantes) e ajuste
@@ -118,6 +133,30 @@ Perfil por espécie = prefixo do arquivo (`PERFIS` no topo do script; `--perfil`
 `MascotView` não precisa mudar para os clipes. Mudança feita: o SceneView 2.3.1 cria a `View` com tone mapper **FILMIC**,
 que alteraria as cores da rampa dos materiais unlit; quando o modelo tem o nó `contorno_corpo` a view usa tone mapping
 `ToneMapper.Linear`. Luz e IBL não afetam unlit (ficam, sem custo relevante); halo e sombra de contato em Compose seguem.
+
+## Clipes de expressão (esqueleto_toon.py, 30 fps, mesmos canais em todos os ossos)
+
+| clipe       | duração | loop | descrição |
+|-------------|---------|------|-----------|
+| `falar`     | 1,6 s   | sim  | gesticula com as duas asas (ênfases defasadas, com mola), cabeça balançando no ritmo da fala, corpo pulsando |
+| `pensar`    | 3,2 s   | sim  | olha para cima e para o lado, cabeça inclinada, asa no "queixo" tamborilando, pé batendo |
+| `surpreso`  | 1,5 s   | não  | tremor de antecipação, pulinho para trás com esticada, cabeça para trás, asas abertas, treme e assenta com overshoot |
+| `comemorar` | 2,4 s   | não  | agacha, 3 pulos (o 2º com giro de 360°, o 3º bem alto com soco no ar), asas batendo, rabo balançando, pouso com mola |
+| `dormir`    | 4,0 s   | sim  | respiração lenta e funda, corpo caído, cabeça que pesa e dá um "tranco" ao quase acordar |
+| `bravo`     | 1,9 s   | não  | recua (antecipação), inclina para a frente encarando, treme de raiva, balança "não", dois pisões e solta o ar |
+| `timido`    | 2,6 s   | não  | encolhe, vira o rosto, asinhas à frente se mexendo, balança o corpo, espia de relance e se esconde |
+
+Convenções dos eixos nos clipes: pitch > 0 = inclinar para a frente/baixo, roll > 0 = lado +X, yaw > 0 = virar para a
+esquerda; asa `raise_ > 0` levanta, `pitch < 0` leva para a frente. Slime: `falar`/`comemorar` usam o topo gelatinoso.
+Para criar outro clipe: função `clip_xxx(g, H)` que devolve um `Pose`, registro em `CLIPES_NOVOS` e o nome em `CLIPES_NOMES`.
+
+## Boca: nós `mandibula` e `boca` (contrato com os modelos)
+- Espécies com bico/focinho têm o nó **`mandibula`** (pivô na dobradiça, fechado por padrão; abre girando em X até ~25°)
+  com um filho **`contorno_mandibula`**. O slime tem o nó **`boca`** (escala Y 0,05 fechada, 1,0 aberta) com filho
+  **`contorno_boca`**.
+- `esqueleto_toon.py` (`movel()`) preserva essas peças como **rígidas no osso da cabeça** (`topo` no slime): sem skinning,
+  sem fusão com o corpo, origem do nó mantida e o contorno continua filho da peça (a rotação/escala do nó leva o contorno
+  junto). Se a peça não existe no glb, nada muda. Os clipes não animam esses nós: o app controla (lip-sync).
 
 ## Fluxo final toon (pipeline único)
 `/tmp/bvenv/bin/python tools/mascotes/toon/gerar_todos.py` roda estático -> `linhas_internas.py` (linhas pretas internas

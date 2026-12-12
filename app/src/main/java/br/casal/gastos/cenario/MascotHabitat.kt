@@ -44,6 +44,7 @@ import br.casal.gastos.core.cenario.Periodo
 import br.casal.gastos.core.cenario.lugarEfetivo
 import br.casal.gastos.data.UserPrefs
 import br.casal.gastos.mascot.MascotAura
+import br.casal.gastos.mascot.MascotController
 import br.casal.gastos.mascot.MascotMood
 import br.casal.gastos.mascot.MascotView
 import kotlinx.coroutines.delay
@@ -68,6 +69,7 @@ fun MascotHabitat(
     fallbackEmoji: String = "🐾",
     mood: MascotMood = MascotMood.NEUTRAL,
     aura: MascotAura? = null,
+    controller: MascotController? = null,
 ) {
     val context = LocalContext.current
 
@@ -144,6 +146,7 @@ fun MascotHabitat(
             fallbackEmoji = fallbackEmoji,
             mood = mood,
             aura = aura,
+            controller = controller,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .offset(y = alturaCenario * alinhamento.topoFracao)

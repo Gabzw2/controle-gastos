@@ -46,6 +46,8 @@ import br.casal.gastos.data.TransactionRepository
 import br.casal.gastos.data.TxSource
 import br.casal.gastos.data.TxStatus
 import br.casal.gastos.data.UserPrefs
+import br.casal.gastos.mascot.MascotEventBus
+import br.casal.gastos.mascot.MascotEvents
 import br.casal.gastos.ui.CategoryDropdown
 import br.casal.gastos.ui.centsToInput
 import br.casal.gastos.ui.containerViewModel
@@ -168,6 +170,8 @@ class EditViewModel(
                 )
                 if (o.status == TxStatus.PENDING_REVIEW) repository.confirm(o.id)
             }
+            // o mascote do Resumo reage ao voltar: ganho -> comemora, gasto alto -> assusta
+            MascotEventBus.post(MascotEvents.forTransaction(type == TransactionType.INCOME, cents))
             onDone()
         }
     }

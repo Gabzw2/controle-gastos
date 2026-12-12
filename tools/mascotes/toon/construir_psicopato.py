@@ -44,15 +44,19 @@ PALETA = {
     "linha":    ("3A312B", "2C2520", "211B18", None),
     "prata":    ("D8DEE4", "A3AEBB", "7B8794", "FFFFFF"),
     "camisa":   ("FFFFFF", "D3DBEB", "AEBAD3", None),
+    "boca":     ("5A1E2A", "421520", "2C0C14", None),     # interior da boca / teto do bico
+    "lingua":   ("F27C92", "D2566F", "A63A55", "FFA3B5"),
 }
 LINHAS = list(PALETA)
 ROW = {n: i for i, n in enumerate(LINHAS)}
-NLIN = 16
-TEX_W, TEX_H = 256, 128
+NLIN = 32   # 32 linhas de 8 px (a última fica livre: é a tinta das linhas internas)
+TEX_W, TEX_H = 256, 256
+HS = 1.10   # cabeça (crânio) maior
 LINHA_PX = TEX_H // NLIN  # 8 px por linha (alinhado a potências de 2 para o mipmap não misturar linhas)
 # colunas da rampa (u = (N·L+1)/2): fundo < 112 <= sombra < 160 <= base < 240 <= brilho
 CORTES = (112, 160, 240)
 LUZ = Vector((-0.30, 0.80, 0.50)).normalized()  # luz de cima-frente-esquerda (glTF)
+PIVO_MAND = (0.0, 0.69, 0.085)   # atualizado por construir()
 DH = 0.045  # quanto a cabeça/chapéu/faca sobem (pescoço longo)
 
 
@@ -265,7 +269,7 @@ def juntar(nome, obs):
 # ---------------------------------------------------------------- modelagem
 def construir(verbose=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    partes = {"corpo": [], "chapeu": [], "faca": []}  # (obj, espessura_contorno)
+    partes = {"corpo": [], "chapeu": [], "faca": [], "mand": []}  # (obj, espessura_contorno)
 
     def add(grupo, ob, t, plano=False, vies=None):
         uv_toon(ob, plano, vies=vies)
@@ -278,6 +282,10 @@ def construir(verbose=False):
     rx = [0.082, 0.070, 0.064, 0.068, 0.096, 0.120, 0.128, 0.124, 0.110, 0.080, 0.040]
     rzv = [0.076, 0.066, 0.062, 0.068, 0.100, 0.124, 0.132, 0.130, 0.116, 0.086, 0.044]
     zo = [0.0, 0.0, 0.0, 0.004, 0.012, 0.02, 0.022, 0.02, 0.015, 0.01, 0.008]
+    cc_ = 0.805
+    for i in range(4, 11):   # crânio maior (HS)
+        ys[i] = cc_ + (ys[i] - cc_) * HS
+        rx[i] *= HS; rzv[i] *= HS; zo[i] *= HS
     cab = tubo("cabeca", [(0, y, z) for y, z in zip(ys, zo)], rx, rzv, segs=18, linhas=[ROW["branco"]] * 10)
     subdiv(cab, 1); aplicar(cab)
     add("corpo", cab, 0.013)
@@ -389,13 +397,11 @@ def construir(verbose=False):
               [0.078, 0.104, 0.122, 0.128, 0.112, 0.060], [0.040, 0.040, 0.034, 0.028, 0.022, 0.012],
               segs=16, linhas=[ROW["laranja"]] * 5)
     subdiv(bs, 1); aplicar(bs)
+    import pato_boca
+    pato_boca.pintar_teto(bs, ROW["boca"])
     add("corpo", bs, 0.011)
-    bi = tubo("bico_baixo",
-              [(0, y, z) for y, z in zip([0.646 + DH, 0.642 + DH, 0.634 + DH, 0.624 + DH, 0.614 + DH], [0.095, 0.165, 0.235, 0.295, 0.325])],
-              [0.056, 0.074, 0.086, 0.084, 0.050], [0.016, 0.016, 0.014, 0.012, 0.008], segs=12,
-              linhas=[ROW["laranja"]] * 4)
-    subdiv(bi, 1); aplicar(bi)
-    add("corpo", bi, 0.010)
+    global PIVO_MAND
+    PIVO_MAND = pato_boca.construir(0.805, 0.085, 1.0, 1.0, add, ROW.__getitem__)
 
     # --- pernas e pés laranja (palmados)
     for lado in (1, -1):
@@ -412,8 +418,8 @@ def construir(verbose=False):
 
     # --- chapéu fedora: copa com faixa vermelha + aba (Solidify)
     hy = [y + DH for y in (0.775, 0.802, 0.806, 0.834, 0.840, 0.915, 0.955, 0.980, 0.990)]
-    hrx = [0.136, 0.138, 0.1425, 0.1425, 0.138, 0.126, 0.114, 0.088, 0.054]
-    hrz = [0.144, 0.146, 0.1505, 0.1505, 0.146, 0.136, 0.122, 0.094, 0.058]
+    hrx = [r_ * HS for r_ in (0.136, 0.138, 0.1425, 0.1425, 0.138, 0.126, 0.114, 0.088, 0.054)]
+    hrz = [r_ * HS for r_ in (0.144, 0.146, 0.1505, 0.1505, 0.146, 0.136, 0.122, 0.094, 0.058)]
     copa = tubo("copa", [(0, y, 0.022) for y in hy], hrx, hrz, segs=24,
                 linhas=[ROW["chapeu"], ROW["chapeu"], ROW["faixa"], ROW["chapeu"], ROW["chapeu"], ROW["chapeu"],
                         ROW["chapeu"], ROW["chapeu"]])
@@ -428,7 +434,7 @@ def construir(verbose=False):
     def aba(s, t):
         a = 2 * math.pi * s
         r = lerp(0.128, 1.0, t)
-        x, z = 0.215 * r * math.sin(a), 0.205 * r * math.cos(a)
+        x, z = 0.215 * HS * r * math.sin(a), 0.205 * HS * r * math.cos(a)
         y = 0.800 + DH + 0.024 * (x / 0.215) ** 2 - 0.010 * max(0.0, z / 0.205) * r * r + 0.004 * r * r
         return (x, y, z + 0.022)
     ab = folha("aba", aba, 32, 4, ROW["chapeu"])
@@ -440,7 +446,7 @@ def construir(verbose=False):
     add("chapeu", ab, 0.012)
 
     # --- faca de cozinha atravessada no bico (lâmina para -X, cabo para +X)
-    fy, fz = 0.660 + DH, 0.225
+    fy, fz = 0.692 + DH, 0.225   # presa ao bico de CIMA (a mandíbula abaixo abre)
     P = lambda x, y: (x, fy + y, fz)
     lam = poligonos("lamina", [
         [P(0.04, 0.020), P(-0.30, 0.020), P(-0.365, 0.0), P(0.04, 0.0)],
@@ -491,7 +497,7 @@ def normalizar_e_montar(partes, saida_glb, verbose=False):
     # --- olhos (pontos pretos, origem no centro)
     olhos = []
     for nome, lado in (("olho_e", 1), ("olho_d", -1)):
-        c = Vector((0.076 * lado, 0.762 + DH, 0.0))
+        c = Vector((0.080 * lado, 0.762 + DH, 0.0))
         # z na superfície da cabeça
         cab = next(o for o, _ in partes["corpo"] if o.name.startswith("cabeca"))
         bvh = bvh_de(cab)
@@ -505,7 +511,7 @@ def normalizar_e_montar(partes, saida_glb, verbose=False):
         x_axis = Vector((0, 1, 0)).cross(z_axis).normalized()
         y_axis = z_axis.cross(x_axis).normalized()
         M = Matrix(((x_axis.x, y_axis.x, z_axis.x), (x_axis.y, y_axis.y, z_axis.y), (x_axis.z, y_axis.z, z_axis.z)))
-        S = Matrix.Diagonal((0.0145, 0.019, 0.009))
+        S = Matrix.Diagonal((0.0165, 0.0215, 0.010))
         centro = p - n * 0.001
         for v in bm.verts:
             q = M @ (S @ v.co) + centro
@@ -537,6 +543,16 @@ def normalizar_e_montar(partes, saida_glb, verbose=False):
     nos["contorno_corpo"] = juntar("contorno_corpo", contornos["corpo"])
     nos["contorno_chapeu"] = juntar("contorno_chapeu", contornos["chapeu"])
     nos["contorno_faca"] = juntar("contorno_faca", contornos["faca"])
+    nos["mandibula"] = juntar("mandibula", [o for o, _ in partes["mand"]])
+    nos["contorno_mandibula"] = juntar("contorno_mandibula", contornos["mand"])
+    nos["mandibula"].name = "mandibula"
+    # mandíbula: origem na dobradiça; o contorno é filho dela
+    piv = V((Vector(PIVO_MAND) + off) * esc)
+    for nm in ("mandibula", "contorno_mandibula"):
+        for v in nos[nm].data.vertices:
+            v.co -= piv
+    nos["mandibula"].location = piv
+    nos["contorno_mandibula"].parent = nos["mandibula"]
     for ob, centro in olhos:
         # origem no centro do olho: recentra a malha e põe a posição do objeto
         c = (G(Vector((0, 0, 0))))  # placeholder
@@ -604,9 +620,18 @@ def verificar(glb):
         for p in m["primitives"]:
             tris += j["accessors"][p["indices"]]["count"] // 3
     mn = [1e9] * 3; mx = [-1e9] * 3
-    for nd in j["nodes"]:
+    pai = {}
+    for i_, nd in enumerate(j["nodes"]):
+        for ch_ in nd.get("children", []):
+            pai[ch_] = i_
+    for i_, nd in enumerate(j["nodes"]):
         a = j["accessors"][j["meshes"][nd["mesh"]]["primitives"][0]["attributes"]["POSITION"]]
-        t = nd.get("translation", [0, 0, 0])
+        t = list(nd.get("translation", [0, 0, 0]))
+        q_ = pai.get(i_)
+        while q_ is not None:                      # soma a translação dos ancestrais (contorno_mandibula é filho)
+            tp = j["nodes"][q_].get("translation", [0, 0, 0])
+            t = [t[k] + tp[k] for k in range(3)]
+            q_ = pai.get(q_)
         for i in range(3):
             mn[i] = min(mn[i], a["min"][i] + t[i]); mx[i] = max(mx[i], a["max"][i] + t[i])
     return {

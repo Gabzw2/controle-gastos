@@ -17,6 +17,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
@@ -38,8 +39,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import br.casal.gastos.data.TransactionRepository
 import br.casal.gastos.mascot.MascotCatalog
+import br.casal.gastos.mascot.MascotController
+import br.casal.gastos.mascot.MascotEventBus
+import br.casal.gastos.mascot.MascotEvents
 import br.casal.gastos.mascot.MascotMonth
 import br.casal.gastos.mascot.MascotMood
+import br.casal.gastos.mascot.MascotTalk
 import br.casal.gastos.mascot.MascotTips
 import br.casal.gastos.mascot.MascotView
 import br.casal.gastos.mascot.rememberReducedMotion
@@ -66,6 +71,8 @@ fun MascotAgentCard(
     topCategoryCents: Long,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Identifica o mês exibido: ao trocar, a detecção de meta/estouro recomeça (evita falso alarme ao navegar). */
+    monthKey: Any? = null,
 ) {
     val context = LocalContext.current
     val prefs = rememberContainer().prefs
@@ -86,6 +93,17 @@ fun MascotAgentCard(
     val mood = MascotMood.of(month)
     val tip = MascotTips.tip(skin?.personalidade, month, tipSeed)
     val reduced = rememberReducedMotion()
+    val controller = remember { MascotController() }
+
+    // eventos postados por outras telas (gasto alto, ganho, revisão): o mascote reage ao voltar para o Resumo
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { controller.post(MascotEventBus.consume()) }
+    // meta atingida / orçamento estourado: compara o mês de agora com o anterior (já assentado) do MESMO mês
+    val baseline = remember(monthKey) { arrayOfNulls<MascotMonth>(1) }
+    LaunchedEffect(monthKey, month) {
+        delay(400) // espera os números assentarem (o Room emite em etapas ao trocar de mês)
+        controller.post(MascotEvents.forMonth(baseline[0], month))
+        baseline[0] = month
+    }
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -107,6 +125,7 @@ fun MascotAgentCard(
                 onTap = { tipSeed++ },
                 aura = aura,
                 compactAura = true,
+                controller = controller,
             )
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 SpeechBubble(
@@ -114,6 +133,7 @@ fun MascotAgentCard(
                     reducedMotion = reduced,
                     onClick = { tipSeed++ },
                     modifier = Modifier.fillMaxWidth(),
+                    talk = controller.talk,
                 )
                 Text(
                     "Trocar mascote ›",
@@ -133,16 +153,21 @@ fun MascotAgentCard(
  * A altura é reservada com o texto completo invisível para o card não "pular" enquanto digita.
  */
 @Composable
-private fun SpeechBubble(
+internal fun SpeechBubble(
     text: String,
     reducedMotion: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Lip-sync: recebe cada letra digitada (a boca do mascote abre e fecha) e o fim da fala. */
+    talk: MascotTalk? = null,
+    /** Muda para o balão digitar de novo mesmo com o MESMO texto (botão "Falar"). */
+    replayKey: Int = 0,
 ) {
     val appear = remember { Animatable(if (reducedMotion) 1f else 0f) }
     var typed by remember { mutableIntStateOf(if (reducedMotion) text.length else 0) }
 
-    LaunchedEffect(text, reducedMotion) {
+    DisposableEffect(talk) { onDispose { talk?.cancel() } }
+    LaunchedEffect(text, reducedMotion, replayKey) {
         if (reducedMotion) {
             appear.snapTo(1f)
             typed = text.length
@@ -155,10 +180,16 @@ private fun SpeechBubble(
             appear.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow))
         }
         delay(120)
-        while (typed < text.length) {
-            typed++
-            val ch = text[typed - 1]
-            delay(if (ch == ',' || ch == '.' || ch == '!' || ch == '?') 90L else 18L)
+        talk?.begin()
+        try {
+            while (typed < text.length) {
+                typed++
+                val ch = text[typed - 1]
+                talk?.onChar(ch)
+                delay(if (ch == ',' || ch == '.' || ch == '!' || ch == '?') 90L else 18L)
+            }
+        } finally {
+            talk?.finish() // também ao cancelar (dica trocada no meio): a boca fecha
         }
     }
 

@@ -23,6 +23,7 @@ from mathutils.bvhtree import BVHTree
 from PIL import Image
 
 AQUI = pathlib.Path(__file__).resolve().parent
+ORIGENS = {}  # origem (glTF) de objetos que giram/escalam no pivô: 'boca'
 
 # ---------------------------------------------------------------- paleta (linha = material da rampa)
 # (base, sombra, sombra_funda, brilho)
@@ -511,23 +512,23 @@ def construir(skin, verbose=False):
     add("slime_topo", ponta, 0.011, vies=vies_corpo)
     topo_pos = Vector(cam[-1])
 
-    # --- rosto
-    E = dict(ex=0.158, ey=0.395, S=(0.052, 0.070, 0.024), cut=None)
+    # --- rosto (olhos grandes e afastados = mais carisma; legíveis em tamanho de celular)
+    E = dict(ex=0.166, ey=0.386, S=(0.062, 0.082, 0.026), cut=None)
     rosto = {
         "classico": dict(),
-        "azul": dict(ex=0.150, ey=0.375, S=(0.050, 0.070, 0.024)),
-        "rei": dict(ex=0.150, ey=0.385, S=(0.048, 0.064, 0.024), cut=0.55),
-        "metal": dict(ex=0.160, ey=0.390, S=(0.056, 0.060, 0.024), cut=-0.05),
-        "moedas": dict(ex=0.158, ey=0.395, S=(0.054, 0.074, 0.024)),
+        "azul": dict(ex=0.158, ey=0.366, S=(0.060, 0.082, 0.026)),
+        "rei": dict(ex=0.158, ey=0.380, S=(0.058, 0.074, 0.026), cut=0.55),
+        "metal": dict(ex=0.168, ey=0.384, S=(0.066, 0.070, 0.026), cut=-0.05),
+        "moedas": dict(ex=0.166, ey=0.390, S=(0.064, 0.086, 0.026)),
     }[skin]
     E.update(rosto)
-    highs_normal = [(-0.30, 0.42, 0.34), (0.32, -0.38, 0.17)]
+    highs_normal = [(-0.30, 0.42, 0.38), (0.32, -0.38, 0.20)]
     highs = {
         "classico": highs_normal,
-        "azul": [(-0.30, 0.38, 0.40), (0.34, -0.40, 0.20), (-0.34, -0.30, 0.13)],
+        "azul": [(-0.30, 0.38, 0.44), (0.34, -0.40, 0.22), (-0.34, -0.30, 0.14)],
         "rei": highs_normal,
-        "metal": [(-0.34, -0.55, 0.26), (0.38, -0.68, 0.14)],
-        "moedas": [(-0.28, 0.42, 0.36), (0.32, -0.36, 0.17)],
+        "metal": [(-0.34, -0.55, 0.30), (0.38, -0.68, 0.16)],
+        "moedas": [(-0.28, 0.42, 0.40), (0.32, -0.36, 0.20)],
     }[skin]
     # direção do olhar: desloca os brilhinhos junto com a pupila (azul olha para baixo/esquerda do corpo)
     for nome, lado in (("olho_e", 1), ("olho_d", -1)):
@@ -553,31 +554,37 @@ def construir(skin, verbose=False):
         for lado in (1, -1):
             add("slime_corpo", elipse("blush", 0.258 * lado, 0.305, 0.042, 0.026, ROW["rosa"], bvh, 0.004, 0.004), 0)
 
-    # boca
-    if skin in ("classico", "moedas"):
-        w = 0.080 if skin == "classico" else 0.092
-        y = 0.295
-        boca = preencher("boca", -w, w, lambda x: y + 0.002 * (1 - (x / w) ** 2) * -1,
-                         lambda x: y - 0.058 * (1 - (x / w) ** 2) ** 0.7 * (1 if skin == "classico" else 1.15),
-                         14, 5, ROW["boca"], bvh, 0.005, 0.004)
-        add("slime_corpo", boca, 0)
-        lin = preencher("lingua", -w * 0.5, w * 0.5, lambda x: y - 0.058 * 0.62 * (1 - (x / (w * .5)) ** 2),
-                        lambda x: y - 0.058 * 0.95 * (1 - (x / w) ** 2) ** 0.7 * (1 if skin == "classico" else 1.15) + 0.004,
-                        10, 3, ROW["lingua"], bvh, 0.009, 0.003)
-        add("slime_corpo", lin, 0)
-    elif skin == "azul":
-        # boquinha pequena e trêmula
-        add("slime_corpo", fita("boca", lambda s: (lerp(-0.040, 0.040, s), 0.282 + 0.009 * math.sin(s * 3 * math.pi)),
-                                lambda s: 0.011, 16, ROW["preto"], bvh, 0.005, 0.004), 0)
-    elif skin == "rei":
-        add("slime_corpo", fita("boca", lambda s: (lerp(-0.050, 0.050, s), 0.262 - 0.024 * (1 - (2 * s - 1) ** 2)),
-                                lambda s: 0.0125 * (1 - 0.3 * abs(2 * s - 1)), 16, ROW["preto"], bvh, 0.005, 0.004), 0)
-    elif skin == "metal":
-        # sorriso de canto (convencido)
-        add("slime_corpo", fita("boca", lambda s: (lerp(-0.075, 0.085, s), 0.292 - 0.026 * math.sin(s * math.pi * 0.85) + 0.020 * s ** 3),
-                                lambda s: 0.0125, 18, ROW["preto"], bvh, 0.005, 0.004), 0)
-        add("slime_corpo", fita("covinha", lambda s: (0.092 + 0.010 * s, 0.296 + 0.022 * s),
-                                lambda s: 0.009, 4, ROW["preto"], bvh, 0.005, 0.004), 0)
+    # boca: objeto "boca" (aberta: cavidade escura + língua), origem no centro da linha da boca fechada; o app
+    # escala Y de 0.05 (linha) a 1.0 (falando). Cantinhos fixos no corpo dão a expressão com a boca fechada.
+    MB = {  # ym, w, a(cima), b(baixo), pt, pb, língua, cantinhos (dy_esq, dy_dir, comprimento)
+        "classico": (0.292, 0.086, 0.010, 0.074, 1.0, 0.70, True, (0.020, 0.020, 0.022)),
+        "azul":     (0.276, 0.050, 0.040, 0.044, 0.55, 0.55, False, (-0.016, -0.016, 0.016)),
+        "rei":      (0.250, 0.062, 0.018, 0.066, 0.60, 0.60, True, (0.020, 0.020, 0.018)),
+        "metal":    (0.280, 0.084, 0.012, 0.060, 0.90, 0.70, True, (0.006, 0.030, 0.022)),
+        "moedas":   (0.292, 0.096, 0.012, 0.084, 1.0, 0.70, True, (0.020, 0.020, 0.024)),
+    }[skin]
+    ym, w, ma, mb, pt_, pb_, com_lingua, (c_e, c_d, c_l) = MB
+    cima = lambda x: ym + ma * max(0.0, 1 - (x / w) ** 2) ** pt_
+    baixo = lambda x: ym - mb * max(0.0, 1 - (x / w) ** 2) ** pb_
+    bo = preencher("boca", -w, w, cima, baixo, 16, 6, ROW["boca"], bvh, 0.006, 0.004)
+    uv_toon(bo)
+    partes["boca"] = [(bo, 0.0042)]
+    if com_lingua:
+        wl = w * 0.62
+        yb = lambda x: ym - mb * max(0.0, 1 - (x / w) ** 2) ** pb_ + 0.004
+        lg = preencher("lingua", -wl, wl, lambda x: ym - mb * 0.60 * max(0.0, 1 - (x / wl) ** 2) ** 0.8,
+                       yb, 12, 4, ROW["lingua"], bvh, 0.0105, 0.003)
+        uv_toon(lg)
+        partes["boca"].append((lg, 0))
+    po, _ = projetar(bvh, 0.0, ym, 0.0)
+    ORIGENS["boca"] = po
+    # fio da boca fechada: linha preta de ponta a ponta (sorriso/preocupação); fica sob a "boca" aberta
+    W = w + 0.012 + c_l * 0.3
+    add("slime_corpo", fita("fio", lambda s: (lerp(-W, W, s), ym + (c_e * (1 - s) + c_d * s) * abs(2 * s - 1) ** 2),
+                            lambda s: 0.0125 * (1 - 0.3 * abs(2 * s - 1)), 14, ROW["preto"], bvh, 0.004, 0.004), 0)
+    if skin == "metal":
+        add("slime_corpo", fita("covinha", lambda s: (0.118 + 0.010 * s, 0.296 + 0.022 * s),
+                                lambda s: 0.010, 4, ROW["preto"], bvh, 0.005, 0.004), 0)
 
     # sobrancelhas
     ex, ey = E["ex"], E["ey"]
@@ -788,6 +795,19 @@ def normalizar_e_montar(partes, olhos, saida_glb, verbose=False):
         nos[g] = juntar(g, [o for o, _ in lista])
         if contornos[g]:
             nos["contorno_" + g.replace("slime_", "")] = juntar("contorno_" + g.replace("slime_", ""), contornos[g])
+    # peças que giram/escalam no pivô: boca (origem na linha da boca) + contorno_boca como FILHO dela
+    for g, po in ORIGENS.items():
+        if g not in nos:
+            continue
+        pv = V((po + off) * esc)  # projetar() já devolve coordenadas glTF
+        for nm in (g, "contorno_" + g):
+            if nm in nos:
+                for v in nos[nm].data.vertices:
+                    v.co -= pv
+                nos[nm].location = pv
+        if "contorno_" + g in nos:
+            nos["contorno_" + g].parent = nos[g]
+            nos["contorno_" + g].location = (0, 0, 0)
     for ob, centro in olhos:
         cen = sum((v.co for v in ob.data.vertices), Vector()) / len(ob.data.vertices)
         for v in ob.data.vertices:
@@ -818,6 +838,8 @@ def normalizar_e_montar(partes, olhos, saida_glb, verbose=False):
     m_toon = mat_unlit("toon_cel", img)
     m_preto = mat_unlit("contorno_preto", None, (0.0, 0.0, 0.0, 1.0))
     m_branco = mat_unlit("olho_brilho", None, (1.0, 1.0, 1.0, 1.0))
+    if "boca" in nos:
+        nos["boca"].scale = (1.0, 1.0, 0.05)  # blender: Y glTF = Z blender; boca fechada = linha
     for nome, ob in nos.items():
         idx_olho = [f.material_index for f in ob.data.polygons]
         ob.data.materials.clear()

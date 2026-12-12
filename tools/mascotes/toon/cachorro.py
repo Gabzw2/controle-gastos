@@ -58,7 +58,7 @@ COMUM = {
     "olho_brilho": tom("FFFFFF", plano=True),
     "nariz": tom("2B2731", brilho=0.55),
     "lingua": tom("F2708A"),
-    "boca": tom("7A2233", plano=True),
+    "boca": tom("4A1626", plano=True),
     "rosa": tom("F59BA9", plano=True),
     "ouro": tom("F6C445", brilho=0.55),
     "branco": tom("FAF8F4", fria=True),
@@ -81,7 +81,7 @@ PAL_SKIN = {
         "madeira": tom("B57F47", brilho=0.25), "calca": tom("5576B8"), "sapato": tom("3A332F", brilho=0.25),
     },
     "astronauta": {
-        "pelo": tom("EFE8DD"), "orelha": tom("C2C6D3"), "focinho": tom("FFFFFF", fria=True),
+        "pelo": tom("EFE8DD"), "orelha": tom("C2C6D3"), "focinho": tom("FFFFFF", fria=True), "sobr": tom("9A8F80"),
         "traje": tom("F1F3F8", fria=True), "azul": tom("3F70D6", brilho=0.35), "laranja": tom("F28B2E"),
         "cinza": tom("A9B3C6", brilho=0.35), "bota": tom("5E6C8E", brilho=0.2), "painel": tom("39425A"),
         "vermelho": tom("E0443C", brilho=0.3), "amarelo": tom("FFD447", brilho=0.3),
@@ -477,9 +477,38 @@ class Ctx:
         return self.add(grupo, ob, 0.0)
 
 
+def meio_focinho(nome, cima, linha_ext, linha_int, n=8):
+    """Metade (de cima ou de baixo) do focinho: casca em meia-elipse + face plana na linha da boca (cavidade escura).
+    Sem subdivisão (a face plana não pode arredondar): os anéis de FOC_* já são densos."""
+    bm = bmesh.new()
+    sg = 1 if cima else -1
+    rzs = FOC_RZ_CIMA if cima else FOC_RZ_BAIXO
+    arcs = []
+    for i, z in enumerate(FOC_Z):
+        arcs.append([bm.verts.new(V((FOC_RX[i] * math.cos(math.pi * k / n),
+                                     FOC_YL[i] + sg * rzs[i] * math.sin(math.pi * k / n), z))) for k in range(n + 1)])
+    for i in range(len(FOC_Z) - 1):
+        for k in range(n):
+            f = bm.faces.new((arcs[i][k], arcs[i][k + 1], arcs[i + 1][k + 1], arcs[i + 1][k]))
+            f.material_index = ROW[linha_ext]
+        f = bm.faces.new((arcs[i][0], arcs[i + 1][0], arcs[i + 1][n], arcs[i][n]))
+        f.material_index = ROW[linha_int]
+    f = bm.faces.new(arcs[-1]); f.material_index = ROW[linha_ext]
+    f = bm.faces.new(arcs[0][::-1]); f.material_index = ROW[linha_ext]
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return objeto(nome, bm)
+
+
 # ---------------------------------------------------------------- o cachorro base (parametrizado por skin)
-CAB_C = (0.0, 0.655, 0.010)
-CAB_R = (0.235, 0.200, 0.215)
+CAB_C = (0.0, 0.658, 0.010)
+CAB_R = (0.250, 0.214, 0.228)
+# boca: linha da boca (y) por anel do focinho; a mandíbula gira em torno da dobradiça (0, y, HINGE_Z)
+HINGE_Z = 0.150
+FOC_Z = [0.100, 0.170, 0.225, 0.275, 0.315, 0.338, 0.350]
+FOC_YL = [0.560, 0.558, 0.556, 0.554, 0.552, 0.551, 0.551]
+FOC_RX = [0.088, 0.092, 0.090, 0.082, 0.066, 0.046, 0.022]
+FOC_RZ_CIMA = [0.108, 0.106, 0.100, 0.090, 0.075, 0.057, 0.030]
+FOC_RZ_BAIXO = [0.056, 0.056, 0.053, 0.047, 0.040, 0.031, 0.016]
 
 
 def cao(c, cfg):
@@ -505,50 +534,58 @@ def cao(c, cfg):
     c.add("corpo", tor, 0.011, vies=S.get("vies"), ratio=0.3)
     bvh_tor = bvh_de(tor)
 
-    # --- focinho (tubo para a frente) + nariz
-    fy = [0.592, 0.587, 0.581, 0.575, 0.571]
-    fz = [0.120, 0.200, 0.262, 0.312, 0.336]
-    frx = [0.085, 0.089, 0.083, 0.071, 0.040]
-    frz = [0.076, 0.073, 0.067, 0.058, 0.034]
-    foc = tubo("focinho", [(0, y, z) for y, z in zip(fy, fz)], frx, frz, segs=14,
-               linhas=[ROW[R_focinho]] * 4, ref=(0, 1, 0))
-    subdiv(foc, 1); aplicar(foc)
-    c.add("corpo", foc, 0.008, ratio=0.35)
+    # --- focinho: metade de cima (corpo) + mandíbula (objeto separado, pivô na dobradiça) + cavidade escura
+    sup = meio_focinho("focinho", True, R_focinho, "boca")
+    c.add("corpo", sup, 0.008, ratio=0.4)
+    inf = meio_focinho("mand_casca", False, R_focinho, "boca")
+    c.add("mandibula", inf, 0.007, ratio=0.4)
     bvh_cab = bvh_de(cab)
-    bvh_rosto = bvh_de(cab, foc)
+    bvh_sup = bvh_de(sup)
+    bvh_rosto = bvh_de(cab, sup, inf)
     nar = elipsoide("nariz", (0, 0.600, 0.323), 0.045, 0.032, 0.033, ROW["nariz"], segs=12, nan=7)
     subdiv(nar, 1); aplicar(nar)
     c.add("corpo", nar, 0.005, ratio=0.5)
+    # garganta: mancha escura na cabeça (atrás da abertura); escondida pelo focinho com a boca fechada
+    c.decal("corpo", "garganta", bvh_cab, (0, 0.530, 0.20), (0, 0.12, -1), 0.074, 0.050, "boca", aneis=2, segs=16,
+            folga=0.003)
+    # língua dentro da boca (na mandíbula: acompanha a abertura), escondida com a boca fechada
+    lg = elipsoide("lingua_int", (0, 0.556, 0.225), 0.034, 0.016, 0.075, ROW["lingua"], segs=12, nan=6)
+    subdiv(lg, 1); aplicar(lg)
+    c.add("mandibula", lg, 0.0, ratio=1.0)
 
-    # --- boca
+    # --- boca: sulco abaixo do nariz + covinhas (a linha da boca é a divisão entre o focinho e a mandíbula)
     boca = S.get("boca", "sorriso")
     traco = 0.0048
+    lin = []
+    if boca != "seria":
+        lin.append([(0.0, 0.567), (0.0, 0.5535)])
     for sg in (1, -1):
-        if boca in ("sorriso", "lingua"):
-            pts2 = [(0.0, 0.572), (0.0, 0.555), (sg * 0.020, 0.544), (sg * 0.044, 0.543), (sg * 0.064, 0.555)]
-        elif boca == "seria":
-            pts2 = [(0.0, 0.572), (0.0, 0.555), (sg * 0.025, 0.552), (sg * 0.050, 0.552), (sg * 0.064, 0.556)]
-        elif boca == "aberta":
-            pts2 = [(0.0, 0.572), (0.0, 0.558), (sg * 0.028, 0.548), (sg * 0.054, 0.552), (sg * 0.072, 0.566)]
+        if boca in ("sorriso", "lingua", "aberta"):
+            pts_s = [(0.262, 0.553), (0.238, 0.556), (0.218, 0.564), (0.205, 0.576)]
         else:
-            pts2 = []
-        if pts2:
+            pts_s = [(0.262, 0.553), (0.236, 0.553), (0.214, 0.556)]
+        pts = []
+        for z, y in pts_s:
+            p, n = ponto_em(bvh_sup, (sg * 0.09, y, z), (-sg, 0, 0), dist=0.3)
+            if p is None:
+                continue
+            pts.append((p.x + sg * 0.002, p.y, p.z))
+        if len(pts) > 1:
+            lin.append(pts)
+    for pts in lin:
+        if pts[0][0] == 0.0 and len(pts) == 2:
             pts = []
-            for x, y in pts2:
-                p, n = projetar(bvh_rosto, x, y, 0.002)
+            for y in (0.567, 0.5535):
+                p, n = projetar(bvh_sup, 0.0, y, 0.002)
                 pts.append((p.x, p.y, p.z))
-            m = tubo("boca", pts, [traco] * len(pts), [traco] * len(pts), segs=5, linhas=[ROW["preto"]] * (len(pts) - 1))
-            c.add("corpo", m, 0.0)
-    if boca == "aberta":
-        c.decal("corpo", "boca_int", bvh_rosto, (0, 0.532, 0.30), (0, 0.15, -1), 0.050, 0.030, "boca", aneis=2, segs=14,
-                folga=0.0025)
-        c.decal("corpo", "lingua_int", bvh_rosto, (0, 0.522, 0.30), (0, 0.15, -1), 0.030, 0.017, "lingua", aneis=2,
-                segs=12, folga=0.0045)
+        m = tubo("boca", pts, [traco] * len(pts), [traco] * len(pts), segs=5, linhas=[ROW["preto"]] * (len(pts) - 1))
+        c.add("corpo", m, 0.0)
     if boca == "lingua":
-        tl = tubo("lingua", [(0, 0.553, 0.318), (0, 0.527, 0.322), (0, 0.500, 0.314), (0, 0.482, 0.300)],
-                  [0.024, 0.030, 0.027, 0.012], [0.009, 0.011, 0.011, 0.007], segs=10, linhas=[ROW["lingua"]] * 3)
+        tl = tubo("lingua", [(0, 0.556, 0.250), (0, 0.553, 0.330), (0, 0.534, 0.366), (0, 0.498, 0.372), (0, 0.472, 0.362)],
+                  [0.030, 0.034, 0.038, 0.038, 0.020], [0.010, 0.012, 0.013, 0.013, 0.009], segs=10,
+                  linhas=[ROW["lingua"]] * 4, ref=(1, 0, 0))
         subdiv(tl, 1); aplicar(tl)
-        c.add("corpo", tl, 0.006, ratio=0.5)
+        c.add("mandibula", tl, 0.006, ratio=0.5)
 
     # --- bochechas
     if S.get("bochecha"):
@@ -617,7 +654,7 @@ def cao(c, cfg):
     if S.get("barriga"):
         c.decal("corpo", "barriga", bvh_tor, (0, 0.325, 0.2), (0, 0, -1), 0.090, 0.125, S["barriga"], aneis=3, segs=16,
                 folga=0.004)
-    return {"cab": cab, "foc": foc, "tor": tor, "bvh_cab": bvh_cab, "bvh_rosto": bvh_rosto, "bvh_tor": bvh_tor}
+    return {"cab": cab, "foc": sup, "tor": tor, "bvh_cab": bvh_cab, "bvh_rosto": bvh_rosto, "bvh_tor": bvh_tor}
 
 
 def olho(c, base, lado, x, y, rx, ry, prof=0.012, brilho=0.36):
@@ -658,7 +695,7 @@ def skin_caramelo(c):
                cauda_r=[0.036, 0.042, 0.046, 0.045, 0.039, 0.020])
     base = cao(c, cfg)
     for lado in (1, -1):
-        olho(c, base, lado, 0.088, 0.682, 0.030, 0.042)
+        olho(c, base, lado, 0.090, 0.682, 0.034, 0.048)
     # topete (3 tufos) no alto da cabeça
     for x, h, inc in ((-0.030, 0.060, -0.010), (0.0, 0.080, 0.0), (0.032, 0.056, 0.012)):
         c.tubo("corpo", "tufo", [(x, 0.835, 0.050), (x + inc * 0.5, 0.835 + h * 0.55, 0.062), (x + inc, 0.835 + h, 0.085)],
@@ -689,7 +726,7 @@ def skin_policial(c):
                           (0, 0.420, -0.262)], cauda_r=[0.030, 0.034, 0.036, 0.030, 0.014])
     base = cao(c, cfg)
     for lado in (1, -1):
-        olho(c, base, lado, 0.088, 0.678, 0.025, 0.030)
+        olho(c, base, lado, 0.090, 0.678, 0.029, 0.037)
     bt = base["bvh_tor"]
     # camisa/colarinho claro (V) sob o pescoço + gravata preta
     c.decal("ac_corpo", "camisa", bt, (0, 0.425, 0.2), (0, 0, -1), 0.060, 0.075, "camisa", aneis=3, segs=14,
@@ -714,7 +751,7 @@ def skin_policial(c):
     cp_rz = [r * 0.97 for r in cp_rx]
     c.tubo("cabeca", "copa", [(0, y, 0.004) for y in cp_y], cp_rx, cp_rz,
            ["viseira", "bone", "bone", "bone", "bone"], 0.010, segs=22)
-    c.tubo("cabeca", "faixa_ouro", anel_pontos((0, 0.778, 0.004), 0.2095, 0.203, 22), [0.0045] * 22, [0.006] * 22,
+    c.tubo("cabeca", "faixa_ouro", anel_pontos((0, 0.778, 0.004), 0.2095, 0.203, 22), [0.0070] * 22, [0.0085] * 22,
            "ouro", 0.0, segs=8, ref=(0, 1, 0), fechado=True, ratio=1.0)
     c.partes["cabeca"][-1] = (c.partes["cabeca"][-1][0], 0.0, 1.0)
 
@@ -731,7 +768,7 @@ def skin_policial(c):
     px, py, pz = -0.268, 0.252, 0.040
     ex, ey, ez = px, py + 0.115, pz + 0.075  # ponta do cabo
     cb = tubo("cabo_lupa", [(px, py - 0.02, pz), (px, py + 0.04, pz + 0.03), (ex, ey, ez)],
-              [0.014, 0.0135, 0.013], [0.014, 0.0135, 0.013], segs=8, linhas=[ROW["madeira"]] * 2)
+              [0.017, 0.0165, 0.016], [0.017, 0.0165, 0.016], segs=8, linhas=[ROW["madeira"]] * 2)
     subdiv(cb, 1); aplicar(cb)
     c.add("mao", cb, 0.006, ratio=0.5)
     RL = 0.064
@@ -751,14 +788,14 @@ def skin_policial(c):
 
 def skin_chef(c):
     cfg = dict(pelo="pelo", orelha="orelha", focinho="focinho", pata="focinho", barriga=None, boca="aberta",
-               bochecha=True, sobrancelha=None, sobr="sobr",
+               bochecha=True, sobrancelha="pontos", sobr="sobr",
                torso_linhas=["jaqueta"] * 7, braco_linhas=["jaqueta", "jaqueta", "jaqueta", "pelo", "pelo"],
                pata_="pelo", perna="calca", pe="sapato", orelha_esc=(1.0, 1.0),
                torso_rx=[0.060, 0.132, 0.172, 0.178, 0.158, 0.128, 0.098, 0.062])
     cfg["pata"] = "pelo"
     base = cao(c, cfg)
     for lado in (1, -1):
-        olho(c, base, lado, 0.090, 0.684, 0.025, 0.036)
+        olho(c, base, lado, 0.091, 0.684, 0.030, 0.043)
     bt = base["bvh_tor"]
     # lenço vermelho no pescoço + nó triangular
     c.tubo("ac_corpo", "lenco", anel_pontos((0, 0.455, 0.004), 0.123, 0.113, 22), [0.016] * 22, [0.012] * 22, "cachecol",
@@ -783,7 +820,7 @@ def skin_chef(c):
     # colher de pau na mão direita
     px, py, pz = -0.268, 0.252, 0.040
     cb = tubo("cabo_colher", [(px, py - 0.03, pz), (px, py + 0.08, pz), (px, py + 0.20, pz)],
-              [0.012, 0.011, 0.014], [0.012, 0.011, 0.014], segs=10, linhas=[ROW["madeira"]] * 2)
+              [0.016, 0.015, 0.018], [0.016, 0.015, 0.018], segs=10, linhas=[ROW["madeira"]] * 2)
     subdiv(cb, 1); aplicar(cb)
     c.add("mao", cb, 0.006, ratio=0.5)
     c.elip("mao", "concha", (px, py + 0.265, pz), (0.040, 0.062, 0.016), "madeira", 0.006, segs=14, nan=8, ratio=0.4)
@@ -792,7 +829,7 @@ def skin_chef(c):
 
 def skin_astronauta(c):
     cfg = dict(pelo="pelo", orelha="orelha", focinho="focinho", pata="traje", boca="sorriso", bochecha=False,
-               sobrancelha=None, sobr="pelo",
+               sobrancelha="pontos", sobr="sobr",
                torso_linhas=["traje"] * 7, braco_linhas=["traje", "traje", "traje", "azul", "traje"], perna="traje",
                pe="bota", orelha_esc=(0.85, 0.8),
                torso_rx=[0.065, 0.132, 0.168, 0.175, 0.162, 0.145, 0.120, 0.080],
@@ -800,7 +837,7 @@ def skin_astronauta(c):
                cauda_r=[0.030, 0.034, 0.034, 0.016], cauda_linhas=["pelo"] * 3)
     base = cao(c, cfg)
     for lado in (1, -1):
-        olho(c, base, lado, 0.088, 0.684, 0.028, 0.040, brilho=0.40)
+        olho(c, base, lado, 0.090, 0.684, 0.032, 0.046, brilho=0.40)
     bt = base["bvh_tor"]
     # painel no peito com luzinhas
     c.decal("ac_corpo", "painel", bt, (0, 0.330, 0.2), (0, 0, -1), 0.080, 0.056, "painel", aneis=3, segs=16,
@@ -834,7 +871,7 @@ def skin_astronauta(c):
         cam.append((HC[0], HC[1] + RH * math.cos(th), HC[2]))
         s = max(math.sin(th), 0.04)
         rx_.append(RH * s); rz_.append(RH * s)
-    dome = tubo("capacete", cam, rx_, rz_, segs=22, linhas=[ROW["capacete"]] * nan, tampa1=False)
+    dome = tubo("capacete", cam, rx_, rz_, segs=20, linhas=[ROW["capacete"]] * nan, tampa1=False)
     bm = bmesh.new(); bm.from_mesh(dome.data)
     ALFA = 0.97
     apagar = []
@@ -867,16 +904,16 @@ def skin_astronauta(c):
            ratio=0.4)
     # antena + bolinha + fones laterais
     c.tubo("cabeca", "antena", [(0.10, 0.972, -0.05), (0.115, 1.020, -0.06), (0.128, 1.075, -0.07)],
-           [0.008, 0.008, 0.008], [0.008, 0.008, 0.008], "cinza", 0.005, segs=8, sub=0, ratio=0.6)
-    c.elip("cabeca", "antena_bola", (0.128, 1.085, -0.07), (0.022, 0.022, 0.022), "vermelho", 0.005, segs=10, nan=6,
+           [0.011, 0.011, 0.011], [0.011, 0.011, 0.011], "cinza", 0.006, segs=8, sub=0, ratio=0.6)
+    c.elip("cabeca", "antena_bola", (0.128, 1.085, -0.07), (0.027, 0.027, 0.027), "vermelho", 0.005, segs=10, nan=6,
            ratio=0.5)
     for sg in (1, -1):
         c.elip("cabeca", "fone", (sg * 0.335, 0.665, 0.015), (0.028, 0.065, 0.065), "azul", 0.006, segs=12, nan=7,
                ratio=0.4)
     # bandeira com lua na mão direita
     px, py, pz = -0.268, 0.252, 0.040
-    c.tubo("mao", "mastro", [(px, py - 0.03, pz), (px, py + 0.15, pz), (px, py + 0.30, pz)], [0.010, 0.010, 0.010],
-           [0.010, 0.010, 0.010], "cinza", 0.005, segs=8, sub=0, ratio=0.6)
+    c.tubo("mao", "mastro", [(px, py - 0.03, pz), (px, py + 0.15, pz), (px, py + 0.30, pz)], [0.013, 0.013, 0.013],
+           [0.013, 0.013, 0.013], "cinza", 0.005, segs=8, sub=0, ratio=0.6)
 
     def ban(s, t):
         x = px - 0.005 - 0.17 * s
@@ -892,7 +929,7 @@ def skin_astronauta(c):
 
 def skin_dalmata(c):
     cfg = dict(pelo="branco", orelha="mancha", focinho="branco", pata="branco", boca="sorriso", bochecha=True,
-               sobrancelha=None, sobr="mancha", barriga=None, boca_="",
+               sobrancelha="pontos", sobr="mancha", barriga=None,
                cauda_pts=[(0, 0.218, -0.158), (0, 0.236, -0.232), (0, 0.292, -0.292), (0, 0.376, -0.328),
                           (0, 0.466, -0.332), (0, 0.560, -0.300)], cauda_r=[0.030, 0.032, 0.030, 0.026, 0.020, 0.008],
                cauda_linhas=["branco", "branco", "branco", "branco", "mancha"],
@@ -904,7 +941,7 @@ def skin_dalmata(c):
     c.decal("corpo", "mancha_olho", base["bvh_cab"], (0.112, 0.668, 0.18), (0, 0, -1), 0.058, 0.064, "mancha", aneis=3,
             segs=16, folga=0.0030)
     for lado in (1, -1):
-        olho(c, base, lado, 0.088, 0.684, 0.026, 0.037)
+        olho(c, base, lado, 0.090, 0.684, 0.030, 0.043)
     # manchas no corpo
     ms = [
         ("t1", bt, (-0.060, 0.340, 0.2), (0, 0, -1), 0.040, 0.034, 20),
@@ -950,7 +987,7 @@ def skin_dalmata(c):
     # monóculo (olho +X)
     pm, nm = projetar(base["bvh_cab"], 0.088, 0.684, 0.0)
     nmn = nm.normalized()
-    mono = tubo("monoculo", anel_pontos((0, 0, 0), 0.050, 0.050, 22, "xy"), [0.0075] * 22, [0.0075] * 22, segs=8,
+    mono = tubo("monoculo", anel_pontos((0, 0, 0), 0.050, 0.050, 22, "xy"), [0.0105] * 22, [0.0105] * 22, segs=8,
                 linhas=[ROW["ouro"]] * 22, ref=(0, 0, 1), fechado=True)
     ang_y = math.degrees(math.atan2(nmn.x, nmn.z))
     xform(mono, rot(0, ang_y, 0), pm + nmn * 0.030)
@@ -976,7 +1013,7 @@ def skin_dalmata(c):
     px, py, pz = -0.270, 0.256, 0.042
     alca = tubo("alca", [(px, py - 0.004, pz - 0.050), (px, py + 0.002, pz - 0.032), (px, py + 0.004, pz), (px, py + 0.002, pz + 0.032),
                          (px, py - 0.004, pz + 0.050)],
-                [0.007] * 5, [0.007] * 5, segs=8, linhas=[ROW["ouro"]] * 4, ref=(1, 0, 0))
+                [0.009] * 5, [0.009] * 5, segs=8, linhas=[ROW["ouro"]] * 4, ref=(1, 0, 0))
     c.add("mao", alca, 0.004, ratio=0.6)
     cy = py - 0.012 - 0.065
     mal = caixa("maleta", (px, cy, pz + 0.01), 0.055, 0.130, 0.190, ROW["couro"])
@@ -1027,6 +1064,17 @@ def normalizar_e_montar(c, skin, pal, saida_glb, verbose=False):
             nos[nome] = juntar(nome, [o for o, _, _ in c.partes[g]])
             if contornos[g]:
                 nos["contorno_" + nome] = juntar("contorno_" + nome, contornos[g])
+    if "mandibula" in c.partes:
+        piv = V((Vector((0.0, FOC_YL[0], HINGE_Z)) + off) * esc)
+        mand = juntar("mandibula", [o for o, _, _ in c.partes["mandibula"]])
+        cont = juntar("contorno_mandibula", contornos["mandibula"])
+        for o in (mand, cont):
+            for v in o.data.vertices:
+                v.co -= piv
+            o.location = piv if o is mand else Vector((0, 0, 0))
+        cont.parent = mand
+        nos["mandibula"] = mand
+        nos["contorno_mandibula"] = cont
     for ob in c.olhos:
         cen = sum((v.co for v in ob.data.vertices), Vector()) / len(ob.data.vertices)
         for v in ob.data.vertices:
@@ -1084,9 +1132,12 @@ def verificar(glb):
         for p in m["primitives"]:
             tris += j["accessors"][p["indices"]]["count"] // 3
     mn = [1e9] * 3; mx = [-1e9] * 3
-    for nd in j["nodes"]:
+    pai = {c: i for i, n in enumerate(j["nodes"]) for c in n.get("children", [])}
+    for k, nd in enumerate(j["nodes"]):
         a = j["accessors"][j["meshes"][nd["mesh"]]["primitives"][0]["attributes"]["POSITION"]]
-        t = nd.get("translation", [0, 0, 0])
+        t = list(nd.get("translation", [0, 0, 0]))
+        if k in pai:
+            t = [x + y for x, y in zip(t, j["nodes"][pai[k]].get("translation", [0, 0, 0]))]
         for i in range(3):
             mn[i] = min(mn[i], a["min"][i] + t[i]); mx[i] = max(mx[i], a["max"][i] + t[i])
     return {

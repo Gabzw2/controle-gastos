@@ -84,6 +84,9 @@ fun rememberReducedMotion(): Boolean {
  *   no toque, "triste" quando [mood] é SAD e "atencao" de tempos em tempos quando há pendentes ([MascotClipPlayer]).
  * - Modelos sem animações: animação procedural de fallback (respiração com squash & stretch, balanço, pulinhos,
  *   toque com pulo e giro de 360°) em [MascotAnimator].
+ * - [controller] (opcional): fala com lip-sync (o balão alimenta `controller.talk`; abre/fecha o nó "mandibula" em X ou
+ *   a escala Y do nó "boca", e toca o clipe "falar" se existir), eventos (surpreso, comemorar, bravo, pensar...) e
+ *   "testar animação". Sem toque por ~40 s o mascote dorme (clipe "dormir"); toques repetidos o deixam tímido.
  * - Em ambos: piscadas (nós "olho_e"/"olho_d"), arrastar na horizontal gira, com inércia e volta suave.
  * - [mood] muda o temperamento do idle. Troca de [file]: o atual encolhe com giro e o novo aparece com pop.
  * - Respeita "remover animações" do sistema e pausa quando está fora da tela / app em segundo plano.
@@ -104,6 +107,7 @@ fun MascotView(
     aura: MascotAura? = null,
     auraPulse: AuraPulse? = null,
     compactAura: Boolean = false,
+    controller: MascotController? = null,
 ) {
     val context = LocalContext.current
     val reduced = rememberReducedMotion()
@@ -149,6 +153,7 @@ fun MascotView(
                 aura = aura,
                 auraPulse = auraPulse,
                 compactAura = compactAura,
+                controller = controller,
                 onError = { failed = true },
             )
         }
@@ -224,6 +229,44 @@ private class EyeRig(private val engine: Engine, entities: List<Int>) {
     }
 }
 
+/**
+ * Boca do mascote: o nó "mandibula" (bico/focinho, pivô na dobradiça) gira em X; o nó "boca" (slime) escala em Y.
+ * Aplica sobre a transformação de repouso do nó, então a origem (pivô) e a posição do modelo ficam como no glb.
+ * Os contornos (`contorno_mandibula`/`contorno_boca`) são filhos do nó e acompanham sozinhos.
+ */
+private class MouthRig(private val engine: Engine, jaw: Int, mouth: Int) {
+    private class Part(val instance: Int, val rest: FloatArray, val out: FloatArray)
+
+    private fun part(entity: Int): Part? {
+        val tm = engine.transformManager
+        if (entity == 0 || !tm.hasComponent(entity)) return null
+        val ti = tm.getInstance(entity)
+        val rest = FloatArray(16)
+        tm.getTransform(ti, rest)
+        return Part(ti, rest, FloatArray(16))
+    }
+
+    private val jaw = part(jaw)
+    private val mouth = part(mouth)
+    private var last = -1f
+
+    val isEmpty get() = jaw == null && mouth == null
+
+    fun apply(open: Float) {
+        if (isEmpty || abs(open - last) < 0.003f) return
+        last = open
+        val tm = engine.transformManager
+        jaw?.let {
+            MouthMath.rotateX(it.rest, MouthMath.jawAngle(open), it.out)
+            tm.setTransform(it.instance, it.out)
+        }
+        mouth?.let {
+            MouthMath.setScaleY(it.rest, MouthMath.bocaScaleY(open), it.out)
+            tm.setTransform(it.instance, it.out)
+        }
+    }
+}
+
 /** Lê o nó "raiz" do esqueleto: quanto ele sobe (pulo) e achata (squash) para a sombra de contato acompanhar o clipe. */
 private class RootProbe(private val engine: Engine, entity: Int, private val modelScale: Float) {
     private val inst: Int
@@ -262,6 +305,7 @@ private class SceneRig(
     val pivot: Node,
     val model: ModelNode,
     val eyes: EyeRig,
+    val mouth: MouthRig,
     /** Não nulo quando o modelo tem animações glTF (esqueleto); nulo = animação procedural. */
     val clips: MascotClipPlayer?,
     val root: RootProbe,
@@ -289,6 +333,7 @@ private fun MascotScene(
     aura: MascotAura?,
     auraPulse: AuraPulse?,
     compactAura: Boolean,
+    controller: MascotController?,
     onError: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -333,6 +378,11 @@ private fun MascotScene(
                 engine,
                 listOf(asset.getFirstEntityByName("olho_e"), asset.getFirstEntityByName("olho_d")),
             )
+            val mouth = MouthRig(
+                engine,
+                asset.getFirstEntityByName("mandibula"),
+                asset.getFirstEntityByName("boca"),
+            )
             // clipes glTF (esqueleto): nome -> (índice, duração). Sem "idle" usamos a animação procedural.
             val filAnimator = model.animator
             val clipMap = buildMap {
@@ -341,14 +391,32 @@ private fun MascotScene(
                 }
             }
             val player = if (clipMap.containsKey(MascotClipNames.IDLE)) MascotClipPlayer(clipMap) else null
-            SceneRig(pivot, model, eyes, player, RootProbe(engine, asset.getFirstEntityByName("raiz"), s),
+            val sceneRig = SceneRig(pivot, model, eyes, mouth, player, RootProbe(engine, asset.getFirstEntityByName("raiz"), s),
                 toon = asset.getFirstEntityByName("contorno_corpo") != 0)
+            controller?.let {
+                it.clipNames = clipMap.keys
+                it.hasMouth = !mouth.isEmpty
+                it.loaded = true
+                it.owner = sceneRig
+            }
+            sceneRig
         } catch (e: Throwable) {
             null
         }
     }
 
     LaunchedEffect(rig) { if (rig == null) onError() }
+    // modelo fora de cena (troca de skin): o controller volta a "não carregado" e a fala para
+    DisposableEffect(controller, rig) {
+        onDispose {
+            // só limpa se o controller ainda é desta cena (a cena nova da troca de skin já pode ter assumido)
+            if (controller != null && controller.owner === rig) {
+                controller.owner = null
+                controller.talk.cancel()
+                controller.loaded = false; controller.clipNames = emptySet(); controller.hasMouth = false
+            }
+        }
+    }
 
     DisposableEffect(rig) {
         onDispose {
@@ -528,6 +596,14 @@ private fun MascotScene(
                         width *= rig.root.widthScale()
                     }
                     rig.eyes.apply(pose.eyeScaleY)
+                    if (controller != null) {
+                        val open = if (reducedMotion) 0f else controller.talk.update(dt)
+                        rig.mouth.apply(open)
+                        rig.clips?.let { player ->
+                            player.talking = !reducedMotion && controller.talk.isTalking
+                            controller.drain(player)
+                        }
+                    }
                     if (lift > AURA_JUMP_LIFT && lastLift[0] <= AURA_JUMP_LIFT) pulse.trigger(0.6f)
                     lastLift[0] = lift
                     if (abs(shadowLift.floatValue - lift) > 0.002f) shadowLift.floatValue = lift

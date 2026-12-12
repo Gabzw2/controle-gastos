@@ -13,6 +13,7 @@ import json
 import math
 import pathlib
 import struct
+import sys
 
 import bpy
 import bmesh
@@ -21,14 +22,19 @@ from mathutils.bvhtree import BVHTree
 from PIL import Image
 
 AQUI = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))
+EPICOS = ("negro", "vermelho")
 
 # ---------------------------------------------------------------- paleta
 SOMBRA_MUL = (0.76, 0.72, 0.92)
 FUNDA_MUL = (0.52, 0.47, 0.72)
-PLANAS = {"preto", "branco", "iris", "rubor"}      # linhas sem faixas
-BRILHO = {"chifre", "ouro", "gema_v", "gema_a", "cristal", "cristal2", "chama", "chama2", "fogo1", "fogo2", "espinho_b"}
+PLANAS = {"preto", "branco", "iris", "rubor", "boca"}      # linhas sem faixas
+BRILHO = {"chifre", "ouro", "gema_v", "gema_a", "cristal", "cristal2", "chama", "chama2", "fogo1", "fogo2", "espinho_b",
+          "lingua"}
 
-COMUM = ["pele", "barriga", "barriga2", "focinho", "chifre", "asa", "osso", "espinho", "rubor", "preto", "branco", "iris"]
+COMUM = ["pele", "barriga", "barriga2", "focinho", "chifre", "asa", "osso", "espinho", "rubor", "preto", "branco", "iris",
+         "boca", "lingua"]
+BOCA_COR = {"boca": "3B1220", "lingua": "F0708A"}      # interior da boca (escuro) e língua rosada
 
 SKINS = {
     "classico": dict(
@@ -97,6 +103,8 @@ def preparar_paleta(skin):
     cores = dict(pal)
     cores["preto"] = "15131A"
     cores["branco"] = "FFFFFF"
+    for k, v in BOCA_COR.items():
+        cores.setdefault(k, v)
     ROW.clear()
     for i, n in enumerate(nomes):
         ROW[n] = i
@@ -395,17 +403,90 @@ def risco(nome, bvh, pts2d, raio, row, folga=0.004, segs=6):
     return ob
 
 
+
+# ---------------------------------------------------------------- boca (mandibula articulada) e cabeça maior
+HEAD_OBS = []          # objetos que crescem junto com a cabeça (escalar_cabeca)
+DOBRADICA = {}         # skin -> ponto (glTF) da dobradiça da mandibula (canto de trás da boca)
+
+
+def elipsoide_eixos(bm, centro, raios, row, u=10, v=6):
+    """Elipsoide alinhado aos eixos glTF (x, y, z) com centro `centro`."""
+    tmp = bmesh.new()
+    bmesh.ops.create_uvsphere(tmp, u_segments=u, v_segments=v, radius=1.0)
+    bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
+    mp = {}
+    for vv in tmp.verts:
+        q = Vector((vv.co.x * raios[0], vv.co.z * raios[1], vv.co.y * raios[2])) + Vector(centro)
+        mp[vv] = bm.verts.new(V(q))
+    for f in tmp.faces:
+        nf = bm.faces.new([mp[vv] for vv in f.verts])
+        nf.material_index = row
+    tmp.free()
+
+
+def partir_objeto(ob, co, n, banda, row_banda, row_tampa):
+    """Divide `ob` pelo plano (ponto `co`, normal `n`, glTF). Devolve (acima, abaixo): dois sólidos fechados por tampas
+    `row_tampa` (interior escuro da boca). As faces a menos de `banda` do corte ganham `row_banda` (linha escura que
+    vira o traço da boca, mesmo antes das linhas internas)."""
+    c = V(co)
+    nb = V(n).normalized()
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    for off in (0.0, banda, -banda):
+        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+        bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-7, plane_co=c + nb * off, plane_no=nb,
+                               clear_inner=False, clear_outer=False)
+    bm.faces.ensure_lookup_table()
+    ds = []
+    for f in bm.faces:
+        d = (f.calc_center_median() - c).dot(nb)
+        ds.append(d)
+        if abs(d) < banda * 0.999:
+            f.material_index = row_banda
+    res = []
+    for sinal in (1, -1):
+        b2 = bm.copy()
+        b2.faces.ensure_lookup_table()
+        apagar = [b2.faces[i] for i, d in enumerate(ds) if d * sinal < 0]
+        bmesh.ops.delete(b2, geom=apagar, context="FACES")
+        borda = [e for e in b2.edges if e.is_boundary]
+        r = bmesh.ops.holes_fill(b2, edges=borda, sides=max(3, len(borda)))
+        for f in r["faces"]:
+            f.material_index = row_tampa
+        bmesh.ops.recalc_face_normals(b2, faces=b2.faces)
+        res.append(objeto(ob.name + ("_sup" if sinal > 0 else "_inf"), b2))
+    bm.free()
+    return res[0], res[1]
+
+
+def escalar_cabeca(partes, olhos_def, s, piv, extra=()):
+    """Cresce a cabeça (e tudo que está nela) `s` vezes em torno de `piv` (pescoço)."""
+    piv = Vector(piv)
+    obs = list(HEAD_OBS) + [o for o, _ in partes["acc_cabeca"]] + [o for o, _ in partes.get("mandibula", [])]
+    for ob in obs:
+        for v in ob.data.vertices:
+            v.co = V(piv + (G(v.co) - piv) * s)
+    olhos_def[:] = [(l, piv + (p - piv) * s, n) for l, p, n in olhos_def]
+    return piv
+
+
+def cabeca_ponto(p, s, piv):
+    return Vector(piv) + (Vector(p) - Vector(piv)) * s
+
+
 # ---------------------------------------------------------------- construção
 def construir(skin, verbose=False):
     cfg = CONFIG[skin]
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    partes = {"corpo": [], "acc_cabeca": [], "acc_mao": [], "acc_corpo": []}
+    partes = {"corpo": [], "acc_cabeca": [], "acc_mao": [], "acc_corpo": [], "mandibula": []}
     olhos_def = []
+    HEAD_OBS.clear()
 
-    def add(grupo, ob, t, const=False):
+    def add(grupo, ob, t, const=False, head=False):
         if not const:
             uv_toon(ob)
         partes[grupo].append((ob, t))
+        if head:
+            HEAD_OBS.append(ob)
         return ob
 
     def suave(ob, n=1):
@@ -419,15 +500,29 @@ def construir(skin, verbose=False):
     zo = [0.0, 0.0, 0.01, 0.02, 0.025, 0.025, 0.02, 0.01, 0.0, 0.0]
     cab = tubo("cabeca", [(0, y, z) for y, z in zip(ys, zo)], rx, rz, segs=18, linhas=[R("pele")] * 9)
     suave(cab)
-    add("corpo", cab, 0.012)
+    add("corpo", cab, 0.012, head=True)
 
     # --- focinho curto e largo
     foc = tubo("focinho", [(0, 0.597 - 0.004 * i, z) for i, z in enumerate((0.12, 0.19, 0.25, 0.295, 0.322))],
                [0.108, 0.106, 0.098, 0.082, 0.048], [0.088, 0.084, 0.076, 0.060, 0.034], segs=16,
                linhas=[R("focinho")] * 4, ref=(0, 1, 0))
     suave(foc)
-    add("corpo", foc, 0.010)
     bvh_cara = bvh_de(cab, foc)
+    # boca: o focinho é cortado num plano horizontal; a metade de baixo vira a "mandibula" (objeto próprio, dobradiça no
+    # canto de trás da boca); as duas tampas do corte são o interior escuro da boca
+    bx, by, bs, _ = cfg["boca"]
+    ybo = by - 0.45 * bs
+    sup, inf = partir_objeto(foc, (0, ybo, 0.2), (0, 1, 0), 0.0045, R("boca"), R("boca"))
+    bpy.data.objects.remove(foc)
+    add("corpo", sup, 0.010, head=True)
+    add("mandibula", inf, 0.009, head=True)
+    DOBRADICA["p"] = Vector((0.0, ybo, 0.125))
+    cav = bmesh.new()
+    elipsoide_eixos(cav, (0.0, ybo, 0.175), (0.072, 0.034, 0.055), R("boca"))
+    add("corpo", objeto("cavidade", cav), 0.0, const=True, head=True)
+    lg = bmesh.new()
+    elipsoide_eixos(lg, (0.0, ybo - 0.002, 0.215), (0.046, 0.016, 0.085), R("lingua"))
+    add("mandibula", objeto("lingua", lg), 0.0, head=True)
 
     # --- tronco (pera)
     cy = [0.085, 0.13, 0.20, 0.28, 0.36, 0.43, 0.49, 0.53]
@@ -471,7 +566,7 @@ def construir(skin, verbose=False):
         suave(pe)
         add("corpo", pe, 0.010)
         for dx in (-0.04, 0.0, 0.04):
-            g = espinho("garra", (xp + dx * 0.9, 0.034, 0.165), (dx * 1.4, -0.08, 1.0), 0.05, 0.016, R("chifre"),
+            g = espinho("garra", (xp + dx * 0.9, 0.034, 0.165), (dx * 1.4, -0.08, 1.0), 0.055, 0.019, R("chifre"),
                         segs=8)
             add("corpo", g, 0.006)
 
@@ -501,7 +596,7 @@ def construir(skin, verbose=False):
         ore = tubo("orelha", pts, [0.050 + 0.2 * o[1], 0.040 + 0.2 * o[1], 0.022, 0.004], [0.013, 0.012, 0.009, 0.003], segs=10,
                    linhas=[R("asa")] * 3)
         suave(ore)
-        add("corpo", ore, 0.008)
+        add("corpo", ore, 0.008, head=True)
 
     # --- chifres (curvos)
     for lado in (1, -1):
@@ -509,17 +604,17 @@ def construir(skin, verbose=False):
         P = [(x * lado, y, z) for x, y, z in pts]
         if cfg.get("cristal_chifre"):
             ch = tubo("chifre", P, rr, rr, segs=6, linhas=[R("chifre")] * (len(P) - 1))
-            add("corpo", ch, 0.008)
+            add("corpo", ch, 0.008, head=True)
         else:
             ch = tubo("chifre", P, rr, rr, segs=12, linhas=[R("chifre")] * (len(P) - 1))
             suave(ch)
-            add("corpo", ch, 0.009)
+            add("corpo", ch, 0.009, head=True)
     # chifres do queixo
     if cfg.get("queixo"):
         for lado in (1, -1):
             ch = espinho("queixo", (0.17 * lado, 0.56, 0.08), (1.0 * lado, -0.1, -0.7), cfg["queixo"], 0.024,
                          R("chifre"), segs=10)
-            add("corpo", ch, 0.007)
+            add("corpo", ch, 0.007, head=True)
 
     # --- asas membranosas
     w = cfg["asa"]
@@ -601,8 +696,8 @@ def construir(skin, verbose=False):
         if cfg.get("dorsal_cristal"):
             e = cristal("dorsal", tuple(p), d, ed[0] * k, ed[1] * k * 0.95, R("espinho"))
         else:
-            e = espinho("dorsal", tuple(p), d, ed[0] * k, ed[1] * k, R("espinho"), segs=8)
-        add("corpo", e, 0.006)
+            e = espinho("dorsal", tuple(p), d, ed[0] * k, ed[1] * k * 1.2, R("espinho"), segs=8)
+        add("corpo", e, 0.006, head=cabeca_)
     for i in range(2, 6):
         p = Vector(tp[i]) + Vector((0, tr[i] * 0.85, 0))
         k = 1.0 - 0.13 * i
@@ -615,28 +710,27 @@ def construir(skin, verbose=False):
 
     # --- rosto: olhos, focinho, boca
     for lado in (1, -1):
-        add("corpo", decal("narina", bvh_cara, 0.034 * lado, 0.606, (0.011, 0.007, 0.01), R("preto")), 0.0, True)
-        add("corpo", decal("rubor", bvh_cara, 0.152 * lado, 0.605, (0.036, 0.022, 0.012), R("rubor")), 0.0, True)
+        add("corpo", decal("narina", bvh_cara, 0.034 * lado, 0.606, (0.012, 0.008, 0.01), R("preto")), 0.0, True, True)
+        add("corpo", decal("rubor", bvh_cara, 0.158 * lado, 0.605, (0.040, 0.025, 0.012), R("rubor")), 0.0, True, True)
     mouth = cfg["boca"]
-    pts = []
-    for k in range(9):
-        x = lerp(-mouth[0], mouth[0], k / 8)
-        pts.append((x, mouth[1] - mouth[2] * (1 - (x / mouth[0]) ** 2) + mouth[3] * x))
-    add("corpo", risco("boca", bvh_cara, pts, 0.0048, R("preto"), 0.002), 0.0, True)
+    # cantinhos da boca (sorriso): dois traços curtos subindo nas laterais do corte
+    for lado in (1, -1):
+        pts = [(mouth[0] * 1.02 * lado, ybo + 0.001), (mouth[0] * 1.22 * lado, ybo + 0.004),
+               (mouth[0] * 1.38 * lado, ybo + 0.014)]
+        add("corpo", risco("sorriso", bvh_cara, pts, 0.0046, R("preto"), 0.0015, segs=5), 0.0, True, True)
     if cfg.get("presas"):
         for lado in (1, -1):
-            xx = mouth[0] * 0.78 * lado
-            yy = mouth[1] - mouth[2] * (1 - 0.78 ** 2) + 0.004
-            p, n = projetar(bvh_cara, xx, yy, 0.0)
-            pr = espinho("presa", tuple(p - n * 0.003 + Vector((0, 0.002, 0))), (0.0, -1.0, 0.25), 0.032, 0.0095,
+            xx = mouth[0] * 0.80 * lado
+            p, n = projetar(bvh_cara, xx, ybo + 0.003, 0.0)
+            pr = espinho("presa", tuple(p + n * 0.014 + Vector((0, 0.008, 0))), (0.0, -1.0, 0.9), 0.042, 0.0125,
                          R("branco"), segs=8)
-            add("corpo", pr, 0.0045)
+            add("corpo", pr, 0.0045, head=True)
     # sobrancelhas
     sb = cfg.get("sobrancelha")
     if sb:
         for lado in (1, -1):
             pts = [(x * lado, y) for x, y in sb]
-            add("corpo", risco("sobr", bvh_cara, pts, cfg.get("sobr_esp", 0.0105), R("preto"), 0.0), 0.0, True)
+            add("corpo", risco("sobr", bvh_cara, pts, cfg.get("sobr_esp", 0.0105) * 1.1, R("preto"), 0.0), 0.0, True, True)
 
     # olhos: (centro, normal) calculados; malhas criadas depois
     for lado in (1, -1):
@@ -647,16 +741,21 @@ def construir(skin, verbose=False):
     for fn in cfg.get("acessorios", []):
         fn(partes, add, maos, tp, bvh_cara)
 
+    # cabeça maior (mais carisma): tudo que está nela cresce em torno do pescoço
+    global ESC_CAB
+    ESC_CAB = cfg.get("cabeca", 1.12)
+    piv = escalar_cabeca(partes, olhos_def, ESC_CAB, (0.0, 0.50, 0.0))
+    DOBRADICA["p"] = cabeca_ponto(DOBRADICA["p"], ESC_CAB, piv)
     return partes, olhos_def, cfg
 
 
 # ---------------------------------------------------------------- acessórios por skin
 def acc_moeda(partes, add, maos, tp, bvh):
     c = maos[-1] + Vector((-0.005, 0.07, 0.065))
-    moeda = disco("moeda", tuple(c), (0.0, 0.25, 1.0), 0.072, 0.012, [R("ouro"), R("ouro2"), R("ouro")])
+    moeda = disco("moeda", tuple(c), (0.0, 0.25, 1.0), 0.095, 0.016, [R("ouro"), R("ouro2"), R("ouro")])
     suave_ = lambda o: (subdiv(o, 1), aplicar(o))
     add("acc_mao", moeda, 0.007)
-    em = disco("moeda_em", tuple(c + Vector((0, 0.003, 0.012))), (0.0, 0.25, 1.0), 0.046, 0.0035,
+    em = disco("moeda_em", tuple(c + Vector((0, 0.004, 0.017))), (0.0, 0.25, 1.0), 0.062, 0.005,
                [R("ouro2"), R("ouro2"), R("ouro2")], segs=14)
     add("acc_mao", em, 0.0)
 
@@ -839,17 +938,21 @@ CONFIG = {
 ESTILO_OLHO = {"negro": "fenda", "classico": "normal", "fogo": "bravo", "gelo": "calmo", "tesouro": "normal", "sombrio": "fenda"}
 
 
+ESC_CAB = 1.0
+
+
 def criar_olhos(skin, olhos_def):
     est = ESTILO_OLHO[skin]
     res = []
     for lado, p, n in olhos_def:
         bm = bmesh.new()
-        rx_, ry_, d = 0.040, 0.053, 0.018
+        k = ESC_CAB * 1.06
+        rx_, ry_, d = 0.040 * k, 0.053 * k, 0.018 * k
         corte = None
         if est == "calmo":
-            rx_, ry_, corte = 0.042, 0.044, 0.15
+            rx_, ry_, corte = 0.042 * k, 0.044 * k, 0.15
         if est == "bravo":
-            rx_, ry_ = 0.037, 0.050
+            rx_, ry_ = 0.037 * k, 0.050 * k
         centro = p - n * 0.002
         base_row = R("iris") if est == "fenda" else R("preto")
         elipsoide_sup(bm, centro, n, (rx_, ry_, d), base_row, corte_topo=corte)
@@ -914,6 +1017,18 @@ def normalizar_e_montar(skin, partes, olhos_def, cfg, saida_glb, verbose=False):
             nos[g] = juntar(g, [o for o, _ in partes[g]])
             if contornos[g]:
                 nos["contorno_" + g] = juntar("contorno_" + g, contornos[g])
+    if partes.get("mandibula"):
+        # mandibula: objeto próprio, origem (pivô) na dobradiça; fechada por padrão, abre girando em X (+, para baixo)
+        mand = juntar("mandibula", [o for o, _ in partes["mandibula"]])
+        cmand = juntar("contorno_mandibula", contornos["mandibula"])
+        hb = V((DOBRADICA["p"] + off) * esc)
+        for ob in (mand, cmand):
+            for v in ob.data.vertices:
+                v.co -= hb
+        mand.location = hb
+        cmand.parent = mand
+        nos["mandibula"] = mand
+        nos["contorno_mandibula"] = cmand
     for ob, _ in olhos:
         cen = sum((v.co for v in ob.data.vertices), Vector()) / len(ob.data.vertices)
         for v in ob.data.vertices:
@@ -921,7 +1036,8 @@ def normalizar_e_montar(skin, partes, olhos_def, cfg, saida_glb, verbose=False):
         ob.location = cen
         nos[ob.name] = ob
 
-    tex = AQUI / f"dragao_rampa_{skin}.png"
+    import os
+    tex = pathlib.Path(os.environ.get("DRAGAO_RAMPA_DIR", str(AQUI))) / f"dragao_rampa_{skin}.png"
     gerar_textura(tex, nomes, cores)
     img = bpy.data.images.load(str(tex)); img.colorspace_settings.name = "sRGB"; img.pack()
 
@@ -969,8 +1085,11 @@ def verificar(glb):
     j = json.loads(d[20:20 + n])
     tris = 0
     mn = [1e9] * 3; mx = [-1e9] * 3
-    for nd in j["nodes"]:
-        t = nd.get("translation", [0, 0, 0])
+    pai = {c: i for i, nd in enumerate(j["nodes"]) for c in nd.get("children", [])}
+    for i, nd in enumerate(j["nodes"]):
+        t = list(nd.get("translation", [0, 0, 0]))
+        if i in pai:
+            t = [t[k] + j["nodes"][pai[i]].get("translation", [0, 0, 0])[k] for k in range(3)]
         for p in j["meshes"][nd["mesh"]]["primitives"]:
             tris += j["accessors"][p["indices"]]["count"] // 3
             a = j["accessors"][p["attributes"]["POSITION"]]
@@ -990,6 +1109,9 @@ preparar_paleta_cache = None
 
 def gerar(skin, pasta, verbose=False):
     global preparar_paleta_cache
+    if skin in EPICOS:   # corpo heroico (negro, vermelho): dragao_epico.py compartilha este módulo
+        import importlib
+        return importlib.import_module("dragao_epico").gerar(sys.modules[__name__], skin, pasta, verbose)
     preparar_paleta_cache = preparar_paleta(skin)
     partes, olhos_def, cfg = construir(skin, verbose)
     saida = pathlib.Path(pasta) / f"dragao_{skin}.glb"
@@ -1004,7 +1126,7 @@ def main():
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args()
     pathlib.Path(a.saida).mkdir(parents=True, exist_ok=True)
-    for skin in ([a.skin] if a.skin else list(SKINS)):
+    for skin in ([a.skin] if a.skin else list(dict.fromkeys(list(SKINS) + list(EPICOS)))):
         arq = gerar(skin, a.saida, a.verbose)
         print(skin, json.dumps(verificar(arq), ensure_ascii=False))
 
