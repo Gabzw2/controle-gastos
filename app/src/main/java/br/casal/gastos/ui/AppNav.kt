@@ -32,6 +32,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import br.casal.gastos.data.TransactionRepository
+import br.casal.gastos.ui.screens.AgendaCenariosScreen
 import br.casal.gastos.ui.screens.EditTransactionScreen
 import br.casal.gastos.ui.screens.MascotScreen
 import br.casal.gastos.ui.screens.ReviewScreen
@@ -48,6 +49,7 @@ private object Routes {
     const val REVIEW = "review"
     const val SETTINGS = "settings"
     const val MASCOT = "mascote"
+    const val AGENDA = "agenda_cenarios"
     const val EDIT = "edit?id={id}"
     fun edit(id: String?) = if (id == null) "edit" else "edit?id=$id"
 }
@@ -129,7 +131,13 @@ fun AppNav() {
             composable(Routes.REVIEW) {
                 ReviewScreen(onEdit = { id -> navController.navigate(Routes.edit(id)) })
             }
-            composable(Routes.SETTINGS) { SettingsScreen(onOpenMascot = { navController.navigate(Routes.MASCOT) }) }
+            composable(Routes.SETTINGS) {
+                SettingsScreen(
+                    onOpenMascot = { navController.navigate(Routes.MASCOT) },
+                    onOpenAgenda = { navController.navigate(Routes.AGENDA) },
+                )
+            }
+            composable(Routes.AGENDA) { AgendaCenariosScreen(onBack = { navController.popBackStack() }) }
             composable(Routes.MASCOT) { MascotScreen(onBack = { navController.popBackStack() }) }
             composable(
                 route = Routes.EDIT,

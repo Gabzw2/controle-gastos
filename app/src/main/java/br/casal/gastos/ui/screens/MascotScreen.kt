@@ -47,13 +47,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
+import br.casal.gastos.cenario.MascotHabitat
 import br.casal.gastos.mascot.AuraCor
 import br.casal.gastos.mascot.AuraTipo
 import br.casal.gastos.mascot.MascotAura
 import br.casal.gastos.mascot.MascotCatalog
 import br.casal.gastos.mascot.MascotMood
 import br.casal.gastos.mascot.MascotSkin
-import br.casal.gastos.mascot.MascotView
 import br.casal.gastos.ui.rememberContainer
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,15 +107,17 @@ fun MascotScreen(onBack: () -> Unit) {
                     Modifier.fillMaxWidth().padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    MascotView(
+                    // mascote dentro do cenário do momento (agenda do usuário + período + evento sazonal)
+                    MascotHabitat(
                         file = previewFile,
+                        prefs = prefs,
                         fallbackEmoji = MascotCatalog.emojiFor(species?.id),
-                        modifier = Modifier.fillMaxWidth().height(260.dp),
+                        modifier = Modifier.fillMaxWidth().height(300.dp),
                         mood = MascotMood.HAPPY,
                         aura = previewAura,
                     )
                     Text(
-                        "Toque para pular · arraste para girar",
+                        "Toque para pular · arraste para girar · segure o fundo para levar a outro lugar",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

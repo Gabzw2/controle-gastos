@@ -93,8 +93,9 @@ def montar(a):
                 for c in o.bound_box:
                     w = o.matrix_world @ Vector(c)
                     mn = Vector(map(min, mn, w)); mx = Vector(map(max, mx, w))
-        alt = mx.z - mn.z
-        s = 1.0 / alt if alt > 0 else 1
+        # igual ao app (MascotView): maior dimensão = 1
+        ext = max(mx.x - mn.x, mx.y - mn.y, mx.z - mn.z)
+        s = 1.0 / ext if ext > 0 else 1
         piv = bpy.data.objects.new("mascote_pivo", None); sc.collection.objects.link(piv)
         for o in raiz:
             o.parent = piv
