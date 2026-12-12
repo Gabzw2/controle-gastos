@@ -452,6 +452,7 @@ def pal_base(corpo, esc, barriga, rosto, bico="FFB02E", pata="F29A2E", tint=TINT
         "corpo": R(corpo, tint=tint), "corpo_esc": R(esc, tint=tint), "barriga": R(barriga, tint=tint),
         "rosto": R(rosto, tint=tint), "bico": R(bico, brilho=claro(bico, 0.45), tint=tint),
         "pata": R(pata, tint=tint), "preto": R("17141C", plano=True), "brilho": R("FFFFFF", plano=True),
+        "boca": R("5A1F30", plano=True), "lingua": R("F0788C", sombra="D2566E", funda="A03A52", tint=tint),
     }
     for k, v in extra.items():
         p[k] = v if isinstance(v, tuple) else R(v, tint=tint)
@@ -468,28 +469,27 @@ SKINS = {
         pal=pal_base("9C6B49", "6B4430", "EFD9AF", "F8EBD0", tint=(150, 78, 72), blush=R("F29A8C", plano=True), ouro=ouro(),
                      ouro2=R("E8A92C", sombra="C07F1C", funda="94591A"))),
     "contadora": dict(
-        tufos=True, blush=False,
+        tufos=True, blush=False, alias={"botao1": "rosto"},
         pal=pal_base("72829E", "4D5C7A", "EEE5D3", "F7F1E4", bico="FFAE2B",
                      aro=R("34303D", brilho="6B6578"), gravata=R("D8433B"), calc=R("46555C", brilho="7C8E96"),
                      tela=R("B8F0BC", plano=True), botao1=R("F6F1E6"), botao2=R("F5A33C"))),
     "noturna": dict(
-        tufos=False, blush=False, sonolenta=True,
+        tufos=False, blush=False, sonolenta=True, alias={"estrela": "gorro2", "caneca": "gorro_dobra"},
         pal=pal_base("3F4FA3", "2A3578", "A9B7F2", "CCD5FB", bico="FFC247", pata="FFC247",
                      tint=(30, 24, 90),
                      gorro=R("6C55C9"), gorro2=R("F3D66C"), gorro_dobra=R("F4EFFF"),
-                     pom=R("FFE98A", brilho="FFFAD0"), caneca=R("F6EFE3"), cacau=R("7E4C33", plano=True),
-                     estrela=R("FFE98A", plano=True))),
+                     pom=R("FFE98A", brilho="FFFAD0"), caneca=R("F6EFE3"), cacau=R("7E4C33", plano=True))),
     "feiticeira": dict(
         tufos=False, blush=False,
         pal=pal_base("8D55C7", "5F3893", "E6D0F8", "F2E3FC", bico="FFB63B", pata="FFB63B",
                      chapeu=R("4C2E8E"), ouro=ouro(), varinha=R("5A3A2C", brilho="86604C"),
                      faisca=R("FFE98A", plano=True), faisca2=R("A8ECFF", plano=True))),
     "neve": dict(
-        tufos=False, blush=True,
+        tufos=False, blush=True, alias={"la_branca": "pom", "lingua": "blush"},
         pal=pal_base("F6F8FC", "C9D2E6", "FFFFFF", "FFFFFF", bico="FFC03A", pata="F6B142",
                      tint=(80, 100, 170),
                      mancha=R("59647C", plano=True), blush=R("F7A6A6", plano=True),
-                     la_verm=R("D9433C"), la_branca=R("FFF4E4"),
+                     la_verm=R("D9433C"),
                      gorro=R("6DB4F0"), gorro_dobra=R("EAF4FF"), pom=R("FFFFFF", tint=(80, 100, 170)))),
 }
 
@@ -521,9 +521,13 @@ def perfil(y):
 def construir(skin, verbose=False):
     cfg = SKINS[skin]
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    definir_paleta(cfg["pal"])
-    partes = {"corpo": [], "cabeca": [], "mao": [], "acess_corpo": []}
+    alias = cfg.get("alias", {})
+    definir_paleta({k: v for k, v in cfg["pal"].items() if k not in alias})
+    for k, v in alias.items():
+        ROW[k] = ROW[v]
+    partes = {"corpo": [], "cabeca": [], "mao": [], "acess_corpo": [], "mand": []}
     olhos = []
+    dobradica = [0.0, 0.0, 0.0]
 
     def add(grupo, ob, t, plano=False, vies=None):
         uv_toon(ob, plano, vies=vies)
@@ -576,17 +580,29 @@ def construir(skin, verbose=False):
             add("corpo", faixa("pena_costas", [(x + w, y + h), (x, y), (x - w, y + h)], 0.0125, bvh_c,
                                ROW["corpo_esc"], 0.011, proj=proj_costas), 0.0, vies=vies_baixo)
 
-    # --- bico (gancho curto para baixo)
-    bico = tubo("bico", [(0, 0.605, 0.236), (0, 0.583, 0.272), (0, 0.551, 0.296), (0, 0.519, 0.300)],
-                [0.054, 0.050, 0.034, 0.009], [0.046, 0.043, 0.030, 0.009], segs=14, linhas=[ROW["bico"]] * 3)
+    # --- bico: parte de cima (gancho curto) + cavidade escura; a mandíbula é objeto separado ("mandibula")
+    bico = tubo("bico", [(0, 0.634, 0.216), (0, 0.626, 0.262), (0, 0.610, 0.304), (0, 0.586, 0.336), (0, 0.558, 0.346)],
+                [0.066, 0.066, 0.058, 0.040, 0.010], [0.044, 0.044, 0.038, 0.030, 0.010], segs=14,
+                linhas=[ROW["bico"]] * 4)
     subdiv(bico, 1); aplicar(bico)
-    add("corpo", bico, 0.009)
+    add("corpo", bico, 0.010)
+    cav = esfera("boca_interior", (0, 0.578, 0.278), (0.036, 0.019, 0.070), ROW["boca"], segs=14, aneis=8)
+    add("corpo", cav, 0.0, plano=True)
+    mand = tubo("mandibula_m", [(0, 0.590, 0.226), (0, 0.580, 0.266), (0, 0.566, 0.304), (0, 0.552, 0.332),
+                                (0, 0.544, 0.342)],
+                [0.054, 0.056, 0.048, 0.030, 0.009], [0.028, 0.030, 0.028, 0.021, 0.009], segs=12,
+                linhas=[ROW["bico"]] * 4)
+    subdiv(mand, 1); aplicar(mand)
+    add("mand", mand, 0.008)
+    lin = esfera("lingua_m", (0, 0.597, 0.282), (0.024, 0.010, 0.052), ROW["lingua"], segs=12, aneis=6)
+    add("mand", lin, 0.0)
+    dobradica[:] = [0.0, 0.598, 0.228]
 
     # --- asas (cascas separadas, com folga do tronco), levemente abertas em T
     for lado in (1, -1):
         c = [(0.340 * lado, 0.550, 0.014), (0.354 * lado, 0.465, 0.018), (0.374 * lado, 0.355, 0.012),
              (0.394 * lado, 0.245, -0.004), (0.408 * lado, 0.145, -0.026), (0.410 * lado, 0.068, -0.048)]
-        asa = tubo("asa", c, [0.036, 0.046, 0.050, 0.046, 0.034, 0.014], [0.092, 0.126, 0.140, 0.124, 0.090, 0.036],
+        asa = tubo("asa", c, [0.040, 0.052, 0.056, 0.052, 0.038, 0.016], [0.092, 0.126, 0.140, 0.124, 0.090, 0.036],
                    segs=14, linhas=[ROW["corpo_esc"]] * 4 + [ROW["corpo"]])
         subdiv(asa, 1); aplicar(asa)
         add("corpo", asa, 0.010)
@@ -641,9 +657,9 @@ def construir(skin, verbose=False):
         for lado in (1, -1):
             p, n = projetar(bvh_c, OLHO_X * lado, OLHO_Y, 0.0)
             xa, ya, na = eixos(n)
-            a = anel("aro", p + na * 0.036, xa, ya, 0.104, 0.0115, ROW["aro"], nu=32, nv=8)
+            a = anel("aro", p + na * 0.036, xa, ya, 0.098, 0.0125, ROW["aro"], nu=32, nv=8)
             add("cabeca", a, 0.003)
-        ponte = tubo("ponte", [(-0.012, OLHO_Y + 0.004, 0.282), (0.0, OLHO_Y + 0.008, 0.290), (0.012, OLHO_Y + 0.004, 0.282)],
+        ponte = tubo("ponte", [(-0.012, OLHO_Y + 0.040, 0.270), (0.0, OLHO_Y + 0.044, 0.278), (0.012, OLHO_Y + 0.040, 0.270)],
                      [0.012, 0.012, 0.012], [0.012, 0.012, 0.012], segs=8, linhas=[ROW["aro"]] * 2, ref=(0, 0, 1))
         subdiv(ponte, 1); aplicar(ponte)
         add("cabeca", ponte, 0.0)
@@ -722,7 +738,7 @@ def construir(skin, verbose=False):
 
     elif skin == "feiticeira":
         # chapéu de bruxa com ponta dobrada, faixa dourada e fivela
-        ys = [0.748, 0.766, 0.806, 0.824, 0.890, 0.970, 1.045, 1.105, 1.145]
+        ys = [0.770, 0.788, 0.828, 0.846, 0.912, 0.992, 1.067, 1.127, 1.167]
         px = [0, 0, 0, 0, 0, 0.000, 0.015, 0.060, 0.130]
         pz = [0, 0, 0, 0, -0.006, -0.018, -0.038, -0.062, -0.082]
         pts = [(x, y, z - 0.014) for x, y, z in zip(px, ys, pz)]
@@ -738,7 +754,7 @@ def construir(skin, verbose=False):
             a = 2 * math.pi * s
             r = lerp(0.275, 1.0, t)
             x, z = 0.48 * r * math.sin(a), 0.45 * r * math.cos(a)
-            y = 0.752 + 0.040 * (r - 0.55) ** 2 * (1 if r > 0.55 else 0.0) * 0.0 \
+            y = 0.774 + 0.040 * (r - 0.55) ** 2 * (1 if r > 0.55 else 0.0) * 0.0 \
                 - 0.060 * max(0.0, (r - 0.55) / 0.45) ** 1.6 * (0.55 + 0.45 * (z / 0.45)) \
                 + 0.030 * max(0.0, (r - 0.55) / 0.45) ** 2 * (0.5 - 0.5 * (z / 0.45))
             return (x, y, z - 0.014)
@@ -749,7 +765,7 @@ def construir(skin, verbose=False):
         solidify(ab, 0.018); bevel(ab, 0.005); aplicar(ab)
         add("cabeca", ab, 0.012)
         bvh_h = bvh_de(copa)
-        p, n = projetar(bvh_h, 0.0, 0.785, 0.0)
+        p, n = projetar(bvh_h, 0.0, 0.807, 0.0)
         xa, ya, na = eixos(n)
         add("cabeca", estrela("fivela", p + n * 0.006, 0.046, 0.021, 0.006, ROW["ouro"], M=matriz(xa, ya, na)), 0.006,
             plano=True)
@@ -811,7 +827,7 @@ def construir(skin, verbose=False):
         p, n = projetar(bvh_c, OLHO_X * lado, OLHO_Y, 0.0)
         xa, ya, na = eixos(n)
         M = matriz(xa, ya, na)
-        S = (0.072, 0.086, 0.017)
+        S = (0.078, 0.092, 0.017)
         corte = 0.22 if cfg.get("sonolenta") else None
         c0 = p - na * 0.002
         pup = esfera(nome + "_p", c0, S, ROW["preto"], M, corte=corte, segs=16, aneis=10)
@@ -823,13 +839,14 @@ def construir(skin, verbose=False):
         for o in (pup, h1, h2):
             uv_toon(o)
         olhos.append((juntar(nome, [pup, h1, h2]), c0))
-    return partes, olhos
+    return partes, olhos, dobradica
 
 
-NOMES_NO = {"corpo": "coruja_corpo", "cabeca": "acess_cabeca", "mao": "acess_mao", "acess_corpo": "acess_corpo"}
+NOMES_NO = {"corpo": "coruja_corpo", "cabeca": "acess_cabeca", "mao": "acess_mao", "acess_corpo": "acess_corpo",
+            "mand": "mandibula"}
 
 
-def montar(skin, partes, olhos, saida_glb, verbose=False):
+def montar(skin, partes, olhos, dobradica, saida_glb, verbose=False):
     contornos = {}
     for g, lista in partes.items():
         contornos[g] = [casco(ob, t, f"h_{g}{i}") for i, (ob, t) in enumerate(lista) if t > 0]
@@ -858,7 +875,17 @@ def montar(skin, partes, olhos, saida_glb, verbose=False):
         if lista:
             nos[NOMES_NO[g]] = juntar(NOMES_NO[g], [o for o, _ in lista])
         if contornos[g]:
-            nos["contorno_" + ("corpo" if g == "corpo" else g)] = juntar("contorno_" + g, contornos[g])
+            nos["contorno_" + ("mandibula" if g == "mand" else g)] = juntar(
+                "contorno_" + ("mandibula" if g == "mand" else g), contornos[g])
+    # mandíbula: origem (pivô) na dobradiça; o contorno é filho dela
+    if "mandibula" in nos:
+        piv = V((Vector(dobradica) + off) * esc)
+        for n in ("mandibula", "contorno_mandibula"):
+            for v in nos[n].data.vertices:
+                v.co -= piv
+            nos[n].location = piv
+        nos["contorno_mandibula"].parent = nos["mandibula"]
+        nos["contorno_mandibula"].location = (0, 0, 0)
     for ob, _ in olhos:
         cen = sum((v.co for v in ob.data.vertices), Vector()) / len(ob.data.vertices)
         for v in ob.data.vertices:
@@ -937,8 +964,8 @@ def verificar(glb):
 
 
 def gerar(skin, saida, verbose=False):
-    partes, olhos = construir(skin, verbose)
-    montar(skin, partes, olhos, saida, verbose)
+    partes, olhos, dobradica = construir(skin, verbose)
+    montar(skin, partes, olhos, dobradica, saida, verbose)
     return verificar(saida)
 
 

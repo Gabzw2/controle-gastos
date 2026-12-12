@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Esqueleto + 6 clipes para os mascotes toon (cartoon com contorno), Blender como módulo `bpy`.
+"""Esqueleto + 13 clipes para os mascotes toon (cartoon com contorno), Blender como módulo `bpy`.
 
 Uso (venv com bpy, veja ../ANIMACOES.md):
     /tmp/bvenv/bin/python esqueleto_toon.py ENTRADA.glb|PASTA [-o SAIDA.glb|PASTA] [--perfil NOME] [-v]
@@ -8,7 +8,9 @@ Entrada: glb toon gerado por tools/mascotes/toon/<especie>.py (nome <especie>_<s
 (braços/asas/patas/cauda são ilhas de malha separadas), acessórios = nós, `contorno_*` = cascos invertidos,
 olho_e/olho_d, materiais unlit com rampa NEAREST e UVs que codificam o sombreamento.
 
-Saída: o mesmo glb com esqueleto + clipes idle, feliz, acenar, triste, atencao, andar. O que o script faz de diferente
+Saída: o mesmo glb com esqueleto + clipes idle, feliz, acenar, triste, atencao, andar (base) e falar, pensar, surpreso,
+comemorar, dormir, bravo, timido (expressão). Peças `mandibula` / `boca` (+ `contorno_*`) ficam rígidas na cabeça, filhas
+do nó da peça, para o app animar a transformação (lip-sync). O que o script faz de diferente
 do pipeline antigo (animar_blender.py, modelos SDF):
  * pesos por posição, calculados por ILHA da malha (pé/asa/pata/cauda/orelha = ilha que segue o osso do membro;
    o resto segue a coluna por altura). Nada de "automatic weights" (a malha tem partes sobrepostas);
@@ -35,7 +37,9 @@ import linhas_internas as li  # noqa: E402  (sampler NEAREST; linha de tinta das
 sys.path.insert(0, str(AQUI))
 from animar_blender import (CLIPES, FPS, SUB, Pose, B, K, bpy, coords_mundo, janela, lag, np, vol)  # noqa: E402
 
-CLIPES_NOMES = ["idle", "feliz", "acenar", "triste", "atencao", "andar"]
+# 6 clipes base (animar_blender.CLIPES) + 7 de expressão definidos aqui (falar ... timido)
+CLIPES_NOMES = ["idle", "feliz", "acenar", "triste", "atencao", "andar",
+                "falar", "pensar", "surpreso", "comemorar", "dormir", "bravo", "timido"]
 
 # ---------------------------------------------------------------------------------------------------
 # Perfis por espécie (prefixo do arquivo: <especie>_<skin>.glb). Tudo opcional.
@@ -585,6 +589,15 @@ def aplicar_pesos(o, arm, W, nomes):
 # ---------------------------------------------------------------------------------------------------
 # Montagem da cena (acessórios, contornos, olhos)
 # ---------------------------------------------------------------------------------------------------
+PECAS_MOVEIS = ("mandibula", "boca")  # peças que o app anima pela transformação do nó (mandíbula gira em X, boca escala Y)
+
+
+def movel(nome):
+    """True para `mandibula`/`boca` e seus contornos (`contorno_mandibula`/`contorno_boca`): ficam RÍGIDAS no osso da cabeça,
+    sem skinning, sem fusão com o corpo e com a origem do nó (a dobradiça) intacta."""
+    return nome in PECAS_MOVEIS or (nome.startswith("contorno_") and nome[len("contorno_"):] in PECAS_MOVEIS)
+
+
 def importar(caminho):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(caminho))
@@ -668,7 +681,7 @@ def montar(entrada, perfil, verbose=False):
     corpo_nome = escolher_corpo(objs)
     corpo = objs[corpo_nome]
     for n, o in objs.items():
-        if not n.startswith("olho_"):
+        if not n.startswith("olho_") and not movel(n):  # olhos e mandíbula/boca mantêm a origem (pivô) do nó
             ab.aplicar_transformacao(o)
     tintas = separar_tinta(objs)
     nome_arm = pathlib.Path(entrada).stem
@@ -691,6 +704,9 @@ def montar(entrada, perfil, verbose=False):
     head_y = info.get("head", info["neck"])
     for n, o in objs.items():
         if n == corpo_nome or n.startswith(("contorno_", "olho_")):
+            continue
+        if movel(n):  # mandíbula/boca: sempre rígidas no osso da cabeça (tolerante: só entra aqui se existir)
+            destino[n] = ("osso", cab_osso)
             continue
         Q = coords_mundo(o)
         near = sum(1 for p in Q if kd.find((float(p[0]), float(p[1]), float(p[2])))[2] < 0.045 * H) / max(len(Q), 1)
@@ -721,6 +737,12 @@ def montar(entrada, perfil, verbose=False):
             resumo[n] = cab_osso
             continue
         dst = destino[n]
+        if movel(n):
+            if n.startswith("contorno_"):
+                continue  # vira filho da peça (abaixo), para abrir/fechar junto
+            ab.preso_ao_osso(o, arm, cab_osso)
+            resumo[n] = cab_osso
+            continue
         if dst[0] in ("pele", "corpo"):
             Q = coords_mundo(o)
             labQ, _ = ilhas(o, Q)
@@ -729,6 +751,19 @@ def montar(entrada, perfil, verbose=False):
         else:
             ab.preso_ao_osso(o, arm, dst[1])
             resumo[n] = dst[1]
+    # --- contornos de mandibula/boca: filhos do nó da peça (mantendo a posição do mundo), seguem a abertura
+    for n, o in objs.items():
+        if movel(n) and n.startswith("contorno_"):
+            pai = objs.get(n[len("contorno_"):])
+            if pai is not None:
+                mw = o.matrix_world.copy()
+                o.parent = pai
+                o.matrix_parent_inverse = pai.matrix_world.inverted()
+                o.matrix_world = mw
+                resumo[n] = "filho de " + pai.name
+            else:
+                ab.preso_ao_osso(o, arm, cab_osso)
+                resumo[n] = cab_osso
     # --- fitas das linhas internas: mesmos pesos do corpo por proximidade (peças de pele) ou o osso da peça (rígidas);
     #     depois voltam para a MESMA malha da peça
     for n, ink in tintas.items():
@@ -799,6 +834,242 @@ def clip_andar_quad(g, H):
         p.loc(osso, up=0.035 * H * lift)
     p.rot("rabo", yaw=14 * np.sin(2 * ph - 0.8), pitch=4 * np.sin(2 * ph - 0.3))
     return p
+
+
+# ---------------------------------------------------------------------------------------------------
+# Clipes novos de expressão (mesma linguagem dos base: antecipação, overshoot, follow-through).
+# Convenções (as mesmas do animar_blender): pitch > 0 = inclinar para a frente/baixo (cabeça baixa), roll > 0 = inclinar
+# para +X (esquerda do personagem), yaw > 0 = virar para a esquerda; asa raise_ > 0 levanta, pitch < 0 leva para a frente.
+# ---------------------------------------------------------------------------------------------------
+def hop(g, a, b, alt):
+    """Arco de pulo parabólico entre a e b (alt = fração de H)."""
+    u = np.clip((g.t - a) / (b - a), 0, 1)
+    return np.where((g.t > a) & (g.t < b), 4 * alt * u * (1 - u), 0.0)
+
+
+def clip_falar(g, H):
+    """Gesticula e balança a cabeça no ritmo da fala (loop de 1,6 s; o app abre/fecha a boca por cima)."""
+    p = Pose(g)
+    t, d = g.t, g.dur
+    ph = 2 * math.pi * t / d
+    beat = np.sin(3 * ph - 0.4)
+    sy = 1 + 0.014 * beat + 0.006 * np.sin(5 * ph + 1.0)
+    p.squash("raiz", sy)
+    p.loc("raiz", up=0.006 * H * np.maximum(beat, 0))
+    p.rot("quadril", roll=2.2 * np.sin(2 * ph + 0.6), yaw=3.0 * np.sin(ph + 0.3))
+    p.rot("tronco", pitch=2.5 - 2.2 * beat, roll=2.4 * np.sin(2 * ph + 0.2), yaw=-3.0 * np.sin(ph + 0.3))
+    p.rot("cabeca", pitch=2.0 + 3.6 * np.sin(3 * ph - 0.9) + 1.6 * np.sin(5 * ph + 0.4),
+          roll=4.5 * np.sin(2 * ph - 0.2) + 1.5 * np.sin(3 * ph), yaw=8.0 * np.sin(ph + 0.5) + 3.0 * np.sin(3 * ph + 1.4))
+    p.scl("cabeca", 1.0, 1 - 0.012 * beat, 1.0)
+    # gestos: cada asa dá 2 "ênfases" por ciclo, defasadas, com overshoot (mola)
+    ench = {"e": [(0, 12), (0.22, 58), (0.40, 30), (0.56, 22), (0.86, 12), (1.04, 66), (1.22, 34), (1.40, 20), (1.6, 12)],
+            "d": [(0, 20), (0.20, 14), (0.50, 12), (0.68, 60), (0.86, 28), (1.12, 14), (1.30, 56), (1.46, 30), (1.6, 20)]}
+    for lado, off in (("e", 0.0), ("d", 0.62)):
+        r = lag(g, K(g, ench[lado]), 5.5, 0.34)
+        p.asa(lado, raise_=r, pitch=-16 * (r - 12) / 54 - 4 * np.sin(3 * ph + off), yaw=5 * np.sin(3 * ph + 0.8 + off))
+    p.rot("rabo", yaw=9 * np.sin(3 * ph + 0.5), pitch=3 * np.sin(2 * ph))
+    for lado, off in (("e", 0.0), ("d", math.pi)):
+        p.rot("pe_" + lado, pitch=1.5 * np.sin(3 * ph + off))
+    return p
+
+
+def clip_pensar(g, H):
+    """Hmmm: olha para cima e para o lado, inclina a cabeça, asa no "queixo" tamborilando, pé batendo (loop de 3,2 s)."""
+    p = Pose(g)
+    t, d = g.t, g.dur
+    ph = 2 * math.pi * t / d
+    sy = 1 + 0.016 * np.sin(ph - 0.8)
+    p.squash("raiz", sy)
+    p.loc("raiz", x=0.006 * H * np.sin(ph + 0.4))
+    p.rot("quadril", roll=3.0 * np.sin(ph + 0.4), yaw=K(g, [(0, 2), (0.9, 5), (1.8, -3), (2.5, 2), (d, 2)]))
+    p.rot("tronco", pitch=K(g, [(0, 3), (0.6, 5), (1.4, 1), (2.2, 4), (d, 3)]), roll=-2.5 * np.sin(ph + 0.4))
+    # a cabeça "procura" a ideia: sobe e vira (lag dá o balanço de quem chega e assenta)
+    pitch = lag(g, K(g, [(0, 4), (0.5, -9), (1.1, -11), (1.6, 2), (2.3, -5), (2.8, 3), (d, 4)]), 3.6, 0.42)
+    yaw = lag(g, K(g, [(0, 4), (0.5, 15), (1.1, 17), (1.6, 4), (2.3, -12), (2.8, -4), (d, 4)]), 3.4, 0.45)
+    p.rot("cabeca", pitch=pitch, roll=K(g, [(0, 7), (0.7, 12), (1.5, 8), (2.3, 13), (d, 7)]) + 1.2 * np.sin(3 * ph), yaw=yaw)
+    # asa esquerda no queixo, com tamborilar; a direita descansa levemente atrás
+    chin = K(g, [(0, 8), (0.45, 70), (0.6, 62), (d - 0.55, 62), (d - 0.3, 18), (d, 8)])
+    chin = lag(g, chin, 4.6, 0.4)
+    tap = janela(g, 0.7, d - 0.7, 0.2) * np.sin(2 * math.pi * 4.0 * t)
+    p.asa("e", raise_=chin + 3.0 * tap, pitch=-K(g, [(0, 0), (0.45, 52), (d - 0.55, 52), (d - 0.3, 5), (d, 0)]) + 6 * tap)
+    p.asa("d", raise_=9 + 2 * np.sin(ph + 1), pitch=6 + 2 * np.sin(2 * ph))
+    # o pé bate no chão em compasso
+    beat = np.maximum(np.sin(2 * math.pi * 2.0 * t), 0) ** 3
+    p.rot("pe_d", pitch=-0.0 + 20 * beat * janela(g, 0.9, d - 0.5, 0.2))
+    p.loc("pe_d", up=0.012 * H * beat * janela(g, 0.9, d - 0.5, 0.2))
+    p.rot("rabo", yaw=7 * np.sin(2 * ph + 0.3), pitch=K(g, [(0, 2), (1.5, 8), (d, 2)]))
+    return p
+
+
+def clip_surpreso(g, H):
+    """Susto: um tremor de antecipação, pulinho para trás com esticada, olhos arregalados (cabeça para trás, asas abertas),
+    segura tremendo e assenta com overshoot (1,5 s)."""
+    p = Pose(g)
+    t = g.t
+    a, b = 0.10, 0.36  # decolagem/pouso do pulinho
+    p.loc("raiz", up=hop(g, a, b, 0.07))
+    p.loc("raiz", front=K(g, [(0, 0), (a, 0), (b, -0.03 * H), (b + 0.12, -0.024 * H), (1.0, -0.024 * H), (1.5, 0)]))
+    sy = K(g, [(0, 1), (0.05, 0.955), (a, 0.93), (a + 0.05, 1.10), (0.24, 1.07), (b - 0.02, 1.04), (b + 0.05, 0.89), (b + 0.14, 1.04),
+               (b + 0.26, 0.985), (0.9, 1.012), (1.2, 0.998), (1.5, 1.0)])
+    p.squash("raiz", sy)
+    ssy = lag(g, sy, 3.6, 0.38)
+    p.scl("cabeca", 1.0, 1 + 0.30 * (ssy - 1), 1.0)
+    p.scl("tronco", 1.0, 1 + 0.25 * (ssy - 1), 1.0)
+    trem = 1.0 * np.sin(2 * math.pi * 13.0 * t) * janela(g, 0.42, 1.0, 0.14) * np.exp(-1.2 * np.maximum(t - 0.42, 0))
+    p.rot("tronco", pitch=K(g, [(0, 0), (0.05, 7), (a, 9), (a + 0.08, -15), (0.5, -11), (1.0, -8), (1.25, 2), (1.5, 0)]) + 0.6 * trem,
+          roll=K(g, [(0, 0), (0.3, -3), (0.8, 2), (1.5, 0)]))
+    p.rot("quadril", pitch=K(g, [(0, 0), (a, 5), (a + 0.08, -6), (1.0, -3), (1.5, 0)]), yaw=3 * trem)
+    p.rot("cabeca", pitch=K(g, [(0, 0), (0.05, 5), (a + 0.04, -12), (0.5, -9), (1.0, -6), (1.22, 3), (1.35, -1), (1.5, 0)]) + 1.2 * trem,
+          roll=K(g, [(0, 0), (0.3, 6), (0.7, -5), (1.1, 2), (1.5, 0)]) + 2.0 * trem,
+          yaw=K(g, [(0, 0), (0.3, -7), (0.8, 5), (1.2, -1), (1.5, 0)]))
+    for lado, dl in (("e", 0.0), ("d", 0.025)):
+        r = K(g, [(0, 0), (0.05 + dl, -12), (a + dl, -16), (a + 0.09 + dl, 84), (0.34 + dl, 98), (b + 0.1 + dl, 74), (1.0, 66), (1.25, 10), (1.38, -4), (1.5, 0)])
+        pr = K(g, [(0, 0), (0.05, 14), (a + 0.09, 6), (0.5, 8), (1.2, 4), (1.5, 0)])
+        p.asa(lado, raise_=r + 5 * trem, pitch=pr)
+    p.rot("rabo", pitch=K(g, [(0, 0), (a, 8), (a + 0.1, -24), (b + 0.1, -8), (1.1, -5), (1.5, 0)]), yaw=14 * trem)
+    tuck = janela(g, a + 0.05, b - 0.03, 0.05)
+    for lado in ("e", "d"):
+        p.rot("pe_" + lado, pitch=28 * tuck + 8 * (t > b) * np.exp(-10 * np.maximum(t - b, 0)) * np.sin(2 * math.pi * 3 * np.maximum(t - b, 0)))
+    return p
+
+
+def clip_comemorar(g, H):
+    """Festa: agacha, pula com braços para cima, depois um pulo com giro e um terceiro bem alto com soco no ar,
+    batendo as asas e balançando o rabo; pouso com mola (2,4 s)."""
+    p = Pose(g)
+    t = g.t
+    hops = [(0.26, 0.64, 0.20), (0.80, 1.20, 0.16), (1.34, 1.84, 0.30)]
+    p.loc("raiz", up=sum(hop(g, a, b, h) for a, b, h in hops))
+    p.rot("raiz", yaw=K(g, [(0, 0), (0.2, -10), (0.7, -6), (0.85, 4), (1.02, 150), (1.16, 330), (1.26, 366), (1.4, 356), (1.55, 361), (2.4, 360)]))
+    sy = K(g, [(0, 1), (0.14, 0.95), (0.22, 0.82), (0.26, 0.84), (0.31, 1.12), (0.5, 1.04), (0.62, 1.05), (0.68, 0.85), (0.76, 0.88), (0.84, 1.10),
+               (1.04, 1.03), (1.16, 1.05), (1.24, 0.86), (1.30, 0.84), (1.40, 1.14), (1.6, 1.06), (1.78, 1.08), (1.88, 0.76), (1.98, 1.09),
+               (2.1, 0.96), (2.22, 1.02), (2.4, 1.0)])
+    p.squash("raiz", sy)
+    ssy = lag(g, sy, 3.6, 0.38)
+    p.scl("cabeca", 1.0, 1 + 0.30 * (ssy - 1), 1.0)
+    p.scl("tronco", 1.0, 1 + 0.25 * (ssy - 1), 1.0)
+    p.rot("tronco", pitch=K(g, [(0, 0), (0.2, 10), (0.32, -13), (0.6, -4), (0.7, 11), (0.86, -12), (1.2, -3), (1.3, 11), (1.42, -16), (1.8, -5),
+                                (1.92, 14), (2.1, -4), (2.4, 0)]),
+          roll=K(g, [(0, 0), (0.45, 5), (0.95, -6), (1.55, 6), (1.95, -3), (2.4, 0)]))
+    p.rot("cabeca", pitch=K(g, [(0, 0), (0.2, 8), (0.34, -17), (0.64, -6), (0.72, 10), (0.88, -14), (1.24, 6), (1.44, -18), (1.84, -6), (1.96, 16),
+                                (2.14, -5), (2.4, 0)]),
+          roll=K(g, [(0, 0), (0.45, 8), (0.95, -9), (1.6, 9), (2.0, -4), (2.4, 0)]), yaw=K(g, [(0, 0), (0.45, -9), (1.0, 8), (1.7, -7), (2.4, 0)]))
+    for lado, dl in (("e", 0.0), ("d", 0.04)):
+        up1 = K(g, [(0, 0), (0.16 + dl, -14), (0.26 + dl, -26), (0.34 + dl, 150), (0.5 + dl, 168), (0.66 + dl, 60), (0.76 + dl, -16), (0.9 + dl, 152),
+                    (1.1 + dl, 140), (1.25 + dl, 30), (1.3 + dl, -14), (1.42 + dl, 172), (1.7 + dl, 176), (1.88 + dl, 120), (2.0 + dl, 10),
+                    (2.14 + dl, -12), (2.28 + dl, 4), (2.4, 0)])
+        flap = 14 * np.sin(2 * math.pi * 6.0 * (t - 0.34 - dl)) * (janela(g, 0.36 + dl, 0.62 + dl, 0.08) + janela(g, 0.9 + dl, 1.14 + dl, 0.08)
+                                                                    + janela(g, 1.44 + dl, 1.86 + dl, 0.1))
+        pr = K(g, [(0, 0), (0.22, 24), (0.34, -12), (0.7, 4), (0.9, -14), (1.3, 20), (1.42, -12), (1.9, -4), (2.0, 12), (2.2, -3), (2.4, 0)])
+        p.asa(lado, raise_=up1 + flap, pitch=pr)
+    wag = 22 * np.sin(2 * math.pi * 6.0 * t) * janela(g, 0.3, 2.1, 0.2)
+    p.rot("rabo", yaw=wag, pitch=K(g, [(0, 0), (0.26, 14), (0.4, -22), (0.68, 8), (0.84, -20), (1.3, 14), (1.44, -24), (1.9, 6), (2.4, 0)]))
+    for lado in ("e", "d"):
+        tuck = sum(janela(g, a + 0.07, b - 0.05, 0.08) for a, b, _ in hops)
+        land = sum((t > b) * np.exp(-9 * np.maximum(t - b, 0)) * np.sin(2 * math.pi * 3 * np.maximum(t - b, 0)) for _, b, _ in hops)
+        p.rot("pe_" + lado, pitch=34 * tuck + 8 * land)
+    p.rot("quadril", roll=K(g, [(0, 0), (0.45, -3), (0.95, 4), (1.6, -4), (2.0, 2), (2.4, 0)]))
+    return p
+
+
+def clip_dormir(g, H):
+    """Sonolento: respiração lenta e funda, corpo caído, cabeça que pesa, cai e dá um "tranco" ao quase acordar (loop de 4 s)."""
+    p = Pose(g)
+    t, d = g.t, g.dur
+    ph = 2 * math.pi * t / d
+    resp = np.sin(ph - 0.5)
+    sy = 0.965 + 0.034 * resp
+    p.squash("raiz", sy)
+    p.loc("raiz", up=-0.008 * H)
+    p.scl("tronco", 1.0, 1 + 0.025 * resp, 1.0)
+    p.rot("quadril", pitch=3.0, roll=2.0 * np.sin(ph + 0.6))
+    p.rot("tronco", pitch=8 - 2.2 * resp, roll=3.2 * np.sin(ph + 0.6))
+    # cabeça: vai pesando (queda lenta), tranco para cima perto de 2,3 s, cai de novo mais devagar; follow-through na mola
+    head = K(g, [(0, 12), (0.9, 17), (1.7, 25), (2.0, 26), (2.18, 6), (2.34, 3), (2.5, 10), (3.3, 18), (d, 12)])
+    p.rot("cabeca", pitch=lag(g, head, 4.2, 0.55), roll=K(g, [(0, 5), (1.2, 9), (2.0, 11), (2.3, 3), (3.0, 8), (d, 5)]) + 1.0 * np.sin(2 * ph),
+          yaw=K(g, [(0, -6), (1.4, -10), (2.0, -9), (2.3, 2), (3.0, -8), (d, -6)]))
+    p.scl("cabeca", 1.0, 1 - 0.015 * resp, 1.0)
+    for lado, off in (("e", 0.0), ("d", 0.2)):
+        pen = lag(g, K(g, [(0, -16), (1.0, -17), (2.1, -18), (2.2, -8), (2.6, -16), (d, -16)]), 2.4, 0.5)
+        p.asa(lado, raise_=pen + 1.5 * np.sin(ph + off), pitch=10 + 2 * np.sin(ph - 0.4 + off))
+    p.rot("rabo", pitch=26 + 2 * np.sin(ph), yaw=4 * np.sin(ph + 1.0))
+    for lado in ("e", "d"):
+        p.rot("pe_" + lado, pitch=-3)
+    return p
+
+
+def clip_bravo(g, H):
+    """Furioso: recua (antecipação), inclina para a frente encarando, treme de raiva, bate o pé duas vezes e solta
+    o ar (1,9 s)."""
+    p = Pose(g)
+    t = g.t
+    rage = janela(g, 0.34, 1.50, 0.12)
+    shake = np.sin(2 * math.pi * 12.0 * t) * rage
+    sy = K(g, [(0, 1), (0.14, 1.04), (0.3, 0.93), (0.4, 0.93), (0.56, 0.95), (0.62, 0.9), (0.72, 0.95), (0.9, 0.94), (0.98, 0.9), (1.08, 0.95),
+               (1.4, 0.945), (1.52, 1.045), (1.7, 0.99), (1.9, 1.0)])
+    p.squash("raiz", sy)
+    p.loc("raiz", up=0.012 * H * (np.maximum(np.sin(2 * math.pi * 12.0 * t + 1.1), 0)) * rage)
+    p.rot("raiz", yaw=K(g, [(0, 0), (0.14, 6), (0.34, -4), (1.4, -4), (1.6, 3), (1.9, 0)]) + 1.6 * shake)
+    p.rot("tronco", pitch=K(g, [(0, 0), (0.14, -7), (0.36, 11), (0.5, 10), (1.45, 10), (1.6, -5), (1.75, 1.5), (1.9, 0)]) + 0.8 * shake,
+          roll=K(g, [(0, 0), (0.4, -3), (0.8, 3), (1.2, -3), (1.5, 0), (1.9, 0)]))
+    p.rot("quadril", pitch=K(g, [(0, 0), (0.14, -4), (0.36, 6), (1.45, 6), (1.7, 0), (1.9, 0)]), roll=1.5 * shake)
+    # cabeça encara para baixo e balança "não, não" no meio
+    nao = 11 * np.sin(2 * math.pi * 3.0 * (t - 0.62)) * janela(g, 0.62, 1.30, 0.1)
+    p.rot("cabeca", pitch=K(g, [(0, 0), (0.14, -8), (0.38, 10), (0.5, 8), (1.45, 8), (1.6, -6), (1.75, 2), (1.9, 0)]) + 1.0 * shake,
+          roll=K(g, [(0, 0), (0.4, -6), (1.4, -6), (1.6, 2), (1.9, 0)]) + 1.8 * shake, yaw=nao + 2.0 * shake)
+    p.scl("cabeca", 1.0, 1 - 0.02 * rage, 1.0)
+    for lado, dl in (("e", 0.0), ("d", 0.04)):
+        r = K(g, [(0, 0), (0.14, 18), (0.34 + dl, -20), (0.5, -18), (1.4, -16), (1.5, 26), (1.7, -4), (1.9, 0)])
+        pr = K(g, [(0, 0), (0.14, -14), (0.36, 24), (1.4, 22), (1.6, -10), (1.9, 0)])
+        p.asa(lado, raise_=r + 3.0 * shake, pitch=pr)
+    # pisões: pé esquerdo em 0.62, direito em 1.0 (levanta, bate, trepida)
+    for lado, c in (("e", 0.62), ("d", 1.0)):
+        up = K(g, [(0, 0), (c - 0.2, 0), (c - 0.07, 42), (c, -4), (c + 0.05, 5), (c + 0.12, 0), (1.9, 0)])
+        p.rot("pe_" + lado, pitch=up)
+        p.loc("pe_" + lado, up=0.03 * H * K(g, [(0, 0), (c - 0.2, 0), (c - 0.07, 1), (c, 0), (1.9, 0)]))
+    p.rot("rabo", yaw=9 * shake, pitch=K(g, [(0, 0), (0.36, 18), (1.45, 18), (1.7, -8), (1.9, 0)]))
+    return p
+
+
+def clip_timido(g, H):
+    """Tímido: encolhe, vira o rosto e olha de lado, asinhas juntas à frente se mexendo, balança o corpo, espia de relance
+    e se esconde de novo (2,6 s)."""
+    p = Pose(g)
+    t = g.t
+    sy = K(g, [(0, 1), (0.25, 0.955), (0.5, 0.965), (1.5, 0.965), (1.8, 0.975), (2.1, 0.97), (2.4, 1.01), (2.6, 1.0)])
+    p.squash("raiz", sy)
+    sway = K(g, [(0, 0), (0.5, 4), (1.0, -3), (1.5, 3.5), (2.0, -2), (2.6, 0)])
+    p.rot("quadril", roll=sway, yaw=K(g, [(0, 0), (0.45, -7), (1.6, -6), (2.0, 3), (2.6, 0)]))
+    p.rot("tronco", pitch=K(g, [(0, 0), (0.3, 9), (0.6, 8), (1.5, 8), (1.8, 4), (2.1, 8), (2.4, -1), (2.6, 0)]), roll=-0.7 * sway)
+    # cabeça: baixa e vira para longe (antecipa um pouquinho para o lado oposto), espia de volta em ~1.7 s e volta a se esconder
+    head_p = lag(g, K(g, [(0, 0), (0.12, -3), (0.5, 20), (1.2, 22), (1.55, 14), (1.8, 7), (2.1, 18), (2.4, 2), (2.6, 0)]), 3.8, 0.45)
+    head_y = lag(g, K(g, [(0, 0), (0.12, 4), (0.5, -24), (1.3, -26), (1.55, -3), (1.85, 9), (2.1, -16), (2.4, 2), (2.6, 0)]), 3.8, 0.45)
+    p.rot("cabeca", pitch=head_p, roll=K(g, [(0, 0), (0.5, 10), (1.3, 12), (1.8, -3), (2.1, 8), (2.6, 0)]) + 1.2 * np.sin(2 * math.pi * 1.5 * t) * janela(g, 0.5, 2.2, 0.2),
+          yaw=head_y)
+    p.scl("cabeca", 1.0, 1 - 0.015 * janela(g, 0.3, 2.2, 0.2), 1.0)
+    # asinhas à frente, esfregando uma na outra
+    fid = np.sin(2 * math.pi * 3.5 * t) * janela(g, 0.7, 2.0, 0.2)
+    for lado, s in (("e", 1.0), ("d", -1.0)):
+        r = lag(g, K(g, [(0, 0), (0.3, 6), (0.6, 14), (1.8, 14), (2.2, 6), (2.6, 0)]), 4.0, 0.4)
+        pr = lag(g, K(g, [(0, 0), (0.3, -20), (0.6, -44), (1.8, -44), (2.2, -18), (2.6, 0)]), 4.0, 0.4)
+        p.asa(lado, raise_=r, pitch=pr + 5 * s * fid, yaw=-14 * K(g, [(0, 0), (0.6, 1), (1.8, 1), (2.4, 0), (2.6, 0)]) + 3 * fid)
+    p.rot("rabo", pitch=K(g, [(0, 0), (0.4, 26), (1.8, 24), (2.3, 6), (2.6, 0)]), yaw=6 * np.sin(2 * math.pi * 1.5 * t) * janela(g, 0.5, 2.2, 0.2))
+    # pés virados para dentro, um pouco de peso trocado
+    p.rot("pe_e", yaw=K(g, [(0, 0), (0.4, -10), (1.9, -10), (2.6, 0)]), pitch=2 * np.maximum(sway, 0) / 4)
+    p.rot("pe_d", yaw=K(g, [(0, 0), (0.4, 10), (1.9, 10), (2.6, 0)]), pitch=2 * np.maximum(-sway, 0) / 4)
+    return p
+
+
+CLIPES_NOVOS = {
+    "falar": (1.6, True, clip_falar),
+    "pensar": (3.2, True, clip_pensar),
+    "surpreso": (1.5, False, clip_surpreso),
+    "comemorar": (2.4, False, clip_comemorar),
+    "dormir": (4.0, True, clip_dormir),
+    "bravo": (1.9, False, clip_bravo),
+    "timido": (2.6, False, clip_timido),
+}
+CLIPES_TOON = dict(CLIPES, **CLIPES_NOVOS)
 
 
 def clip_perfil(nome, fn, perfil):
@@ -894,7 +1165,7 @@ def adaptar(pose, g, H, nome, perfil, info, ossos):
             pose.rot("pescoco", pitch=7 * np.sin(2 * ph - 0.6))
             if "pescoco2" in ossos:
                 pose.rot("pescoco2", pitch=-9 * np.sin(2 * ph - 1.1))
-        if nome in ("feliz", "atencao"):
+        if nome in ("feliz", "atencao", "comemorar", "surpreso"):
             pose.rot("pescoco", pitch=-18 * sec(g, upv / H, 4.0, 0.35) * 8)
     # 5) secundárias: cauda, ponta da asa, orelhas (inércia da cabeça e do pulo)
     if R is not None:
@@ -958,7 +1229,7 @@ def slime_pose(p, g, H, nome, ossos):
         q.rot("topo", roll=0.20 * raise_, pitch=-0.05 * raise_)
         q.rot("corpo", roll=0.07 * raise_)
         q.squash("corpo", 1 + 0.0006 * np.clip(raise_, 0, None))
-    if nome == "feliz":
+    if nome in ("feliz", "comemorar"):
         q.squash("topo", 1 + 0.0004 * np.clip(raise_ + raise_d, 0, None))
     ph = 2 * math.pi * t / g.dur
     if nome in ("idle", "triste"):
@@ -977,7 +1248,7 @@ def slime_pose(p, g, H, nome, ossos):
 def exportar(caminho):
     bpy.context.scene.render.fps = FPS
     bpy.context.scene.frame_start = 0
-    bpy.context.scene.frame_end = 150
+    bpy.context.scene.frame_end = 300
     bpy.ops.export_scene.gltf(
         filepath=str(caminho), export_format="GLB", export_yup=True, export_apply=False,
         export_materials="EXPORT", export_vertex_color="NONE", export_normals=False, export_tangents=False,
@@ -1199,7 +1470,7 @@ def processar(entrada, saida, forcado=None, verbose=False):
     ossos = list(info["nomes"])
     H = info["H"]
     for cn in CLIPES_NOMES:
-        dur, loop, fn = CLIPES[cn]
+        dur, loop, fn = CLIPES_TOON[cn]
         fn = clip_perfil(cn, fn, perfil)
 
         def gerar(g, HH, fn=fn, cn=cn):

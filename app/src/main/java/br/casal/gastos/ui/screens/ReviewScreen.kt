@@ -29,6 +29,8 @@ import br.casal.gastos.core.MoneyParser
 import br.casal.gastos.core.TransactionType
 import br.casal.gastos.data.TransactionEntity
 import br.casal.gastos.data.TransactionRepository
+import br.casal.gastos.mascot.MascotEvent
+import br.casal.gastos.mascot.MascotEventBus
 import br.casal.gastos.ui.CategoryDropdown
 import br.casal.gastos.ui.containerViewModel
 import br.casal.gastos.ui.theme.expenseColor
@@ -52,6 +54,7 @@ class ReviewViewModel(private val repository: TransactionRepository) : ViewModel
 
     fun changeCategory(tx: TransactionEntity, category: String) {
         viewModelScope.launch { repository.update(tx.copy(category = category)) }
+        MascotEventBus.post(MascotEvent.NAME_REVIEW) // o mascote "pensa" ao voltar para o Resumo
     }
 }
 

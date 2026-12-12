@@ -19,7 +19,8 @@ from PIL import Image
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import previa_toon as pt  # noqa: E402
 
-CLIPES = ["idle", "feliz", "acenar", "triste", "atencao", "andar"]
+CLIPES = ["idle", "feliz", "acenar", "triste", "atencao", "andar",
+          "falar", "pensar", "surpreso", "comemorar", "dormir", "bravo", "timido"]
 
 
 def preparar(glb, tam, amostras, az, dist, alvo_z):
@@ -53,7 +54,35 @@ def acao_do_clipe(arm, nome):
     return act
 
 
-def renderizar(sc, arm, nome, saida_dir, base, fps, gif, folha):
+FRASE = "Oi! Vamos economizar juntos hoje? Olha o saldo do mes!"
+
+
+def abertura(c):
+    """Mesma tabela do app (MascotTalk.kt / LipSync.openingFor), simplificada."""
+    c = c.lower()
+    for letras, v in (("aáàâã", 1.0), ("oóôõ", 0.8), ("eéê", 0.65), ("uú", 0.5), ("ií", 0.4), ("bmp", 0.0), ("fv", 0.12)):
+        if c in letras:
+            return v
+    return 0.25 if c.isalpha() else 0.0
+
+
+def curva_boca(n, fps, cps=14.0):
+    """Abertura da boca (0..1) por quadro, com a suavização ataque/soltura do app."""
+    v, out = 0.0, []
+    for k in range(n):
+        t = k / fps
+        alvo = abertura(FRASE[int(t * cps) % len(FRASE)])
+        taxa = 32.0 if alvo > v else 18.0
+        v += (alvo - v) * (1 - math.exp(-taxa / fps))
+        out.append(v)
+    return out
+
+
+def boca_obj():
+    return bpy.data.objects.get("mandibula") or bpy.data.objects.get("boca")
+
+
+def renderizar(sc, arm, nome, saida_dir, base, fps, gif, folha, falar=False):
     act = acao_do_clipe(arm, nome)
     f0, f1 = act.frame_range
     fps_cena = sc.render.fps / sc.render.fps_base
@@ -61,12 +90,23 @@ def renderizar(sc, arm, nome, saida_dir, base, fps, gif, folha):
     n = max(2, int(round(dur * fps)))
     quadros = []
     tmp = pathlib.Path(saida_dir) / "_q.png"
+    bo = boca_obj() if falar else None
+    repouso = bo.matrix_basis.copy() if bo else None
+    curva = curva_boca(n, fps) if bo else None
     for k in range(n):
+        if bo:
+            from mathutils import Matrix
+            if bo.name == "mandibula":
+                bo.matrix_basis = repouso @ Matrix.Rotation(math.radians(25 * curva[k]), 4, "X")
+            else:
+                bo.matrix_basis = repouso @ Matrix.Diagonal((1, 1, (0.05 + 0.95 * curva[k]) / 0.05, 1))
         t = dur * k / n
         sc.frame_set(int(math.floor(f0 + t * fps_cena)), subframe=(f0 + t * fps_cena) % 1)
         sc.render.filepath = str(tmp)
         bpy.ops.render.render(write_still=True)
         quadros.append(Image.open(tmp).convert("RGB").copy())
+    if bo:
+        bo.matrix_basis = repouso
     if gif:
         arq = pathlib.Path(saida_dir) / f"{base}_{nome}.gif"
         q = [im.quantize(colors=64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE) for im in quadros]
@@ -97,12 +137,13 @@ def main():
     ap.add_argument("--gif", action="store_true")
     ap.add_argument("--folha", type=int, default=0)
     ap.add_argument("--base", default=None)
+    ap.add_argument("--falar", action="store_true", help="mexe a boca (mandibula/boca) como o lip-sync do app")
     a = ap.parse_args()
     pathlib.Path(a.saida).mkdir(parents=True, exist_ok=True)
     sc, arm = preparar(a.glb, a.tam, a.amostras, a.az, a.dist, a.alvo_z)
     base = a.base or pathlib.Path(a.glb).stem
     for c in a.clipes.split(","):
-        renderizar(sc, arm, c, a.saida, base, a.fps, a.gif, a.folha)
+        renderizar(sc, arm, c, a.saida, base, a.fps, a.gif, a.folha, a.falar)
 
 
 if __name__ == "__main__":

@@ -82,6 +82,7 @@ fun SummaryScreen(onOpenMascot: () -> Unit = {}) {
                 topCategory = byCategory.firstOrNull()?.first,
                 topCategoryCents = byCategory.firstOrNull()?.second ?: 0L,
                 onOpen = onOpenMascot,
+                monthKey = month,
             )
         }
         item { MonthSelector(month, vm::shift) }

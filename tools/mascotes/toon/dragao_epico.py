@@ -17,40 +17,41 @@ import bpy
 from mathutils import Matrix, Vector
 
 D = None   # módulo dragao (injetado)
+ESC_CAB = 1.0
 EPICOS = ("negro", "vermelho")
 
-COMUM_EXTRA = ["metal", "metal2", "gema", "veio", "veio2", "chama", "chama2"]
+COMUM_EXTRA = ["metal", "metal2", "gema", "veio", "veio2", "chama", "chama2", "lamina", "lamina2"]
 
 PALETAS = {
     "negro": dict(
         pele="25324D", barriga="7482AD", barriga2="5C6A97", focinho="33476E", chifre="CFC8EE", asa="40227E",
         osso="1B2338", espinho="B9C3D8", rubor="000000", iris="FFC933", metal="B6C0D4", metal2="5C6888",
-        gema="A63CFF", veio="C27DFF", veio2="F2DEFF", chama="9B5BFF", chama2="EBCBFF"),
+        gema="A63CFF", veio="C27DFF", veio2="F2DEFF", chama="9B5BFF", chama2="EBCBFF", lamina="6A3FD6", lamina2="B58CFF"),
     "vermelho": dict(
         pele="D1262F", barriga="FBE6B0", barriga2="F2C25E", focinho="DE3B36", chifre="3D2B36", asa="FF8A2A",
         osso="8F1822", espinho="F6C445", rubor="000000", iris="FFE24A", metal="F5C23E", metal2="C58A1D",
-        gema="FF7412", veio="FF8A1F", veio2="FFE066", chama="FF8A1F", chama2="FFE066"),
+        gema="FF7412", veio="FFB020", veio2="FFF08A", chama="FF4A1C", chama2="FFE066", lamina="E8590C", lamina2="FFC83A", fogo_a="FFB22E", fogo_b="FFF3A0"),
 }
 BRILHO_CUSTOM = {
     "negro": {"pele": "5B7AAE", "barriga": "9AA6CE", "barriga2": "8591BC", "focinho": "6B8EC4", "asa": "6A3DB8",
               "osso": "42618F", "chifre": "F4F0FF", "espinho": "EEF2FA", "metal": "F0F4FF", "metal2": "9AA6C6",
-              "gema": "D9A0FF"},
+              "gema": "D9A0FF", "lamina": "A98BFF", "lamina2": "E3D2FF"},
     "vermelho": {"pele": "F2593F", "barriga": "FFF6D8", "barriga2": "FFE08F", "focinho": "F5704B", "asa": "FFB74F",
                  "osso": "CC3B3B", "chifre": "74595F", "espinho": "FFE27E", "metal": "FFE486", "metal2": "E2AE3A",
-                 "gema": "FFB04D"},
+                 "gema": "FFB04D", "lamina": "FF9A3A", "lamina2": "FFF0A0"},
 }
 TINTAS = {"negro": ((0.62, 0.70, 0.88), (0.36, 0.42, 0.66)), "vermelho": ((0.80, 0.60, 0.72), (0.56, 0.36, 0.56))}
 
 CONFIG = {
     "negro": dict(
-        olho_ang=14, olho_corte=0.62, chifre_x=1.0, lamina="metal", veio_asa="veio", chama_cauda=False, gema_cor="gema"),
+        olho_ang=14, olho_corte=0.62, chifre_x=1.0, lamina="lamina", veio_asa="veio", chama_cauda=False, gema_cor="gema"),
     "vermelho": dict(
-        olho_ang=17, olho_corte=0.58, chifre_x=1.0, lamina="metal2", veio_asa="veio2", chama_cauda=True, gema_cor="gema"),
+        olho_ang=17, olho_corte=0.58, chifre_x=1.0, lamina="lamina", veio_asa="veio2", chama_cauda=True, gema_cor="gema"),
 }
 
 # nomes dos helpers de dragao.py usados aqui (ligados em iniciar)
 _USADOS = ("tubo folha poligonos solidify bevel aplicar subdiv bvh_de projetar projetar_atras uv_toon uv_const objeto V "
-           "G lerp espinho cristal chama disco decal risco R unit mod juntar ntris").split()
+           "G lerp espinho cristal chama disco decal risco R unit mod juntar ntris partir_objeto elipsoide_eixos escalar_cabeca cabeca_ponto").split()
 
 
 def iniciar(dragao):
@@ -61,8 +62,8 @@ def iniciar(dragao):
         g[n] = getattr(D, n)
     for sk, pal in PALETAS.items():
         D.SKINS[sk] = dict(pal)
-    D.BRILHO.update({"metal", "metal2", "gema", "chama", "chama2"})
-    D.PLANAS.update({"veio", "veio2"})
+    D.BRILHO.update({"metal", "metal2", "gema", "chama", "chama2", "lamina", "lamina2"})
+    D.PLANAS.update({"veio", "veio2", "fogo_a", "fogo_b"})
     for sk, c in BRILHO_CUSTOM.items():
         D.BRILHO_CUSTOM[sk] = dict(c)
     D.TINTAS.update(TINTAS)
@@ -103,7 +104,8 @@ def criar_olhos(skin, olhos_def):
     res = []
     for lado, p, n in olhos_def:
         bm = bmesh.new()
-        rx_, ry_, d = 0.052, 0.056, 0.020
+        k = ESC_CAB * 1.05
+        rx_, ry_, d = 0.052 * k, 0.056 * k, 0.020 * k
         ang = cfg["olho_ang"] * lado
         centro = p - n * 0.002
         # íris dourada com tampa (pálpebra) reta e inclinada: olhar intenso
@@ -127,13 +129,16 @@ def caminho_pt(P, t):
 def construir(skin, verbose=False):
     cfg = CONFIG[skin]
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    partes = {"corpo": [], "acc_cabeca": [], "acc_mao": [], "acc_corpo": []}
+    partes = {"corpo": [], "acc_cabeca": [], "acc_mao": [], "acc_corpo": [], "mandibula": []}
     olhos_def = []
+    D.HEAD_OBS.clear()
 
-    def add(grupo, ob, t, const=False):
+    def add(grupo, ob, t, const=False, head=False):
         if not const:
             uv_toon(ob)
         partes[grupo].append((ob, t))
+        if head:
+            D.HEAD_OBS.append(ob)
         return ob
 
     def suave(ob, n=1):
@@ -150,7 +155,7 @@ def construir(skin, verbose=False):
     zo = [0.0, 0.0, 0.01, 0.02, 0.025, 0.025, 0.02, 0.0]
     cab = tubo("cranio", [(0, y, z) for y, z in zip(ys, zo)], rx, rz, segs=12, linhas=[R("pele")] * 7)
     suave(cab)
-    add("corpo", cab, 0.012)
+    add("corpo", cab, 0.012, head=True)
 
     # focinho comprido e anguloso (seção octogonal, subdiv leve) + mandíbula
     zs = [0.09, 0.16, 0.23, 0.30, 0.355, 0.39]
@@ -159,16 +164,24 @@ def construir(skin, verbose=False):
                [0.118, 0.110, 0.099, 0.088, 0.074, 0.050], [0.098, 0.090, 0.080, 0.070, 0.058, 0.040], segs=8,
                linhas=[R("focinho")] * 5, ref=(0, 1, 0))
     suave(foc)
-    add("corpo", foc, 0.010)
-    zj = [0.05, 0.12, 0.19, 0.26, 0.315, 0.35]
-    yj = [0.676, 0.664, 0.654, 0.646, 0.64, 0.637]
-    jaw = tubo("mandibula", [(0, y, z) for y, z in zip(yj, zj)],
-               [0.096, 0.089, 0.077, 0.064, 0.048, 0.030], [0.046, 0.043, 0.038, 0.032, 0.026, 0.018], segs=8,
-               linhas=[R("focinho")] * 5, ref=(0, 1, 0))
-    suave(jaw)
-    add("corpo", jaw, 0.009)
     bvh_cabeca = bvh_de(cab)
     bvh_cara = bvh_de(cab, foc)
+    # boca: o focinho é cortado por um plano levemente inclinado; a parte de baixo é a mandibula (objeto próprio,
+    # dobradiça no canto de trás da boca); as tampas do corte são o interior escuro
+    z0, zp = 0.09, 0.39
+    yc0, yc1 = 0.708, 0.688
+    inc = (yc1 - yc0) / (zp - z0)
+    sup, inf = D.partir_objeto(foc, (0, yc0, z0), (0, 1, -inc), 0.005, R("boca"), R("boca"))
+    bpy.data.objects.remove(foc)
+    add("corpo", sup, 0.010, head=True)
+    add("mandibula", inf, 0.009, head=True)
+    D.DOBRADICA["p"] = Vector((0.0, yc0 + inc * 0.04, 0.13))
+    cav = bmesh.new()
+    D.elipsoide_eixos(cav, (0.0, yc0 + inc * 0.12, 0.20), (0.075, 0.034, 0.06), R("boca"))
+    add("corpo", objeto("cavidade", cav), 0.0, True, True)
+    lg = bmesh.new()
+    D.elipsoide_eixos(lg, (0.0, yc0 + inc * 0.22 - 0.002, 0.255), (0.044, 0.016, 0.085), R("lingua"))
+    add("mandibula", objeto("lingua", lg), 0.0, head=True)
 
     # sobrancelhas grossas (osso supraorbital) para o olhar intenso
     for lado in (1, -1):
@@ -179,7 +192,7 @@ def construir(skin, verbose=False):
         sb = tubo("sobr", pts, [0.022, 0.026, 0.023, 0.012], [0.020, 0.022, 0.018, 0.010], segs=8,
                   linhas=[R("pele")] * 3)
         suave(sb)
-        add("corpo", sb, 0.007)
+        add("corpo", sb, 0.007, head=True)
 
     # ================================================= tronco: peito estufado
     # (começa entre as pernas e termina dentro da cabeça: o maior volume de caixa entre as ilhas centrais é o tronco)
@@ -292,7 +305,7 @@ def construir(skin, verbose=False):
             ore = tubo("bochecha", pts, [0.052 * esc, 0.036 * esc, 0.004], [0.014, 0.011, 0.003], segs=8,
                        linhas=[R("asa")] * 2)
             suave(ore)
-            add("corpo", ore, 0.007)
+            add("corpo", ore, 0.007, head=True)
 
     # ================================================= coroa de chifres em leque
     chifres = [
@@ -307,10 +320,10 @@ def construir(skin, verbose=False):
             P = [(x * lado, y, z) for x, y, z in pts]
             ch = tubo("chifre", P, rr, rr, segs=8, linhas=[R("chifre")] * (len(P) - 1))
             suave(ch)
-            add("corpo", ch, 0.009)
+            add("corpo", ch, 0.009, head=True)
     # crista central
     cr = espinho("crista", (0.0, 0.915, 0.01), (0.0, 1.0, -0.25), 0.095, 0.034, R("chifre"), segs=8)
-    add("corpo", cr, 0.008)
+    add("corpo", cr, 0.008, head=True)
 
     # ================================================= asas grandes
     asa = dict(raiz=(0.09, 0.52, -0.12), cot=(0.25, 0.70, -0.17), pulso=(0.39, 0.90, -0.22),
@@ -364,10 +377,10 @@ def construir(skin, verbose=False):
             ln = []
             for t in ts:
                 q = Vector(mem(s, t))
-                q.z += 0.017
                 ln.append(tuple(q))
-            v = tubo("veio_asa", ln, [0.012, 0.012, 0.010, 0.005], [0.012, 0.012, 0.010, 0.005], segs=5,
-                     linhas=[R(cfg["veio_asa"])] * 3)
+            # veio grosso, centrado na membrana: aparece dos dois lados
+            vr = [0.024, 0.024, 0.020, 0.010]
+            v = tubo("veio_asa", ln, vr, vr, segs=6, linhas=[R(cfg["veio_asa"])] * 3)
             uv_const(v)
             add("corpo", v, 0.0, True)
 
@@ -381,28 +394,27 @@ def construir(skin, verbose=False):
     tip = Vector(tp[-1])
     tdir = (Vector(tp[-1]) - Vector(tp[-2])).normalized()
     # lâmina: losango alongado (plano que contém a direção da cauda e Y) com nervura central
-    L, Wd = 0.30, 0.105
+    L, Wd = 0.38, 0.135
     side = Vector((tdir.y, -tdir.x, 0)).normalized()
     b = tip - tdir * 0.012
     cor_l = R(cfg["lamina"])
     pts = [tuple(b), tuple(b + tdir * 0.34 * L + side * Wd), tuple(b + tdir * L), tuple(b + tdir * 0.34 * L - side * Wd)]
     sp = poligonos("lamina", [pts], [cor_l])
-    solidify(sp, 0.022)
-    bevel(sp, 0.004)
+    solidify(sp, 0.034)
+    bevel(sp, 0.006)
     aplicar(sp)
     add("acc_corpo", sp, 0.007)
-    nerv = tubo("lamina_veio", [tuple(b + tdir * 0.03 + Vector((0, 0, 0.011))), tuple(b + tdir * 0.5 * L + Vector((0, 0, 0.011))),
-                                tuple(b + tdir * 0.88 * L + Vector((0, 0, 0.011)))], [0.0075, 0.0085, 0.003],
-                [0.0075, 0.0085, 0.003], segs=5, linhas=[R("veio")] * 2)
+    nerv = tubo("lamina_veio", [tuple(b + tdir * 0.03), tuple(b + tdir * 0.5 * L), tuple(b + tdir * 0.9 * L)],
+                [0.022, 0.026, 0.008], [0.022, 0.026, 0.008], segs=6, linhas=[R("lamina2")] * 2)
     uv_const(nerv)
     add("acc_corpo", nerv, 0.0, True)
     if cfg["chama_cauda"]:
         base = tuple(b + tdir * L * 0.92 + Vector((0, 0.0, 0.0)))
-        for dx, h, w, inc, tor in ((0.0, 0.17, 0.046, 0.0, -0.2), (-0.034, 0.10, 0.03, -0.35, -0.25),
-                                    (0.036, 0.11, 0.031, 0.4, 0.3)):
-            f = chama("lingua", (base[0] + dx, base[1], base[2]), h, w, R("chama"), inclin=inc, torcer=tor)
-            add("acc_corpo", f, 0.006)
-        add("acc_corpo", chama("miolo", (base[0], base[1] + 0.002, base[2] + 0.014), 0.10, 0.026, R("chama2"),
+        for dx, h, w, inc, tor in ((0.0, 0.36, 0.088, 0.0, -0.2), (-0.075, 0.22, 0.058, -0.35, -0.25),
+                                    (0.078, 0.24, 0.060, 0.4, 0.3)):
+            f = chama("lingua", (base[0] + dx, base[1], base[2]), h * 1.15, w, R("fogo_a"), inclin=inc, torcer=tor)
+            add("acc_corpo", f, 0.009)
+        add("acc_corpo", chama("miolo", (base[0], base[1] + 0.002, base[2] + 0.03), 0.25, 0.05, R("fogo_b"),
                                torcer=-0.15), 0.0)
 
     # ================================================= espinhos dorsais
@@ -412,7 +424,7 @@ def construir(skin, verbose=False):
         cab_ = yy > 0.62
         d = unit(n * (0.55 if cab_ else 0.8) + Vector((0, 1.0, 0)))
         e = espinho("dorsal", tuple(p), d, 0.062 * k, 0.026 * k, R("espinho"), segs=7)
-        add("corpo", e, 0.006)
+        add("corpo", e, 0.006, head=cab_)
     for i in range(2, 6):
         p = Vector(tp[i]) + Vector((0, tr[i] * 0.85, 0))
         k = 1.0 - 0.14 * i
@@ -421,27 +433,32 @@ def construir(skin, verbose=False):
 
     # ================================================= rosto: narinas, presas, veios
     for lado in (1, -1):
-        add("corpo", decal("narina", bvh_cara, 0.030 * lado, 0.712, (0.012, 0.008, 0.012), R("preto")), 0.0, True)
-        p, n = projetar(bvh_cara, 0.055 * lado, 0.675, 0.0)
-        pr = espinho("presa", tuple(p - n * 0.01 + Vector((0, 0.004, -0.045))), (0.0, -1.0, 0.2), 0.038, 0.011,
+        add("corpo", decal("narina", bvh_cara, 0.030 * lado, 0.712, (0.013, 0.009, 0.012), R("preto")), 0.0, True, True)
+        p, n = projetar(bvh_cara, 0.055 * lado, 0.69, 0.0)
+        pr = espinho("presa", tuple(p - n * 0.006 + Vector((0, 0.0, 0.0))), (0.0, -1.0, 0.2), 0.044, 0.013,
                      R("branco"), segs=6)
-        add("corpo", pr, 0.0045)
+        add("corpo", pr, 0.0045, head=True)
     # veios da testa e do corpo (projetados de frente)
     for lado in (1, -1):
         add("corpo", risco("veio_testa", bvh_cabeca, [(0.03 * lado, 0.925), (0.065 * lado, 0.955), (0.10 * lado, 0.965)],
-                           0.0075, R("veio"), 0.002, segs=5), 0.0, True)
+                           0.0075, R("veio"), 0.002, segs=5), 0.0, True, True)
     bvh_tudo = bvh_de(*[ob for ob, t in partes["corpo"] if ob.name.startswith(("tronco", "braco", "perna", "cranio"))])
     for lado in (1, -1):
         add("corpo", risco("veio_peito", bvh_tudo, [(0.060 * lado, 0.515), (0.105 * lado, 0.50), (0.140 * lado, 0.455),
-                                                       (0.150 * lado, 0.40)], 0.0085, R("veio"), 0.002, segs=5), 0.0, True)
+                                                       (0.150 * lado, 0.40)], 0.017, R("veio"), 0.002, segs=6), 0.0, True)
         add("corpo", risco("veio_braco", bvh_tudo, [(0.245 * lado, 0.455), (0.268 * lado, 0.405), (0.284 * lado, 0.35),
-                                                       (0.288 * lado, 0.31)], 0.0085, R("veio"), 0.002, segs=5), 0.0, True)
+                                                       (0.288 * lado, 0.31)], 0.017, R("veio"), 0.002, segs=6), 0.0, True)
         add("corpo", risco("veio_coxa", bvh_tudo, [(0.105 * lado, 0.235), (0.118 * lado, 0.185), (0.125 * lado, 0.14)],
-                           0.0085, R("veio"), 0.002, segs=5), 0.0, True)
+                           0.017, R("veio"), 0.002, segs=6), 0.0, True)
 
     for lado in (1, -1):
         p, n = projetar(bvh_cara, 0.112 * lado, 0.838, 0.0)
         olhos_def.append((lado, p, n))
+    global ESC_CAB
+    ESC_CAB = 1.22
+    D.ESC_CAB = ESC_CAB
+    piv = D.escalar_cabeca(partes, olhos_def, ESC_CAB, (0.0, 0.60, 0.0))
+    D.DOBRADICA["p"] = D.cabeca_ponto(D.DOBRADICA["p"], ESC_CAB, piv)
     return partes, olhos_def, cfg
 
 

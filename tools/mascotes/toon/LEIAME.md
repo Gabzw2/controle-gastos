@@ -22,6 +22,7 @@
 4. **Unlit**: todos os materiais são nó *Background* -> o exportador escreve `KHR_materials_unlit`, `doubleSided=false`
    (backface culling padrão => só a borda do casco aparece). Conferir no json do glb (`verificar()` imprime).
    `export_normals=False` (unlit não usa), sem COLOR_0.
+4b. **Boca (opcional)**: nó `mandibula` (bico/focinho, pivô na dobradiça, fechado por padrão, abre em X até ~25°) ou `boca` (slime, escala Y 0,05 fechada / 1,0 aberta), cada um com filho `contorno_mandibula`/`contorno_boca`. O `esqueleto_toon.py` os mantém rígidos na cabeça (sem pele) para o app animar o nó.
 5. **Nós**: `psicopato_corpo` (malha única), `chapeu`, `faca`, `olho_e` (+X) / `olho_d` com origem no centro (piscar =
    escalar Y), `contorno_corpo/chapeu/faca`. Y para cima, frente +Z, pés em y=0, altura 1,0 (contorno incluído).
 
@@ -44,7 +45,7 @@ transparência nas faces de trás (emula o culling), fundo cinza-azulado, vista 
 ```
 Por skin: `<esp>.py` (modelo estático) -> `linhas_internas.py` (tinta) -> `esqueleto_toon.py` (animado) ->
 `app/src/main/assets/mascotes/<esp>_<skin>.glb`. No fim (8 espécies) reescreve `catalogo.json` (mesmos ids/nomes;
-`arquivo` aponta para o glb) e apaga glbs fora do catálogo. Até 3 processos Blender; erra se algum glb passar de 650 KB.
+`arquivo` aponta para o glb) e apaga glbs fora do catálogo. Até 3 processos Blender; erra se algum glb passar de 800 KB.
 Tamanhos finais: 186-564 KB.
 
 ### Linhas internas (`linhas_internas.py`)

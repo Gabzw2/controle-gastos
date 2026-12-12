@@ -17,6 +17,41 @@ object MascotClipNames {
     const val SAD = "triste"
     const val ATTENTION = "atencao"
     const val WALK = "andar"
+
+    // clipes de expressão (esqueleto_toon.py)
+    const val TALK = "falar"
+    const val THINK = "pensar"
+    const val SURPRISED = "surpreso"
+    const val CELEBRATE = "comemorar"
+    const val SLEEP = "dormir"
+    const val ANGRY = "bravo"
+    const val SHY = "timido"
+
+    /** Todos, na ordem do pipeline (a tela do mascote cria um chip "Testar animação" para cada). */
+    val ALL = listOf(IDLE, HAPPY, WAVE, SAD, ATTENTION, WALK, TALK, THINK, SURPRISED, CELEBRATE, SLEEP, ANGRY, SHY)
+
+    /** Clipes que o glb exporta em loop; os outros tocam uma vez. */
+    private val LOOPING = setOf(IDLE, SAD, WALK, TALK, THINK, SLEEP)
+
+    fun isLoop(name: String) = name in LOOPING
+
+    /** Rótulo em português para os chips de teste. */
+    fun label(name: String): String = when (name) {
+        IDLE -> "Parado"
+        HAPPY -> "Feliz"
+        WAVE -> "Acenar"
+        SAD -> "Triste"
+        ATTENTION -> "Atenção"
+        WALK -> "Andar"
+        TALK -> "Falar"
+        THINK -> "Pensar"
+        SURPRISED -> "Surpreso"
+        CELEBRATE -> "Comemorar"
+        SLEEP -> "Dormir"
+        ANGRY -> "Bravo"
+        SHY -> "Tímido"
+        else -> name
+    }
 }
 
 /** Um clipe do modelo: índice no Animator do Filament e duração em segundos. */
@@ -38,8 +73,26 @@ class MascotClipPlayer(
 ) {
     var mood: MascotMood = MascotMood.NEUTRAL
 
+    /**
+     * O balão de fala está digitando: toca o clipe "falar" em loop (se o modelo tiver; senão segue o idle de sempre,
+     * o "fallback atual"). Falar conta como atividade (acorda o mascote).
+     */
+    var talking: Boolean = false
+        set(v) {
+            if (v && !field) markActivity()
+            field = v
+        }
+
     /** "Remover animações" do sistema: congela no primeiro quadro do idle, sem clipes nem crossfade. */
     var reducedMotion: Boolean = false
+
+    // estado dos clipes de expressão (declarados antes de currentName, que usa baseName() ao ser inicializado)
+    private var pendingEvent: MascotEvent? = null
+    private var pendingPreview: String? = null
+    private var previewName: String? = null
+    private var previewEnd = 0f
+    private var lastActivityT = 0f
+    private val tapTimes = ArrayList<Float>()
 
     /** Nome do clipe tocando agora (para testes e depuração). */
     var currentName: String = baseName()
@@ -60,12 +113,32 @@ class MascotClipPlayer(
     private var nextEventAt = 0f
     private var lastMood = mood
 
-    /** Toque no mascote: comemora com o clipe "feliz" (ignorado se já estiver comemorando). */
-    fun tap() { tapPending = true }
+    /**
+     * Toque no mascote: comemora com o clipe "feliz" (ignorado se já estiver comemorando). Toques repetidos e rápidos
+     * ([SHY_TAPS] em [SHY_WINDOW] s) deixam o mascote "timido" (se o modelo tiver o clipe).
+     */
+    fun tap() { tapPending = true; markActivity() }
+
+    /** Evento do app (gasto alto, ganho, meta...): toca o clipe mapeado em [MascotEvents] (ou o substituto, se faltar). */
+    fun play(event: MascotEvent) { pendingEvent = event; markActivity() }
+
+    /** Teste de animação: toca o clipe [name] (loops ficam ~3 s ou 2 ciclos; os demais uma vez). Ignorado se não existir. */
+    fun previewClip(name: String) { if (has(name)) { pendingPreview = name; markActivity() } }
+
+    /** Dormindo por inatividade (só com o clipe "dormir" no modelo). */
+    val isSleeping: Boolean get() = currentName == MascotClipNames.SLEEP && !curOneShot
+
+    private fun markActivity() { lastActivityT = t }
+
+    private fun wantsSleep() = has(MascotClipNames.SLEEP) && mood != MascotMood.ATTENTION && !talking &&
+        t - lastActivityT >= SLEEP_AFTER_SEC
 
     fun has(name: String) = clips.containsKey(name)
 
     private fun baseName(): String = when {
+        previewName != null && t < previewEnd && has(previewName!!) -> previewName!!
+        talking && has(MascotClipNames.TALK) -> MascotClipNames.TALK
+        wantsSleep() -> MascotClipNames.SLEEP
         mood == MascotMood.SAD && has(MascotClipNames.SAD) -> MascotClipNames.SAD
         has(MascotClipNames.IDLE) -> MascotClipNames.IDLE
         else -> clips.keys.firstOrNull() ?: MascotClipNames.IDLE
@@ -125,11 +198,44 @@ class MascotClipPlayer(
             switchTo(baseName(), false) // volta ao loop base
         }
 
-        if (tapPending) {
+        // base mudou (falou, dormiu, acordou, fim do teste): troca com crossfade
+        if (!curOneShot) {
+            val want = baseName()
+            if (want != currentName) switchTo(want, false)
+        }
+
+        val preview = pendingPreview
+        val event = pendingEvent
+        if (preview != null) {
+            pendingPreview = null
+            if (MascotClipNames.isLoop(preview)) {
+                previewName = preview
+                previewEnd = t + maxOf(PREVIEW_MIN_LOOP_SEC, 2f * (clips[preview]?.durationSec ?: 0f))
+                switchTo(preview, false)
+            } else {
+                previewName = null
+                switchTo(preview, true)
+            }
+        } else if (event != null) {
+            pendingEvent = null
+            val name = MascotEvents.resolveClip(event, ::has)
+            if (name != null) {
+                val c = clips[name]
+                val busySame = curOneShot && currentName == name && curTime < (c?.durationSec ?: 0f) * 0.7f
+                if (!busySame) switchTo(name, true)
+            }
+            greetingPending = false
+            scheduleNext()
+        } else if (tapPending) {
             tapPending = false
+            tapTimes.removeAll { t - it > SHY_WINDOW }
+            tapTimes.add(t)
             val happy = clips[MascotClipNames.HAPPY]
             val busyHappy = curOneShot && currentName == MascotClipNames.HAPPY && curTime < (happy?.durationSec ?: 0f) * 0.7f
-            if (happy != null && !busyHappy) switchTo(MascotClipNames.HAPPY, true)
+            if (tapTimes.size >= SHY_TAPS && has(MascotClipNames.SHY)) {
+                tapTimes.clear()
+                switchTo(MascotClipNames.SHY, true)
+            } else if (happy != null && !busyHappy) switchTo(MascotClipNames.HAPPY, true)
         } else if (!curOneShot && t >= nextEventAt) {
             if (greetingPending) {
                 greetingPending = false
@@ -170,6 +276,14 @@ class MascotClipPlayer(
     companion object {
         const val FADE_DURATION = 0.25f
         const val ENTER_GREETING_DELAY = 0.7f
+
+        /** Segundos sem toque/fala/evento até o mascote dormir (clipe "dormir"). */
+        const val SLEEP_AFTER_SEC = 40f
+
+        /** Toques rápidos que o deixam tímido: [SHY_TAPS] toques com no máximo [SHY_WINDOW] s entre o primeiro e o último. */
+        const val SHY_TAPS = 4
+        const val SHY_WINDOW = 3f
+        const val PREVIEW_MIN_LOOP_SEC = 3f
         private const val MAX_DT = 0.05f
     }
 }

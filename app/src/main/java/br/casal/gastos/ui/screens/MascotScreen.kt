@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,9 +52,14 @@ import br.casal.gastos.mascot.AuraCor
 import br.casal.gastos.mascot.AuraTipo
 import br.casal.gastos.mascot.MascotAura
 import br.casal.gastos.mascot.MascotCatalog
+import br.casal.gastos.mascot.MascotClipNames
+import br.casal.gastos.mascot.MascotController
+import br.casal.gastos.mascot.MascotMonth
 import br.casal.gastos.mascot.MascotMood
 import br.casal.gastos.mascot.MascotSkin
+import br.casal.gastos.mascot.MascotTips
 import br.casal.gastos.mascot.MascotView
+import br.casal.gastos.mascot.rememberReducedMotion
 import br.casal.gastos.ui.rememberContainer
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,6 +76,12 @@ fun MascotScreen(onBack: () -> Unit) {
             MascotCatalog.findSpecies(catalog, previewFile)?.id ?: catalog.firstOrNull()?.id,
         )
     }
+
+    val controller = remember { MascotController() }
+    val reduced = rememberReducedMotion()
+    // "Falar": o mascote diz uma frase no tom da personalidade da skin (balão digitando + lip-sync)
+    var speech by remember { mutableStateOf<String?>(null) }
+    var speechCount by remember { mutableIntStateOf(0) }
 
     var savedAura by remember { mutableStateOf(prefs.mascotAuraValue) }
     var previewAura by remember { mutableStateOf(savedAura) }
@@ -113,6 +125,7 @@ fun MascotScreen(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().height(260.dp),
                         mood = MascotMood.HAPPY,
                         aura = previewAura,
+                        controller = controller,
                     )
                     Text(
                         "Toque para pular · arraste para girar",
@@ -137,6 +150,24 @@ fun MascotScreen(onBack: () -> Unit) {
                         )
                     }
                 }
+            }
+
+            AnimationTestSection(
+                controller = controller,
+                onSpeak = {
+                    speechCount++
+                    speech = MascotTips.tip(previewSkin?.personalidade, SAMPLE_MONTH, speechCount * 7 + 3)
+                },
+            )
+            speech?.let { text ->
+                SpeechBubble(
+                    text = text,
+                    reducedMotion = reduced,
+                    onClick = {},
+                    modifier = Modifier.fillMaxWidth(),
+                    talk = controller.talk,
+                    replayKey = speechCount,
+                )
             }
 
             Row(
@@ -188,6 +219,53 @@ fun MascotScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(if (canChoose || previewFile == null) "Escolher este mascote e aura" else "Este é o seu mascote")
+            }
+        }
+    }
+}
+
+/** Números de exemplo para o mascote ter o que falar na tela de teste. */
+private val SAMPLE_MONTH = MascotMonth(
+    incomeCents = 520_000L,
+    expenseCents = 318_500L,
+    topCategory = "Mercado",
+    topCategoryCents = 92_000L,
+    pendingCount = 0,
+)
+
+/** "Testar animação": um chip por clipe do esqueleto (desativado se o modelo atual não tem o clipe) e o botão "Falar". */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AnimationTestSection(controller: MascotController, onSpeak: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Testar animação", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Button(onClick = onSpeak) { Text("Falar") }
+        }
+        if (controller.loaded && controller.clipNames.isEmpty()) {
+            Text(
+                "Este modelo ainda não tem animações de esqueleto.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (controller.loaded && !controller.hasMouth) {
+            Text(
+                "Este modelo ainda não tem boca separada: a fala só balança o corpo.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            MascotClipNames.ALL.forEach { name ->
+                FilterChip(
+                    selected = false,
+                    enabled = controller.loaded && name in controller.clipNames,
+                    onClick = { controller.playClip(name) },
+                    label = { Text(MascotClipNames.label(name)) },
+                )
             }
         }
     }

@@ -26,6 +26,7 @@ from mathutils import Matrix, Vector
 from PIL import Image
 
 import construir_psicopato as P
+import pato_boca
 from construir_psicopato import (V, G, lerp, tubo, folha, poligonos, mod, aplicar, subdiv, solidify, bevel,
                                  bvh_de, projetar, objeto, juntar, casco, hexrgb)
 
@@ -60,6 +61,8 @@ PAL = {
     "botao":    ("3F352E", "2B241F", "1C1714", "74645A"),
     "tweed":    ("7A5636", "56391F", "3A2614", "9B7549"),
     "oliva_g":  ("8A9552", "69743F", "4A5430", "A9B472"),
+    "boca":     ("5A1E2A", "421520", "2C0C14", None),
+    "lingua":   ("F27C92", "D2566F", "A63A55", "FFA3B5"),
 }
 ROW = {n: i for i, n in enumerate(PAL)}
 NL = 32
@@ -83,11 +86,12 @@ def gerar_textura(caminho):
 # ---------------------------------------------------------------- utilidades próprias
 class Ctx:
     def __init__(s):
-        s.partes = {"corpo": [], "cabeca": [], "mao": []}
+        s.partes = {"corpo": [], "cabeca": [], "mao": [], "mand": []}
         s.cab = None
         s.HC = (0, 0.7, 0.02)
         s.hbvh = None
         s.olho = None  # dict(x, y, tam, lev, glint)
+        s.pivo_mand = None
 
     def add(s, g, ob, t, plano=False, vies=None):
         P.uv_toon(ob, plano, vies=vies)
@@ -283,6 +287,9 @@ def cinta_cab(ctx, nome, pts, larg, row, folga=0.007, subs=6, esp=0.0):
 
 
 # ---------------------------------------------------------------- peças comuns do corpo
+HS = 1.10   # cabeça (crânio) um pouco maior: mais carisma, olhos e bico mais legíveis
+
+
 def cabeca_longa(ctx, c, cor="branco", base_y=0.40):
     yb = c - 0.131
     L = yb - base_y
@@ -291,33 +298,32 @@ def cabeca_longa(ctx, c, cor="branco", base_y=0.40):
     rx = [0.082, 0.070, 0.064, 0.068, 0.096, 0.120, 0.128, 0.124, 0.110, 0.080, 0.040]
     rz = [0.076, 0.066, 0.062, 0.068, 0.100, 0.124, 0.132, 0.130, 0.116, 0.086, 0.044]
     zo = [0.0, 0.0, 0.0, 0.004, 0.012, 0.02, 0.022, 0.02, 0.015, 0.01, 0.008]
+    for i in range(4, 11):
+        ys[i] = c + (ys[i] - c) * HS
+        rx[i] *= HS
+        rz[i] *= HS
+        zo[i] *= HS
     cab = tubo("cabeca", [(0, y, z) for y, z in zip(ys, zo)], rx, rz, segs=18, linhas=[R(cor)] * 10)
     subdiv(cab, 1); aplicar(cab)
     ctx.cab = cab
     ctx.HC = (0, c, 0.02)
     ctx.hbvh = bvh_de(cab)
     ctx.add("corpo", cab, 0.013)
-    ctx.olho = dict(x=0.076, y=c - 0.008, tam=(0.019, 0.026, 0.011), lev=0.0, glint=True)
+    ctx.olho = dict(x=0.084, y=c - 0.008, tam=(0.023, 0.031, 0.012), lev=0.0, glint=True)
     return cab
 
 
 def bico(ctx, c, k=1.0, w=1.0, th=1.0, dz=0.085, row="laranja"):
     ry = [-0.072, -0.072, -0.078, -0.090, -0.106, -0.116]
-    zs = [0.085, 0.140, 0.205, 0.270, 0.325, 0.345]
+    zs = ZU = pato_boca.ZU
     wx = [0.078, 0.104, 0.122, 0.128, 0.112, 0.060]
     tz = [0.040, 0.040, 0.034, 0.028, 0.022, 0.012]
     bs = tubo("bico_cima", [(0, c + y, dz + (z - 0.085) * k) for y, z in zip(ry, zs)], [a * w for a in wx],
               [a * th for a in tz], segs=16, linhas=[R(row)] * 5)
     subdiv(bs, 1); aplicar(bs)
+    pato_boca.pintar_teto(bs, R("boca"))
     ctx.add("corpo", bs, 0.011)
-    ry2 = [-0.116, -0.120, -0.128, -0.138, -0.148]
-    zs2 = [0.095, 0.165, 0.235, 0.295, 0.325]
-    wx2 = [0.056, 0.074, 0.086, 0.084, 0.050]
-    tz2 = [0.016, 0.016, 0.014, 0.012, 0.008]
-    bi = tubo("bico_baixo", [(0, c + y, dz + (z - 0.085) * k) for y, z in zip(ry2, zs2)], [a * w for a in wx2],
-              [a * th for a in tz2], segs=12, linhas=[R(row)] * 4)
-    subdiv(bi, 1); aplicar(bi)
-    ctx.add("corpo", bi, 0.010)
+    ctx.pivo_mand = pato_boca.construir(c, dz, k, w, ctx.add, R)
 
 
 def pes(ctx, x=0.085, esc=1.0, y0=0.020):
@@ -390,10 +396,13 @@ MANGA = [(0.15, 0.455, 0.0), (0.19, 0.385, 0.004), (0.222, 0.300, 0.016), (0.236
 MANGA_R = [0.060, 0.064, 0.060, 0.052, 0.040, 0.026]
 
 
-def ganso_cabeca(ctx, cor="branco"):
-    """Cabeça/pescoço/bico/olho de pontinho idênticos aos do Psicopato."""
+def ganso_cabeca(ctx, cor="branco", vivo=False):
+    """Cabeça/pescoço/bico/olho idênticos aos do Psicopato (olho de pontinho); `vivo` = olho maior com brilho."""
     cabeca_longa(ctx, CG, cor)
-    ctx.olho = dict(x=0.076, y=CG + 0.002, tam=(0.0145, 0.019, 0.009), lev=0.0, glint=False)
+    if vivo:
+        ctx.olho = dict(x=0.084, y=CG + 0.002, tam=(0.0195, 0.027, 0.011), lev=0.0, glint=True)
+    else:
+        ctx.olho = dict(x=0.080, y=CG + 0.002, tam=(0.0165, 0.0215, 0.010), lev=0.0, glint=False)
     bico(ctx, CG)
 
 
@@ -473,7 +482,10 @@ def frente_casaco(ctx, bvh, lapela, camisa="branco", gravata="vermelho", botoes=
 # ---------------------------------------------------------------- skin CLÁSSICO (pato amarelo no corpo do Psicopato)
 def skin_classico(ctx):
     am = "amarelo"
-    ganso_cabeca(ctx, am)
+    cc = 0.742
+    cabeca_longa(ctx, cc, am)
+    ctx.olho = dict(x=0.086, y=cc - 0.004, tam=(0.025, 0.034, 0.012), lev=0.0, glint=True)
+    bico(ctx, cc, k=0.92, w=1.0)
     rx = [0.202, 0.208, 0.200, 0.186, 0.172, 0.152, 0.116, 0.082]
     rz = [0.176, 0.182, 0.174, 0.160, 0.147, 0.128, 0.100, 0.074]
     tr = torso(ctx, CY, rx, rz, [R(am)] * 7, t=0.015)
@@ -481,8 +493,8 @@ def skin_classico(ctx):
     # barriga mais clara
     def bar(s, t):
         a = 2 * math.pi * s
-        x = 0.100 * t * math.cos(a)
-        y = 0.275 + 0.115 * t * math.sin(a)
+        x = 0.118 * t * math.cos(a)
+        y = 0.285 + 0.140 * t * math.sin(a)
         return sobre(bv, x, y, 0.005)
     b = folha("barriga", bar, 22, 4, R("amarelo2"))
     solidify(b, 0.004); aplicar(b)
@@ -500,19 +512,19 @@ def skin_classico(ctx):
     pes(ctx)
     # bochechas discretas
     for lado in (1, -1):
-        ctx.add("corpo", decal_cab(ctx, "bochecha", lado * 0.98, -0.20, 0.11, 0.075, "rosa", folga=0.005, n=16), 0.0)
+        ctx.add("corpo", decal_cab(ctx, "bochecha", lado * 0.92, -0.20, 0.15, 0.105, "rosa", folga=0.005, n=16), 0.0)
     # topetinho (3 penas curvas para a frente)
-    top = CG + 0.060
+    top = cc + 0.066
     for dx, inc in ((-0.030, -1.0), (0.0, 0.0), (0.030, 1.0)):
-        cam = [(dx * 0.5, top - 0.020, 0.006), (dx * 1.1, top + 0.030, 0.014), (dx * 1.6 + inc * 0.004, top + 0.072, 0.034)]
-        pena = tubo_s("pena", cam, [0.017, 0.013, 0.004], [0.013, 0.010, 0.004], segs=8, linhas=[R(am)] * 2)
+        cam = [(dx * 0.5, top - 0.020, 0.006), (dx * 1.1, top + 0.030, 0.014), (dx * 1.6 + inc * 0.004, top + 0.084, 0.034)]
+        pena = tubo_s("pena", cam, [0.023, 0.018, 0.006], [0.018, 0.014, 0.006], segs=8, linhas=[R(am)] * 2)
         subdiv(pena, 1); aplicar(pena)
         ctx.add("corpo", pena, 0.008)
 
 
 # ---------------------------------------------------------------- skin DETETIVE
 def skin_detetive(ctx):
-    ganso_cabeca(ctx)
+    ganso_cabeca(ctx, vivo=True)
     cas = casaco(ctx, "tweed")
     bvh = bvh_de(cas, ctx.cab)
     mangas(ctx, [R("tweed")] * 4 + [R("branco")])
@@ -545,8 +557,9 @@ def skin_detetive(ctx):
     ctx.add("corpo", esfera("fecho", (0.0, 0.512, 0.125), (0.014, 0.014, 0.010), "ouro", n=(0, 0, 1), seg=10), 0.005)
     # ---- chapéu deerstalker
     ch = CG + 0.022
-    cpa = [(ch - 0.012, 0.142), (ch + 0.0, 0.146), (ch + 0.030, 0.144), (ch + 0.070, 0.132), (ch + 0.105, 0.108),
-           (ch + 0.128, 0.074), (ch + 0.138, 0.034)]
+    cpa = [(y_, r_ * HS) for y_, r_ in ((ch - 0.012, 0.142), (ch + 0.0, 0.146), (ch + 0.030, 0.144),
+                                        (ch + 0.070, 0.132), (ch + 0.105, 0.108), (ch + 0.128, 0.074),
+                                        (ch + 0.138, 0.034))]
     hy = [p[0] for p in cpa]
     hrx = [p[1] for p in cpa]
     copa = tubo("copa", [(0, y, 0.022) for y in hy], hrx, [r_ * 1.05 for r_ in hrx], segs=26,
@@ -555,13 +568,13 @@ def skin_detetive(ctx):
     repintar(copa, plaid(ch, na=18, dh=0.045, per=3, cz=0.022))
     ctx.add("cabeca", copa, 0.012)
     def visor(s, t, sg):
-        x = (s * 2 - 1) * lerp(0.100, 0.050, t ** 1.5)
-        z = 0.022 + sg * (0.140 + 0.100 * t)
-        y = ch + 0.018 - 0.052 * t ** 1.3 * (1 if sg > 0 else -0.35)
+        x = (s * 2 - 1) * lerp(0.110, 0.055, t ** 1.5)
+        z = 0.022 + sg * (0.152 + 0.075 * t)
+        y = ch + 0.046 - 0.048 * t ** 1.3 * (1 if sg > 0 else -0.35)   # aba da frente alta: deixa os olhos aparecerem
         return (x, y, z)
     for nome, sg in (("visor_f", 1), ("visor_t", -1)):
         ab = folha(nome, lambda s, t, sg=sg: visor(s, t, sg), 8, 4, R("couro"))
-        solidify(ab, 0.018); bevel(ab, 0.004); aplicar(ab)
+        solidify(ab, 0.024); bevel(ab, 0.004); aplicar(ab)
         ctx.add("cabeca", ab, 0.010)
     # abas laterais dobradas para cima e amarradas no topo
     def rad_copa(y):
@@ -570,7 +583,7 @@ def skin_detetive(ctx):
         def aba(s, t, lado=lado):
             y = lerp(ch + 0.004, ch + 0.130, t)
             r_ = rad_copa(y) + 0.013
-            w = 0.098 * (1 - 0.40 * t)
+            w = 0.106 * (1 - 0.40 * t)
             dz = (2 * s - 1) * w
             x = lado * r_ * math.sqrt(max(0.0, 1 - (dz / (r_ * 1.08)) ** 2))
             return (x, y + 0.004 * (1 - abs(2 * s - 1)) , 0.022 + dz)
@@ -588,30 +601,30 @@ def skin_detetive(ctx):
     Z0 = 0.215
     haste = tubo_s("haste", [(-0.060, m, Z0 - 0.02), (-0.125, m - 0.003, Z0 + 0.02), (-0.175, m - 0.002, Z0 + 0.075),
                              (-0.205, m + 0.012, Z0 + 0.130), (-0.212, m + 0.040, Z0 + 0.160)],
-                   [0.011] * 5, [0.011] * 5, segs=8, linhas=[R("preto")] * 4)
+                   [0.015] * 5, [0.015] * 5, segs=8, linhas=[R("preto")] * 4)
     subdiv(haste, 1); aplicar(haste)
     ctx.add("cabeca", haste, 0.006)
     bx_, bz_ = -0.212, Z0 + 0.160
     fornalha = tubo_s("fornalha", [(bx_, m + 0.034, bz_), (bx_, m + 0.060, bz_), (bx_, m + 0.090, bz_),
                                    (bx_, m + 0.112, bz_), (bx_, m + 0.122, bz_)],
-                      [0.014, 0.027, 0.034, 0.035, 0.030], [0.014, 0.027, 0.034, 0.035, 0.030], segs=14,
+                      [0.016, 0.032, 0.041, 0.042, 0.036], [0.016, 0.032, 0.041, 0.042, 0.036], segs=14,
                       linhas=[R("madeira")] * 4)
     subdiv(fornalha, 1); aplicar(fornalha)
     ctx.add("cabeca", fornalha, 0.008)
-    ctx.add("cabeca", esfera("brasa", (bx_, m + 0.124, bz_), (0.026, 0.005, 0.026), "preto", seg=12), 0.0)
-    ctx.add("cabeca", toro("anel_cachimbo", (bx_, m + 0.050, bz_), (0, 1, 0), 0.026, 0.005, "ouro"), 0.003)
+    ctx.add("cabeca", esfera("brasa", (bx_, m + 0.126, bz_), (0.031, 0.006, 0.031), "preto", seg=12), 0.0)
+    ctx.add("cabeca", toro("anel_cachimbo", (bx_, m + 0.052, bz_), (0, 1, 0), 0.031, 0.007, "ouro"), 0.003)
     # ---- lupa grande de aro dourado na mão (+X)
-    cen = Vector((0.345, 0.375, 0.400))
-    nrm = Vector((0.30, 0.0, 1.0)).normalized()
-    ctx.add("mao", toro("aro", cen, nrm, 0.098, 0.014, "ouro", seg=24, sec=6), 0.007)
-    ctx.add("mao", esfera("vidro", cen, (0.096, 0.096, 0.006), "vidro", n=nrm, seg=20, an=4), 0.0)
-    cabo = tubo_s("cabo", [(0.244, 0.152, 0.048), (0.270, 0.172, 0.170), (0.300, 0.222, 0.300), (0.330, 0.282, 0.384)],
-                  [0.017] * 4, [0.017] * 4, segs=10, linhas=[R("madeira")] * 3)
+    cen = Vector((0.400, 0.400, 0.380))
+    nrm = Vector((0.55, 0.0, 1.0)).normalized()
+    ctx.add("mao", toro("aro", cen, nrm, 0.100, 0.018, "ouro", seg=24, sec=6), 0.007)
+    ctx.add("mao", esfera("vidro", cen, (0.098, 0.098, 0.006), "vidro", n=nrm, seg=20, an=4), 0.0)
+    cabo = tubo_s("cabo", [(0.244, 0.152, 0.048), (0.285, 0.175, 0.150), (0.340, 0.250, 0.250), (0.385, 0.325, 0.300)],
+                  [0.021] * 4, [0.021] * 4, segs=10, linhas=[R("madeira")] * 3)
     subdiv(cabo, 1); aplicar(cabo)
     ctx.add("mao", cabo, 0.007)
     ctx.add("mao", esfera("punho", (0.243, 0.150, 0.046), (0.030, 0.026, 0.030), "branco", seg=10), 0.007)
     ctx.add("mao", toro("colar", (0.304, 0.318, 0.282), (0.30, 0.0, 1.0), 0.0, 0.0, "ouro", seg=4, sec=4) if False else
-            esfera("colar", (0.326, 0.274, 0.376), (0.024, 0.024, 0.024), "ouro", seg=10), 0.005)
+            esfera("colar", (0.352, 0.270, 0.262), (0.030, 0.030, 0.030), "ouro", seg=10), 0.005)
 
 
 # ---------------------------------------------------------------- skin JASON
@@ -683,24 +696,24 @@ def skin_jason(ctx):
     F = 0.0275
     # furos dos olhos (fendas escuras inclinadas)
     for lado in (1, -1):
-        ctx.add("cabeca", decal_cab(ctx, "oco_olho", lado * 0.60, 0.07, 0.27, 0.125, "preto", folga=F, rot=lado * 0.38, n=20), 0.0)
+        ctx.add("cabeca", decal_cab(ctx, "oco_olho", lado * 0.60, 0.07, 0.30, 0.15, "preto", folga=F, rot=lado * 0.38, n=20), 0.0)
     # furos de ventilação em fileiras nas bochechas
     for lado in (1, -1):
         for el_ in (-0.40, -0.62, -0.84):
             for az_ in (1.04, 1.22):
-                h = decal_cab(ctx, "furo", lado * az_, el_, 0.05, 0.065, "preto", folga=F, n=12)
+                h = decal_cab(ctx, "furo", lado * az_, el_, 0.062, 0.078, "preto", folga=F, n=12)
                 ctx.add("cabeca", h, 0.0)
     # marcas vermelhas em V (triângulos apontando para baixo)
-    ctx.add("cabeca", decal_cab(ctx, "marca", 0.0, 0.50, 0.34, 0.24, "vermelho", folga=F + 0.001,
+    ctx.add("cabeca", decal_cab(ctx, "marca", 0.0, 0.50, 0.40, 0.29, "vermelho", folga=F + 0.001,
                                 rot=-math.pi / 2, n=3), 0.0)
     for lado in (1, -1):
-        ctx.add("cabeca", decal_cab(ctx, "marca", lado * 0.92, -0.18, 0.17, 0.15, "vermelho", folga=F + 0.001,
+        ctx.add("cabeca", decal_cab(ctx, "marca", lado * 0.92, -0.18, 0.21, 0.19, "vermelho", folga=F + 0.001,
                                     rot=-math.pi / 2, n=3), 0.0)
     # alças pretas para trás da cabeça
     for el in (0.55, 0.05, -0.45):
         a0 = 1.25
         st = cinta_cab(ctx, "alca", [(a0, el), (2.1, el + 0.05), (3.14, el + 0.08), (4.18, el + 0.05), (2 * math.pi - a0, el)],
-                       0.040, "preto", folga=0.007, esp=0.005, subs=8)
+                       0.052, "preto", folga=0.007, esp=0.006, subs=8)
         ctx.add("cabeca", st, 0.004)
 
 
@@ -754,15 +767,14 @@ def skin_pirata(ctx):
     cy = c + 0.060
     base_y = c + 0.026
     copa = tubo("copa", [(0, base_y + y, 0.022) for y in (0.0, 0.030, 0.085, 0.130, 0.155)],
-                [0.134, 0.134, 0.128, 0.110, 0.074], [0.142, 0.142, 0.136, 0.118, 0.080], segs=24,
+                [r_ * HS for r_ in (0.134, 0.134, 0.128, 0.110, 0.074)], [r_ * HS for r_ in (0.142, 0.142, 0.136, 0.118, 0.080)], segs=24,
                 linhas=[R("cartola")] * 4)
     subdiv(copa, 1); aplicar(copa)
     def Rr(a):
-        return 0.272 * (1 + 0.20 * math.cos(3 * a))
+        return 0.272 * 1.05 * (1 + 0.20 * math.cos(3 * a))
     def brim(s, t):
         a = 2 * math.pi * s
-        r = lerp(0.128, 1.0, t) * (Rr(a) if t > 0.0 else 0.128)
-        r = lerp(0.128, Rr(a), t)
+        r = lerp(0.140, Rr(a), t)
         lift = 0.082 * max(0.0, -math.cos(3 * a)) ** 0.9 * t ** 1.6
         y = base_y + 0.030 - 0.018 * t * (math.cos(3 * a) + 1) / 2 * 0.6 + lift
         return (r * math.sin(a), y, 0.022 + r * math.cos(a))
@@ -777,16 +789,16 @@ def skin_pirata(ctx):
     repintar(br, ouro_borda)
     # caveira na frente da copa
     bvc = bvh_de(copa)
-    pp, nn = projetar(bvc, 0.0, base_y + 0.092, 0.003)
-    crani = esfera("cranio", pp + nn * 0.004, (0.030, 0.028, 0.014), "osso", n=nn, seg=12)
-    mand = esfera("mandibula", pp + Vector((0, -0.026, 0.0)) + nn * 0.003, (0.019, 0.014, 0.012), "osso", n=nn, seg=10)
-    olhos_c = [esfera("ocaso", pp + Vector((0.012 * s, 0.002, 0.0)) + nn * 0.016, (0.0085, 0.010, 0.004), "preto", n=nn, seg=8)
+    pp, nn = projetar(bvc, 0.0, base_y + 0.094, 0.003)
+    crani = esfera("cranio", pp + nn * 0.004, (0.038, 0.035, 0.016), "osso", n=nn, seg=12)
+    mand = esfera("queixo_caveira", pp + Vector((0, -0.033, 0.0)) + nn * 0.003, (0.024, 0.017, 0.014), "osso", n=nn, seg=10)
+    olhos_c = [esfera("ocaso", pp + Vector((0.015 * s, 0.003, 0.0)) + nn * 0.019, (0.0105, 0.0125, 0.005), "preto", n=nn, seg=8)
                for s in (1, -1)]
     ossos = []
     for sg in (1, -1):
         p0, n0 = projetar(bvc, -0.050 * sg, base_y + 0.030, 0.006)
         p1, n1 = projetar(bvc, 0.050 * sg, base_y + 0.062, 0.006)
-        ossos.append(fio("osso", [tuple(p0), tuple(p1)], 0.0075, "osso", segs=6))
+        ossos.append(fio("osso", [tuple(p0), tuple(p1)], 0.0105, "osso", segs=6))
     hat = [copa, br, crani, mand] + olhos_c + ossos
     pivo = (0.0, base_y, 0.022)
     for ob in hat:
@@ -885,7 +897,7 @@ def skin_ricaco(ctx):
     # ---- cartola
     hb = c + 0.026
     cr_y = [0.0, 0.030, 0.110, 0.190, 0.222, 0.236, 0.242]
-    cr_rx = [0.122, 0.122, 0.124, 0.128, 0.128, 0.108, 0.066]
+    cr_rx = [r_ * HS for r_ in (0.122, 0.122, 0.124, 0.128, 0.128, 0.108, 0.066)]
     copa = tubo("copa", [(0, hb + y, 0.022) for y in cr_y], cr_rx, [r_ * 1.06 for r_ in cr_rx], segs=24,
                 linhas=[R("ouro"), R("cartola"), R("cartola"), R("cartola"), R("cartola"), R("cartola")])
     # faixa dourada nos primeiros 0.05
@@ -894,7 +906,7 @@ def skin_ricaco(ctx):
     ctx.add("cabeca", copa, 0.012)
     def aba_(s, t):
         a = 2 * math.pi * s
-        rr_ = lerp(0.126, 0.215, t)
+        rr_ = lerp(0.138, 0.228, t)
         x, z = rr_ * 1.0 * math.sin(a), rr_ * 1.06 * math.cos(a)
         y = hb - 0.002 + 0.022 * t ** 2.2
         return (x, y, z + 0.022)
@@ -906,9 +918,9 @@ def skin_ricaco(ctx):
     # ---- monóculo (olho -X) com corrente
     p, n = sup(ctx, math.radians(-27), 0.0, 0.0)
     cen = p + n * 0.012
-    ctx.add("cabeca", toro("monoculo", cen, n, 0.050, 0.0085, "ouro", seg=26, sec=8), 0.006)
+    ctx.add("cabeca", toro("monoculo", cen, n, 0.056, 0.012, "ouro", seg=26, sec=8), 0.006)
     ctx.add("cabeca", fio("corrente_m", [tuple(cen + Vector((-0.002, -0.052, 0.002))), (-0.100, c - 0.125, 0.150),
-                                         (-0.135, c - 0.205, 0.158), (-0.120, 0.470, 0.172)], 0.0045, "ouro", segs=6), 0.003)
+                                         (-0.135, c - 0.205, 0.158), (-0.120, 0.470, 0.172)], 0.0065, "ouro", segs=6), 0.003)
     # ---- saco de dinheiro na asa +X
     bx, bz = 0.385, 0.052
     sy = [0.0, 0.014, 0.050, 0.100, 0.150, 0.185, 0.205, 0.215, 0.238, 0.262]
@@ -925,12 +937,12 @@ def skin_ricaco(ctx):
     pts = [(bx + x, y, zf - 0.012 * (abs(x) / rS) ** 2) for x, y in top + bot[1:]]
     ctx.add("mao", fio("cifrao", pts, 0.0055, "ouro", segs=6), 0.0025)
     ctx.add("mao", fio("cifrao_v", [(bx, 0.095, zf - 0.004), (bx, 0.186, zf - 0.004)], 0.0045, "ouro", segs=6), 0.002)
-    # moedas no chão
-    for k, (mx_, mz_) in enumerate(((0.500, 0.170), (0.470, 0.230))):
-        mo = tubo_s("moeda", [(mx_, 0.0, mz_), (mx_, 0.014, mz_)], [0.034, 0.034], [0.034, 0.034], segs=14,
-                    linhas=[R("ouro")])
-        mo = mo
-        ctx.add("mao", mo, 0.004, plano=False)
+    # moedas no chão: pilha de 3 + 1 caída (legíveis no celular)
+    for mx_, mz_, nlev in ((0.470, 0.215, 3), (0.420, 0.285, 1)):
+        for i in range(nlev):
+            mo = tubo_s("moeda", [(mx_, 0.021 * i, mz_), (mx_, 0.021 * i + 0.019, mz_)], [0.044, 0.044], [0.044, 0.044],
+                        segs=14, linhas=[R("ouro")])
+            ctx.add("mao", mo, 0.005)
     # asa +X estendida até o nó do saco
     # (a asa padrão fica no corpo; aqui substitui a manga +X por uma que alcança a amarra)
 
@@ -984,15 +996,24 @@ def montar(ctx, saida):
     for ob in todos + [ob for ob, _ in olhos]:
         xf(ob)
     nos = {}
-    nomes = {"corpo": "pato_corpo", "cabeca": "cabeca", "mao": "mao"}
+    nomes = {"corpo": "pato_corpo", "cabeca": "cabeca", "mao": "mao", "mand": "mandibula"}
     for g, l in partes.items():
         if l:
             nos[nomes[g]] = juntar(nomes[g], [o_ for o_, _ in l])
             if contornos[g]:
-                nos["contorno_" + ("corpo" if g == "corpo" else g)] = juntar("contorno_" + g, contornos[g])
+                nos["contorno_" + {"corpo": "corpo", "mand": "mandibula"}.get(g, g)] = juntar("contorno_" + g, contornos[g])
         else:
             for h in contornos[g]:
                 bpy.data.objects.remove(h)
+    # mandíbula: origem na dobradiça (pivô), contorno filho dela
+    nos["contorno_mandibula"].name = "contorno_mandibula"
+    piv = V((Vector(ctx.pivo_mand) + off) * esc)
+    nos["mandibula"].name = "mandibula"
+    for nm in ("mandibula", "contorno_mandibula"):
+        for v in nos[nm].data.vertices:
+            v.co -= piv
+    nos["mandibula"].location = piv
+    nos["contorno_mandibula"].parent = nos["mandibula"]
     for ob, _ in olhos:
         cen = sum((v.co for v in ob.data.vertices), Vector()) / len(ob.data.vertices)
         for v in ob.data.vertices:
@@ -1059,7 +1080,7 @@ def renomear_no(glb, antigo, novo):
 def gerar(skin, saida, verbose=False):
     saida = pathlib.Path(saida)
     if skin == "psicopato":
-        P.NLIN = 16
+        P.NLIN = NL
         partes = P.construir(verbose)
         P.normalizar_e_montar(partes, saida, verbose)
         renomear_no(saida, "psicopato_corpo", "pato_corpo")

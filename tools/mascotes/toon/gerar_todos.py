@@ -9,7 +9,7 @@ Para cada espécie/skin:
   3. `esqueleto_toon.py` -> TRAB/final/<especie>         (esqueleto + 6 clipes; fitas deformam com o corpo)
   4. copia para app/src/main/assets/mascotes/<especie>_<skin>.glb, atualiza catalogo.json (mesmos ids/nomes/descrições/
      personalidades; `arquivo` apontando para o glb) e remove dos assets qualquer .glb fora do catálogo.
-Orçamento: < 650 KB por skin (o script avisa e sai com erro se passar). No máximo 3 processos Blender ao mesmo tempo.
+Orçamento: < 800 KB por skin (o script avisa e sai com erro se passar). No máximo 3 processos Blender ao mesmo tempo.
 """
 import argparse
 import json
@@ -23,7 +23,7 @@ AQUI = pathlib.Path(__file__).resolve().parent
 RAIZ = AQUI.parents[2]
 ASSETS = RAIZ / "app/src/main/assets/mascotes"
 ESPECIES = ["pato", "pinguim", "dragao", "slime", "unicornio", "gato", "cachorro", "coruja"]
-ORCAMENTO = 650 * 1024
+ORCAMENTO = 800 * 1024
 
 
 def rodar(cmd, log):
@@ -97,7 +97,7 @@ def main():
             if f.stat().st_size > ORCAMENTO:
                 ruim.append(f.name)
     if ruim:
-        raise SystemExit(f"acima de 650 KB: {ruim}")
+        raise SystemExit(f"acima de 800 KB: {ruim}")
     if not a.sem_copiar:
         if set(a.especie) == set(ESPECIES):
             atualizar_catalogo(finais)
