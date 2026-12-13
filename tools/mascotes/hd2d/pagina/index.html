@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mascotes HD-2D: página de teste</title>
+<style>
+  html, body { margin: 0; background: #05070c; color: #dfe8ff; font: 14px system-ui, sans-serif; }
+  #palco { display: block; margin: 0 auto; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #ui { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 8px; }
+  #ui button { background: #1b2540; color: #dfe8ff; border: 1px solid #4a6aa8; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+  #ui button.on { background: #3b62b8; }
+  body.captura #ui { display: none; }
+</style>
+</head>
+<body>
+<canvas id="palco" width="1280" height="720"></canvas>
+<div id="ui"></div>
+<script>
+"use strict";
+// ---------------------------------------------------------------- configuração
+const ESTADOS = ["idle", "falar", "feliz", "acenar", "atencao", "surpreso", "comemorar", "bravo", "pensar", "triste", "timido", "dormir"];
+const ROTULO = { idle: "Parado (respirando)", falar: "Falando", feliz: "Feliz", acenar: "Acenando", atencao: "Alerta",
+  surpreso: "Surpreso", comemorar: "Comemorando", bravo: "Bravo", pensar: "Pensando", triste: "Triste", timido: "Tímido", dormir: "Dormindo" };
+// ações com rastro de luz e pausa de impacto (hit-stop) no quadro de pico (fração do clipe)
+const ACOES = { comemorar: 0.42, surpreso: 0.22, bravo: 0.35, acenar: 0.30, atencao: 0.25 };
+const HITSTOP = 0.12;
+const PERSONAGENS = {
+  psicopato: { nome: "Psicopato", pasta: "spr3/psicopato", cel: 128, peY: 114, escala: 3, x: 455, rim: [255, 214, 140], sombra: 50 },
+  dragao:    { nome: "Dragão Negro", pasta: "spr3/dragao", cel: 128, peY: 114, escala: 3, x: 835, rim: [120, 230, 255], sombra: 64 },
+};
+const PE_Y = 594;          // linha do chão do palco (faixa em foco do diorama)
+const FALAS = { psicopato: "Cafezinho de R$ 9 de novo? Anotado.", dragao: "Guardei 20% do tesouro este mês!" };
+
+const params = new URLSearchParams(location.search);
+const cv = document.getElementById("palco");
+const ctx = cv.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+
+// ---------------------------------------------------------------- carregamento
+const carregar = (src) => new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = src; });
+const tinta = (mask, cor) => {   // pinta a máscara de recorte (rim) com a cor da luz
+  const c = document.createElement("canvas"); c.width = mask.width; c.height = mask.height;
+  const g = c.getContext("2d"); g.drawImage(mask, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height); const p = d.data;
+  for (let i = 0; i < p.length; i += 4) { const a = p[i]; p[i] = cor[0]; p[i + 1] = cor[1]; p[i + 2] = cor[2]; p[i + 3] = a; }
+  g.putImageData(d, 0, 0); return c;
+};
+let FUNDO, PRONTO = false;
+async function iniciar() {
+  FUNDO = await carregar("fundo_hd2d.png");
+  for (const p of Object.values(PERSONAGENS)) {
+    p.meta = await (await fetch(p.pasta + "/sprite.json")).json();
+    p.folhas = {}; p.rims = {};
+    for (const e of ESTADOS) {
+      p.folhas[e] = await carregar(`${p.pasta}/${e}.png`);
+      p.rims[e] = tinta(await carregar(`${p.pasta}/${e}_rim.png`), p.rim);
+    }
+  }
+  PRONTO = true;
+}
+
+// ---------------------------------------------------------------- utilidades determinísticas
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+const PARTICULAS = (() => { const r = rng(7), a = []; for (let i = 0; i < 46; i++) a.push({ x: r() * 1280, y: r() * 720, v: 8 + r() * 18, f: r() * 6.28, t: r() < 0.55 ? 0 : 1, s: r() < 0.25 ? 6 : 3 }); return a; })();
+
+// quadro do clipe no tempo t (s); nas ações o quadro de pico segura HITSTOP s (pausa de impacto)
+function quadroEm(p, estado, t) {
+  const m = p.meta.clipes[estado], n = m.quadros, dur = m.dur, pico = ACOES[estado];
+  let u = t % (dur + (pico !== undefined ? HITSTOP : 0)), pausa = false;
+  if (pico !== undefined) {
+    const tp = pico * dur;
+    if (u > tp && u <= tp + HITSTOP) { u = tp; pausa = true; } else if (u > tp + HITSTOP) u -= HITSTOP;
+  }
+  return { k: Math.min(n - 1, Math.floor(u / dur * n)), pausa, n };
+}
+
+// ---------------------------------------------------------------- desenho
+function sombraContato(x, y, larg, alfa) {
+  // elipse pixelada em degraus de 3 px (1 pixel de arte), mais escura no centro
+  for (let dy = -6; dy <= 6; dy += 3) {
+    for (let k = 3; k >= 1; k--) {
+      const w = Math.sqrt(Math.max(0, 1 - (dy / 7.5) ** 2)) * larg * k / 3;
+      const ww = Math.round(w / 3) * 3;
+      ctx.fillStyle = `rgba(6,8,20,${alfa * 0.30})`;
+      ctx.fillRect(Math.round(x / 3) * 3 - ww, Math.round((y + dy) / 3) * 3, ww * 2, 3);
+    }
+  }
+}
+
+function posSprite(p, x, y) {
+  const C = p.cel, S = p.escala;
+  return [Math.round((x - C * S / 2) / S) * S, Math.round((y - p.peY * S) / S) * S];  // sempre na grade de pixels de arte
+}
+
+function desenharSprite(p, estado, k, x, y, opts) {
+  const C = p.cel, S = p.escala, [dx, dy] = posSprite(p, x, y);
+  if (opts.rastro) {
+    // rastro de luz (afterimage): quadros anteriores, aditivos e esmaecendo
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    for (let j = 3; j >= 1; j--) {
+      const kk = Math.max(0, k - j);
+      ctx.globalAlpha = 0.07 * (4 - j);
+      ctx.drawImage(p.folhas[estado], kk * C, 0, C, C, dx, dy, C * S, C * S);
+      ctx.drawImage(p.rims[estado], kk * C, 0, C, C, dx, dy, C * S, C * S);
+    }
+    ctx.restore();
+  }
+  ctx.drawImage(p.folhas[estado], k * C, 0, C, C, dx, dy, C * S, C * S);
+  if (opts.fx) {
+    // luz de recorte: pixel nítido + brilho suave (bloom) em volta
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.9; ctx.drawImage(p.rims[estado], k * C, 0, C, C, dx, dy, C * S, C * S);
+    ctx.filter = "blur(5px)"; ctx.globalAlpha = 0.6; ctx.drawImage(p.rims[estado], k * C, 0, C, C, dx, dy, C * S, C * S);
+    ctx.restore();
+  }
+}
+
+function particulasAmbiente(t) {
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  for (const q of PARTICULAS) {
+    const y = ((q.y - t * q.v) % 720 + 720) % 720, x = q.x + Math.sin(t * 0.7 + q.f) * 14;
+    const a = 0.45 + 0.45 * Math.sin(t * 2.1 + q.f * 3);
+    const cor = q.t ? "255,205,120" : "130,220,255";
+    const gx = Math.round(x / 3) * 3, gy = Math.round(y / 3) * 3;
+    const grad = ctx.createRadialGradient(gx + 1, gy + 1, 0, gx + 1, gy + 1, 11);
+    grad.addColorStop(0, `rgba(${cor},${0.30 * a})`); grad.addColorStop(1, `rgba(${cor},0)`);
+    ctx.fillStyle = grad; ctx.fillRect(gx - 10, gy - 10, 22, 22);
+    ctx.fillStyle = `rgba(${cor},${a})`; ctx.fillRect(gx, gy, q.s, q.s);
+  }
+  ctx.restore();
+}
+
+function faiscasImpacto(x, y, t, cor, seed) {
+  // partículas pixeladas que estouram no impacto, com brilho
+  const r = rng(seed); ctx.save(); ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 20; i++) {
+    const ang = r() * 6.28, vel = 70 + r() * 120, vida = 0.45 + r() * 0.35;
+    if (t > vida || t < 0.03) continue;
+    const rr = 30 + vel * t, px = x + Math.cos(ang) * rr, py = y + Math.sin(ang) * rr * 0.8 + 140 * t * t;
+    const a = 1 - t / vida, gx = Math.round(px / 3) * 3, gy = Math.round(py / 3) * 3;
+    ctx.fillStyle = `rgba(${cor},${a * 0.22})`; ctx.fillRect(gx - 6, gy - 6, 18, 18);
+    ctx.fillStyle = `rgba(${cor},${a})`; ctx.fillRect(gx, gy, 6, 6);
+  }
+  // anel de luz curto
+  if (t < 0.25) {
+    ctx.strokeStyle = `rgba(${cor},${0.45 * (1 - t / 0.25)})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(Math.round(x), Math.round(y), 20 + t * 260, 0, 6.29); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function balao(texto, x, y, t) {
+  const s = texto.slice(0, Math.min(texto.length, Math.floor(t * 18)));
+  ctx.save(); ctx.font = "bold 18px 'DejaVu Sans Mono', 'Courier New', monospace";
+  const w = Math.round((ctx.measureText(texto).width + 28) / 2) * 2, h = 40;
+  const bx = Math.max(8, Math.min(1272 - w, Math.round((x - w / 2) / 2) * 2)), by = Math.round((y - h) / 2) * 2;
+  ctx.fillStyle = "rgba(10,16,40,0.90)"; ctx.fillRect(bx, by, w, h);
+  ctx.fillStyle = "#c9d8ff"; ctx.fillRect(bx, by, w, 2); ctx.fillRect(bx, by + h - 2, w, 2); ctx.fillRect(bx, by, 2, h); ctx.fillRect(bx + w - 2, by, 2, h);
+  ctx.fillStyle = "rgba(10,16,40,0.90)"; ctx.fillRect(Math.round(x / 2) * 2 - 6, by + h, 12, 6);
+  ctx.fillStyle = "#ffffff"; ctx.fillText(s, bx + 14, by + 26);
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- quadro completo
+// sel = { psicopato: estado, dragao: estado, fx: true|false, foco: "psicopato"|"dragao"|undefined, fundo: true|false }
+function render(t, sel) {
+  const fx = sel.fx !== false;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.filter = "none";
+  const ids = Object.keys(PERSONAGENS).filter(id => !sel.foco || sel.foco === id);
+  const qs = {}; let tremor = 0;
+  for (const id of ids) { qs[id] = quadroEm(PERSONAGENS[id], sel[id], t); if (qs[id].pausa) tremor = 2; }
+  if (tremor && fx) ctx.translate((Math.floor(t * 60) % 2 ? 1 : -1) * tremor, 0);
+  if (sel.fundo === false) { ctx.fillStyle = "#3a4660"; ctx.fillRect(-4, 0, 1288, 720); } else ctx.drawImage(FUNDO, 0, 0);
+  const xs = {}; for (const id of ids) xs[id] = sel.foco ? 640 : PERSONAGENS[id].x;
+  for (const id of ids) sombraContato(xs[id], PE_Y, PERSONAGENS[id].sombra, 0.8);
+  for (const id of ids) {
+    const p = PERSONAGENS[id], e = sel[id], q = qs[id];
+    desenharSprite(p, e, q.k, xs[id], PE_Y, { fx, rastro: fx && ACOES[e] !== undefined && q.k > 1 });
+    if (fx && ACOES[e] !== undefined) {
+      const m = p.meta.clipes[e], tp = ACOES[e] * m.dur, u = t % (m.dur + HITSTOP);
+      if (u >= tp && u < tp + 0.9) faiscasImpacto(xs[id], PE_Y - p.peY * p.escala * 0.42, u - tp, id === "dragao" ? "140,230,255" : "255,215,130", 3 + id.length);
+    }
+    if (e === "dormir" && fx) {   // "Z" pixelados subindo
+      ctx.save(); ctx.fillStyle = "#cfe6ff";
+      for (let j = 0; j < 3; j++) {
+        const f = ((t * 0.5 + j / 3) % 1), n = 3 + j;
+        const zx = Math.round((xs[id] + 40 + f * 50) / 3) * 3, zy = Math.round((PE_Y - p.peY * p.escala * 0.75 - f * 90) / 3) * 3;
+        ctx.globalAlpha = Math.sin(f * Math.PI);
+        ctx.fillRect(zx, zy, n * 3, 3); ctx.fillRect(zx, zy + (n - 1) * 3, n * 3, 3);
+        for (let k = 1; k < n - 1; k++) ctx.fillRect(zx + (n - 1 - k) * 3, zy + k * 3, 3, 3);
+      }
+      ctx.restore();
+    }
+    if (e === "falar" && fx) balao(FALAS[id], xs[id], PE_Y - p.peY * p.escala - 10, t % 4);
+  }
+  if (fx) particulasAmbiente(t);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+// ---------------------------------------------------------------- API para captura (Playwright) e UI
+window.HD2D = {
+  pronto: () => PRONTO,
+  info: () => Object.fromEntries(Object.entries(PERSONAGENS).map(([id, p]) => [id, { cel: p.cel, escala: p.escala, peY: p.peY, x: p.x, pos: posSprite(p, 640, PE_Y), clipes: p.meta.clipes }])),
+  render: (t, sel) => render(t, sel),
+  quadro: (id, e, t) => quadroEm(PERSONAGENS[id], e, t),
+  estados: ESTADOS, rotulo: ROTULO, acoes: ACOES,
+};
+iniciar().then(() => {
+  if (params.has("captura")) { document.body.classList.add("captura"); return; }
+  const ui = document.getElementById("ui"); let estado = "idle"; let t0 = performance.now();
+  for (const e of ESTADOS) {
+    const b = document.createElement("button"); b.textContent = ROTULO[e];
+    b.onclick = () => { estado = e; t0 = performance.now(); [...ui.children].forEach(c => c.classList.toggle("on", c === b)); };
+    ui.appendChild(b); if (e === estado) b.classList.add("on");
+  }
+  const loop = (now) => { render((now - t0) / 1000, { psicopato: estado, dragao: estado }); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>

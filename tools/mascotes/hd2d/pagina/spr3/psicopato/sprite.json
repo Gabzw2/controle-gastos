@@ -1,0 +1,58 @@
+{
+ "cel": 128,
+ "fps": 10.0,
+ "clipes": {
+  "acenar": {
+   "quadros": 15,
+   "dur": 1.5
+  },
+  "andar": {
+   "quadros": 10,
+   "dur": 1.0
+  },
+  "atencao": {
+   "quadros": 18,
+   "dur": 1.7999998728434246
+  },
+  "bravo": {
+   "quadros": 19,
+   "dur": 1.8999999364217122
+  },
+  "comemorar": {
+   "quadros": 24,
+   "dur": 2.4000000953674316
+  },
+  "dormir": {
+   "quadros": 40,
+   "dur": 4.0
+  },
+  "falar": {
+   "quadros": 16,
+   "dur": 1.6000000635782878
+  },
+  "feliz": {
+   "quadros": 16,
+   "dur": 1.6000000635782878
+  },
+  "idle": {
+   "quadros": 25,
+   "dur": 2.5
+  },
+  "pensar": {
+   "quadros": 32,
+   "dur": 3.2000001271565757
+  },
+  "surpreso": {
+   "quadros": 15,
+   "dur": 1.5
+  },
+  "timido": {
+   "quadros": 26,
+   "dur": 2.5999999046325684
+  },
+  "triste": {
+   "quadros": 30,
+   "dur": 3.0
+  }
+ }
+}
