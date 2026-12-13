@@ -1083,11 +1083,8 @@ def gerar(skin, saida, verbose=False):
         import pato_psicopato   # Psicopato v2 (arte de RPG de ação): código novo, não mexe nas funções de P
         pato_psicopato.gerar_glb(saida, verbose)
     else:
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        P.NLIN = NL
-        ctx = Ctx()
-        FUN[skin](ctx)
-        montar(ctx, saida)
+        import pato_rpg    # skins v3 (classico, detetive, jason, pirata, ricaco): mesma base do Psicopato
+        pato_rpg.gerar_glb(skin, saida, verbose)
     r = P.verificar(saida)
     print(skin, r["tris"], "tris", r["kb"], "KB", "bbox", r["bbox_min"], r["bbox_max"])
     if verbose:

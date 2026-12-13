@@ -248,6 +248,8 @@ def main():
     banda = (r0 >= q1) & (r0 <= q3)
     h_corpo = float(u0[banda].max() - u0[banda].min())
     ancora_r = float((q1 + q3) / 2)
+    if cfg["especies"][esp].get("ancora") == "caixa":   # corpo assimétrico (cabeça de um lado, cauda do outro): centra pela caixa
+        ancora_r = float((r0.min() + r0.max()) / 2)
     ancora_v = float(u0.min())
     zmin0 = float(P0[:, 2].min())
     ppm = alvo_px / h_corpo

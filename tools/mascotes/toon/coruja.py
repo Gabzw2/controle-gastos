@@ -22,8 +22,8 @@ from PIL import Image
 
 AQUI = pathlib.Path(__file__).resolve().parent
 
-NLIN = 16
-TEX_W, TEX_H = 256, 128
+NLIN = 32
+TEX_W, TEX_H = 256, 256
 LINHA_PX = TEX_H // NLIN
 CORTES = (112, 160, 240)  # fundo < 112 <= sombra < 160 <= base < 240 <= brilho
 LUZ = Vector((-0.30, 0.80, 0.50)).normalized()
@@ -71,6 +71,26 @@ def gerar_textura(caminho):
             for y in range(LINHA_PX):
                 px[x, TEX_H - 1 - (r * LINHA_PX + y)] = cores[faixa]
     img.save(caminho)
+
+
+def prender(pena, alvo, n=2, segs=6):
+    """Cola n vértices da base da pena (anel 0) em vértices do `alvo`: a pena vira parte da mesma ilha de malha
+    (o esqueleto soldaria vértices coincidentes) e acompanha o osso da asa."""
+    av = [v.co.copy() for v in alvo.data.vertices]
+    cand = []
+    for i in range(segs):
+        v = pena.data.vertices[i]
+        d, j = min(((v.co - p).length, k) for k, p in enumerate(av))
+        cand.append((d, i, j))
+    cand.sort()
+    usados = set()
+    for d, i, j in cand:
+        if j in usados:
+            continue
+        usados.add(j)
+        pena.data.vertices[i].co = av[j]
+        if len(usados) >= n:
+            break
 
 
 def vies_baixo(y):
@@ -447,12 +467,14 @@ def rayar(ob, fn):
 
 
 # ---------------------------------------------------------------- paletas das skins
-def pal_base(corpo, esc, barriga, rosto, bico="FFB02E", pata="F29A2E", tint=TINT_FRIO, **extra):
+def pal_base(corpo, esc, barriga, rosto, bico="FFB02E", pata="F29A2E", tint=TINT_FRIO, iris="FFB21E", sobr=None,
+             garra="2B2630", **extra):
     p = {
         "corpo": R(corpo, tint=tint), "corpo_esc": R(esc, tint=tint), "barriga": R(barriga, tint=tint),
         "rosto": R(rosto, tint=tint), "bico": R(bico, brilho=claro(bico, 0.45), tint=tint),
         "pata": R(pata, tint=tint), "preto": R("17141C", plano=True), "brilho": R("FFFFFF", plano=True),
-        "boca": R("5A1F30", plano=True), "lingua": R("F0788C", sombra="D2566E", funda="A03A52", tint=tint),
+        "boca": R("5A1F30", plano=True), "iris": R(iris, brilho=claro(iris, 0.45), tint=tint),
+        "sobr": R(sobr or esc, tint=tint), "garra": R(garra, brilho=claro(garra, 0.35), tint=tint), "lingua": R("F0788C", sombra="D2566E", funda="A03A52", tint=tint),
     }
     for k, v in extra.items():
         p[k] = v if isinstance(v, tuple) else R(v, tint=tint)
@@ -466,30 +488,30 @@ def ouro(tint=TINT_FRIO):
 SKINS = {
     "classico": dict(
         tufos=True, blush=True,
-        pal=pal_base("9C6B49", "6B4430", "EFD9AF", "F8EBD0", tint=(150, 78, 72), blush=R("F29A8C", plano=True), ouro=ouro(),
+        pal=pal_base("A8744D", "6B4430", "F0CE92", "FAE3B4", tint=(150, 78, 72), iris="FFB21E", sobr="4A2A1C", blush=R("F29A8C", plano=True), ouro=ouro(),
                      ouro2=R("E8A92C", sombra="C07F1C", funda="94591A"))),
     "contadora": dict(
         tufos=True, blush=False, alias={"botao1": "rosto"},
-        pal=pal_base("72829E", "4D5C7A", "EEE5D3", "F7F1E4", bico="FFAE2B",
+        pal=pal_base("72829E", "4D5C7A", "EEE5D3", "F7F1E4", bico="FFAE2B", iris="3FD0F5", sobr="2D3750",
                      aro=R("34303D", brilho="6B6578"), gravata=R("D8433B"), calc=R("46555C", brilho="7C8E96"),
                      tela=R("B8F0BC", plano=True), botao1=R("F6F1E6"), botao2=R("F5A33C"))),
     "noturna": dict(
         tufos=False, blush=False, sonolenta=True, alias={"estrela": "gorro2", "caneca": "gorro_dobra"},
-        pal=pal_base("3F4FA3", "2A3578", "A9B7F2", "CCD5FB", bico="FFC247", pata="FFC247",
+        pal=pal_base("3F4FA3", "2A3578", "A9B7F2", "CCD5FB", bico="FFC247", pata="FFC247", iris="FFE45A", sobr="141C54",
                      tint=(30, 24, 90),
                      gorro=R("6C55C9"), gorro2=R("F3D66C"), gorro_dobra=R("F4EFFF"),
                      pom=R("FFE98A", brilho="FFFAD0"), caneca=R("F6EFE3"), cacau=R("7E4C33", plano=True))),
     "feiticeira": dict(
         tufos=False, blush=False,
-        pal=pal_base("8D55C7", "5F3893", "E6D0F8", "F2E3FC", bico="FFB63B", pata="FFB63B",
+        pal=pal_base("8D55C7", "5F3893", "E6D0F8", "F2E3FC", bico="FFB63B", pata="FFB63B", iris="3CFFC8", sobr="2C1650",
                      chapeu=R("4C2E8E"), ouro=ouro(), varinha=R("5A3A2C", brilho="86604C"),
-                     faisca=R("FFE98A", plano=True), faisca2=R("A8ECFF", plano=True))),
+                     faisca=R("FFE98A", plano=True), faisca2=R("A8ECFF", plano=True), orbe=R("55E6FF", brilho="E6FFFF"))),
     "neve": dict(
         tufos=False, blush=True, alias={"la_branca": "pom", "lingua": "blush"},
-        pal=pal_base("F6F8FC", "C9D2E6", "FFFFFF", "FFFFFF", bico="FFC03A", pata="F6B142",
+        pal=pal_base("F6F8FC", "C9D2E6", "FFFFFF", "FFFFFF", bico="FFC03A", pata="F6B142", iris="3E9BFF", sobr="2F63C4", garra="3D5A92", azul=R("3F86E8"), azul2=R("A9D3FF"),
                      tint=(80, 100, 170),
-                     mancha=R("59647C", plano=True), blush=R("F7A6A6", plano=True),
-                     la_verm=R("D9433C"),
+                     mancha=R("4C7FD0", plano=True), blush=R("F7A6A6", plano=True),
+                     la_verm=R("2F6FD8"),
                      gorro=R("6DB4F0"), gorro_dobra=R("EAF4FF"), pom=R("FFFFFF", tint=(80, 100, 170)))),
 }
 
@@ -502,10 +524,11 @@ _n["corpo_esc"] = R("C4CEE4", sombra="A8B4D0", funda="8795B8")
 
 
 # ---------------------------------------------------------------- modelagem
-PY = [0.055, 0.085, 0.15, 0.24, 0.34, 0.44, 0.52, 0.595, 0.665, 0.735, 0.795, 0.835, 0.848]
-PRX = [0.075, 0.170, 0.255, 0.300, 0.315, 0.305, 0.285, 0.305, 0.325, 0.300, 0.215, 0.105, 0.045]
-PRZ = [0.070, 0.150, 0.215, 0.245, 0.258, 0.250, 0.238, 0.258, 0.272, 0.255, 0.190, 0.095, 0.040]
-OLHO_X, OLHO_Y = 0.105, 0.640
+PY = [0.055, 0.085, 0.15, 0.24, 0.34, 0.44, 0.52, 0.585, 0.655, 0.725, 0.790, 0.835, 0.848]
+PRX = [0.070, 0.150, 0.225, 0.268, 0.288, 0.274, 0.250, 0.292, 0.334, 0.320, 0.236, 0.115, 0.045]
+PRZ = [0.065, 0.135, 0.195, 0.225, 0.242, 0.232, 0.215, 0.247, 0.277, 0.264, 0.200, 0.100, 0.040]
+PZC = [0.0, 0.0, 0.0, 0.006, 0.018, 0.026, 0.020, 0.010, 0.0, 0.0, 0.0, 0.0, 0.0]   # peito para a frente
+OLHO_X, OLHO_Y = 0.110, 0.662
 
 
 def perfil(y):
@@ -537,18 +560,18 @@ def construir(skin, verbose=False):
     lado_mao = 1  # asa esquerda da coruja (+X) segura o objeto
 
     # --- tronco + cabeça (uma malha contínua, formato de ovo)
-    corpo = tubo("tronco", [(0, y, 0.0) for y in PY], PRX, PRZ, segs=28, linhas=[ROW["corpo"]] * (len(PY) - 1))
+    corpo = tubo("tronco", [(0, y, z) for y, z in zip(PY, PZC)], PRX, PRZ, segs=24, linhas=[ROW["corpo"]] * (len(PY) - 1))
     subdiv(corpo, 1); aplicar(corpo)
     add("corpo", corpo, 0.014, vies=vies_baixo)
     bvh_c = bvh_de(corpo)
 
-    # --- tufos de pena (orelhas)
+    # --- tufos de pena (orelhas): chifres de pena afiados, curvados para fora, ponta escura
     if cfg["tufos"]:
         for lado in (1, -1):
-            c = [(0.150 * lado, 0.760, 0.0), (0.178 * lado, 0.815, -0.004), (0.203 * lado, 0.868, -0.012),
-                 (0.228 * lado, 0.918, -0.022)]
-            tf = tubo("tufo", c, [0.062, 0.052, 0.034, 0.006], [0.046, 0.038, 0.026, 0.005], segs=12,
-                      linhas=[ROW["corpo"], ROW["corpo"], ROW["corpo_esc"]])
+            c = [(0.150 * lado, 0.770, 0.0), (0.185 * lado, 0.840, -0.006), (0.225 * lado, 0.915, -0.016),
+                 (0.268 * lado, 0.985, -0.030), (0.300 * lado, 1.035, -0.044)]
+            tf = tubo("tufo", c, [0.076, 0.070, 0.050, 0.028, 0.004], [0.052, 0.048, 0.034, 0.020, 0.004], segs=12,
+                      linhas=[ROW["corpo"], ROW["corpo"], ROW["sobr"], ROW["sobr"]])
             subdiv(tf, 1); aplicar(tf)
             add("corpo", tf, 0.010)
 
@@ -598,43 +621,63 @@ def construir(skin, verbose=False):
     add("mand", lin, 0.0)
     dobradica[:] = [0.0, 0.598, 0.228]
 
-    # --- asas (cascas separadas, com folga do tronco), levemente abertas em T
+    # --- asas (cascas separadas), levemente abertas, com penas primárias recortadas (pontas afiadas)
     for lado in (1, -1):
-        c = [(0.340 * lado, 0.550, 0.014), (0.354 * lado, 0.465, 0.018), (0.374 * lado, 0.355, 0.012),
-             (0.394 * lado, 0.245, -0.004), (0.408 * lado, 0.145, -0.026), (0.410 * lado, 0.068, -0.048)]
-        asa = tubo("asa", c, [0.040, 0.052, 0.056, 0.052, 0.038, 0.016], [0.092, 0.126, 0.140, 0.124, 0.090, 0.036],
+        c = [(0.312 * lado, 0.560, 0.014), (0.342 * lado, 0.470, 0.016), (0.372 * lado, 0.360, 0.008),
+             (0.398 * lado, 0.250, -0.008), (0.418 * lado, 0.150, -0.030), (0.428 * lado, 0.072, -0.052)]
+        asa = tubo("asa", c, [0.050, 0.062, 0.066, 0.062, 0.048, 0.020], [0.100, 0.134, 0.146, 0.128, 0.092, 0.036],
                    segs=14, linhas=[ROW["corpo_esc"]] * 4 + [ROW["corpo"]])
         subdiv(asa, 1); aplicar(asa)
         add("corpo", asa, 0.010)
         bvh_a = bvh_de(asa)
-        for y, w, h in ((0.425, 0.060, 0.032), (0.330, 0.068, 0.034), (0.235, 0.064, 0.032), (0.145, 0.046, 0.026)):
+        for y, w, h in ((0.425, 0.060, 0.032), (0.330, 0.068, 0.034), (0.235, 0.064, 0.032)):
             zc = 0.012 - (0.5 - y) * 0.09
             add("corpo", faixa("pena", [(zc - w, y + h), (zc, y), (zc + w, y + h)], 0.0125, bvh_a, ROW["corpo"], 0.007,
                                proj=proj_lado(lado)), 0.0)
+        # penas recortadas na borda externa (ponta para fora/baixo), a mais baixa é a mais longa
+        for y0, comp, ang, z0 in ((0.450, 0.095, 40, 0.02), (0.360, 0.115, 44, 0.015), (0.268, 0.135, 48, 0.0),
+                                  (0.178, 0.150, 52, -0.015), (0.092, 0.140, 58, -0.035)):
+            a_ = math.radians(ang)
+            x0 = (0.312 + (0.56 - y0) * 0.2367 + 0.012) * lado
+            d = Vector((math.sin(a_) * lado, -math.cos(a_), -0.05))
+            P0 = Vector((x0 + 0.030 * lado, y0, z0))
+            pts = [tuple(P0 + d * (comp * k / 3)) for k in range(4)]
+            pn = tubo("pena_asa", pts, [0.038, 0.036, 0.026, 0.004], [0.014, 0.013, 0.010, 0.003], segs=6,
+                      linhas=[ROW["corpo_esc"], ROW["corpo"], ROW["sobr"]], ref=(0, 0, 1))
+            prender(pn, asa, n=3)
+            add("corpo", pn, 0.006)
 
-    # --- cauda
-    cauda = tubo("cauda", [(0, 0.225, -0.262), (0, 0.135, -0.294), (0, 0.045, -0.308)],
-                 [0.070, 0.086, 0.084], [0.020, 0.020, 0.016], segs=12,
-                 linhas=[ROW["corpo_esc"], ROW["corpo"]])
-    subdiv(cauda, 1); aplicar(cauda)
-    add("corpo", cauda, 0.009)
+    # --- cauda: leque de penas atrás do corpo, pontas afiadas
+    for k, (ax, comp) in enumerate(((-24, 0.16), (-12, 0.19), (0, 0.21), (12, 0.19), (24, 0.16))):
+        a_ = math.radians(ax)
+        d = Vector((math.sin(a_), -0.55, -0.80)).normalized()
+        P0 = Vector((0.0, 0.200, -0.215))
+        pts = [tuple(P0 + d * (comp * i / 3)) for i in range(4)]
+        pn = tubo("pena_cauda", pts, [0.040, 0.044, 0.032, 0.004], [0.014, 0.013, 0.010, 0.003], segs=6,
+                  linhas=[ROW["corpo"], ROW["corpo_esc"], ROW["sobr"]], ref=(0, 1, 0))
+        add("corpo", pn, 0.006)
 
-    # --- patas (perna curta + 3 dedos), separadas do tronco
+    # --- patas firmes (perna + 3 dedos com garras)
     for lado in (1, -1):
-        x = 0.100 * lado
-        perna = tubo("perna", [(x, 0.056, 0.055), (x, 0.036, 0.058), (x, 0.018, 0.062)],
-                     [0.030, 0.030, 0.030], [0.030, 0.030, 0.030], segs=10, linhas=[ROW["pata"]] * 2)
+        x = 0.105 * lado
+        perna = tubo("perna", [(x, 0.060, 0.060), (x, 0.038, 0.062), (x, 0.018, 0.066)],
+                     [0.036, 0.036, 0.036], [0.036, 0.036, 0.036], segs=10, linhas=[ROW["pata"]] * 2)
         subdiv(perna, 1); aplicar(perna)
         add("corpo", perna, 0.007)
-        for ang in (-30, 0, 30):
+        for ang in (-32, 0, 32):
             a = math.radians(ang)
             dx, dz = math.sin(a) * lado, math.cos(a)
-            base = Vector((x, 0.024, 0.056))
-            pts = [tuple(base + Vector((dx, 0, dz)) * s) for s in (0.0, 0.040, 0.082, 0.118, 0.140)]
-            dedo = tubo("dedo", pts, [0.025, 0.026, 0.024, 0.018, 0.008], [0.021, 0.021, 0.019, 0.015, 0.007], segs=8,
+            base = Vector((x, 0.026, 0.060))
+            pts = [tuple(base + Vector((dx, 0, dz)) * s_) for s_ in (0.0, 0.040, 0.082, 0.118, 0.140)]
+            dedo = tubo("dedo", pts, [0.029, 0.030, 0.027, 0.020, 0.010], [0.024, 0.024, 0.021, 0.017, 0.009], segs=8,
                         linhas=[ROW["pata"]] * 4, ref=(0, 1, 0))
             subdiv(dedo, 1); aplicar(dedo)
             add("corpo", dedo, 0.006)
+            g0 = base + Vector((dx, 0, dz)) * 0.132
+            g1 = base + Vector((dx, 0, dz)) * 0.176 + Vector((0, -0.016, 0))
+            gt = tubo("garra", [tuple(g0), tuple((g0 + g1) / 2), tuple(g1)], [0.016, 0.011, 0.002], [0.016, 0.011, 0.002],
+                      segs=5, linhas=[ROW["garra"]] * 2, ref=(0, 1, 0))
+            add("corpo", gt, 0.0)
 
     # ---------------------------------------------------------------- acessórios por skin
     if skin == "classico":
@@ -769,19 +812,27 @@ def construir(skin, verbose=False):
         xa, ya, na = eixos(n)
         add("cabeca", estrela("fivela", p + n * 0.006, 0.046, 0.021, 0.006, ROW["ouro"], M=matriz(xa, ya, na)), 0.006,
             plano=True)
-        # varinha mágica
-        c = [(0.390, 0.105, 0.150), (0.425, 0.215, 0.165), (0.462, 0.330, 0.178), (0.500, 0.445, 0.190)]
-        var = tubo("varinha", c, [0.0125, 0.0125, 0.0115, 0.010], [0.0125, 0.0125, 0.0115, 0.010], segs=10,
-                   linhas=[ROW["varinha"], ROW["varinha"], ROW["ouro"]], ref=(0, 0, 1))
+        # cajado de maga: haste de madeira, garra de ouro e orbe luminoso no topo
+        c = [(0.400, 0.020, 0.150), (0.430, 0.250, 0.168), (0.462, 0.500, 0.184), (0.490, 0.700, 0.196)]
+        var = tubo("cajado", c, [0.020, 0.019, 0.018, 0.017], [0.020, 0.019, 0.018, 0.017], segs=10,
+                   linhas=[ROW["varinha"], ROW["varinha"], ROW["varinha"]], ref=(0, 0, 1))
         subdiv(var, 1); aplicar(var)
         add("mao", var, 0.007)
-        add("mao", estrela("est_grande", (0.510, 0.490, 0.192), 0.070, 0.031, 0.011, ROW["ouro"], rot=8), 0.008,
+        add("mao", esfera("orbe", (0.495, 0.790, 0.198), (0.070, 0.070, 0.070), ROW["orbe"], segs=16, aneis=10), 0.008)
+        add("mao", esfera("orbe_i", (0.490, 0.790, 0.226), (0.030, 0.030, 0.020), ROW["brilho"], segs=10, aneis=6), 0.0)
+        for ang in range(0, 360, 90):
+            a_ = math.radians(ang + 45)
+            pts = [(0.490 + 0.046 * math.cos(a_), 0.712, 0.198 + 0.046 * math.sin(a_)),
+                   (0.490 + 0.074 * math.cos(a_), 0.752, 0.198 + 0.074 * math.sin(a_)),
+                   (0.490 + 0.056 * math.cos(a_), 0.800, 0.198 + 0.056 * math.sin(a_))]
+            gar = tubo("garra_orbe", pts, [0.014, 0.012, 0.004], [0.014, 0.012, 0.004], segs=6,
+                       linhas=[ROW["ouro"]] * 2, ref=(0, 1, 0))
+            add("mao", gar, 0.004)
+        add("mao", estrela("faisca_a", (0.585, 0.880, 0.170), 0.036, 0.011, 0.005, ROW["faisca"], npts=4), 0.004,
             plano=True)
-        add("mao", estrela("faisca_a", (0.585, 0.600, 0.170), 0.034, 0.010, 0.005, ROW["faisca"], npts=4), 0.004,
+        add("mao", estrela("faisca_b", (0.400, 0.900, 0.185), 0.028, 0.009, 0.004, ROW["faisca2"], npts=4), 0.004,
             plano=True)
-        add("mao", estrela("faisca_b", (0.425, 0.590, 0.185), 0.026, 0.008, 0.004, ROW["faisca2"], npts=4), 0.004,
-            plano=True)
-        add("mao", estrela("faisca_c", (0.600, 0.455, 0.175), 0.020, 0.006, 0.004, ROW["faisca"], npts=4), 0.003,
+        add("mao", estrela("faisca_c", (0.610, 0.730, 0.175), 0.022, 0.007, 0.004, ROW["faisca"], npts=4), 0.003,
             plano=True)
 
     elif skin == "neve":
@@ -822,23 +873,42 @@ def construir(skin, verbose=False):
         solidify(pt, 0.014); bevel(pt, 0.003); aplicar(pt)
         add("acess_corpo", pt, 0.008)
 
-    # ---------------------------------------------------------------- olhos
+    # ---------------------------------------------------------------- olhos de RPG + sobrancelhas de penas
+    lid = {"classico": 20, "contadora": 14, "noturna": 4, "feiticeira": 26, "neve": 18}.get(skin, 18)
+    sono = cfg.get("sonolenta")
     for nome, lado in (("olho_e", 1), ("olho_d", -1)):
         p, n = projetar(bvh_c, OLHO_X * lado, OLHO_Y, 0.0)
         xa, ya, na = eixos(n)
         M = matriz(xa, ya, na)
-        S = (0.078, 0.092, 0.017)
-        corte = 0.22 if cfg.get("sonolenta") else None
         c0 = p - na * 0.002
-        pup = esfera(nome + "_p", c0, S, ROW["preto"], M, corte=corte, segs=16, aneis=10)
-        hy = min(0.034, (corte or 1) * S[1] - 0.026) if corte else 0.034
-        h1 = esfera(nome + "_h1", c0 + M @ Vector((-0.022, hy, 0.011)), (0.020, 0.023, 0.008), ROW["brilho"], M,
-                    segs=10, aneis=8)
-        h2 = esfera(nome + "_h2", c0 + M @ Vector((0.026, -0.030, 0.010)), (0.010, 0.011, 0.006), ROW["brilho"], M,
-                    segs=8, aneis=6)
-        for o in (pup, h1, h2):
+        Rx, Ry = 0.092, 0.106
+
+        def cam(nm, off, S3, linha, zoff, ang=0.0, segs=12, aneis=8):
+            M2 = M @ Matrix.Rotation(math.radians(ang), 3, "Z")
+            cen = c0 + M @ Vector((off[0], off[1], zoff))
+            return esfera(nome + nm, cen, S3, linha, M2, segs=segs, aneis=aneis)
+        pcs = [cam("_o", (0, 0), (Rx, Ry, 0.016), ROW["preto"], 0.0),
+               cam("_i", (0, -0.004), (Rx * 0.88, Ry * 0.90, 0.016), ROW["iris"], 0.006),
+               cam("_p", (0, -0.004), (Rx * 0.42, Ry * 0.62, 0.016), ROW["preto"], 0.011),
+               cam("_h1", (-0.030, 0.040), (0.024, 0.027, 0.010), ROW["brilho"], 0.019, segs=8, aneis=6),
+               cam("_h2", (0.032, -0.038), (0.011, 0.012, 0.007), ROW["brilho"], 0.019, segs=6, aneis=4)]
+        ly, sy = (0.074, 0.62) if sono else (0.098, 0.50)
+        pcs.append(cam("_l", (0, ly), (Rx * 1.20, Ry * sy, 0.016), ROW["sobr"], 0.016, ang=lado * lid))
+        for o in pcs:
             uv_toon(o)
-        olhos.append((juntar(nome, [pup, h1, h2]), c0))
+        olhos.append((juntar(nome, pcs), c0))
+        # sobrancelha de penas afiadas: 3 lâminas saindo do canto interno para fora/cima
+        for k, (dx, dy, comp, ang) in enumerate(((0.020, 0.112, 0.120, 32), (0.070, 0.126, 0.135, 52), (0.124, 0.130, 0.120, 74))):
+            if sono and k == 0:
+                continue
+            pb, nb = projetar(bvh_c, (OLHO_X + dx - 0.045) * lado, OLHO_Y + dy, 0.0)
+            a_ = math.radians(ang)
+            d = Vector((math.cos(a_) * lado, math.sin(a_), -0.06))
+            P0 = pb - nb * 0.008
+            pts = [tuple(P0 + d * (comp * i / 3) + nb * (0.010 * math.sin(math.pi * i / 3))) for i in range(4)]
+            bl = tubo("sobr", pts, [0.030, 0.034, 0.024, 0.003], [0.016, 0.016, 0.011, 0.003], segs=6,
+                      linhas=[ROW["sobr"]] * 3, ref=(0, 0, 1))
+            add("corpo", bl, 0.005)
     return partes, olhos, dobradica
 
 

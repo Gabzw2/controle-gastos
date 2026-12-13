@@ -988,6 +988,8 @@ def normalizar_e_montar(skin, partes, olhos_def, cfg, saida_glb, verbose=False):
                 mn[i] = min(mn[i], p[i]); mx[i] = max(mx[i], p[i])
     esc = 1.0 / (mx.y - mn.y)
     off = Vector((0.0, -mn.y, 0.0))
+    if ESCALA_FIXA:   # dragão-besta: mesma escala/origem nas 7 skins (o esqueleto lê as juntas de dragao_besta_rig.py)
+        esc, off = ESCALA_FIXA[0], Vector(ESCALA_FIXA[1])
     if verbose:
         print("bbox", tuple(mn), tuple(mx), "escala", esc)
 
@@ -1107,13 +1109,14 @@ def verificar(glb):
 
 
 preparar_paleta_cache = None
+ESCALA_FIXA = None
 
 
 def gerar(skin, pasta, verbose=False):
     global preparar_paleta_cache
-    if skin in EPICOS:   # corpo heroico (negro, vermelho): dragao_epico.py compartilha este módulo
+    if skin in EPICOS:   # dragão-besta de RPG (7 skins): dragao_besta.py compartilha este módulo (dragao_epico.py = versão antiga, bípede)
         import importlib
-        return importlib.import_module("dragao_epico").gerar(sys.modules[__name__], skin, pasta, verbose)
+        return importlib.import_module("dragao_besta").gerar(sys.modules[__name__], skin, pasta, verbose)
     preparar_paleta_cache = preparar_paleta(skin)
     partes, olhos_def, cfg = construir(skin, verbose)
     saida = pathlib.Path(pasta) / f"dragao_{skin}.glb"

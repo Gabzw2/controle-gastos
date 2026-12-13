@@ -13,8 +13,9 @@
       "classeCorpo": "misto"
     },
     "dragao": {
-      "alturaCorpoPx": 132,
-      "classeCorpo": "escamas"
+      "alturaCorpoPx": 150,
+      "classeCorpo": "escamas",
+      "ancora": "caixa"
     },
     "slime": {
       "alturaCorpoPx": 78,

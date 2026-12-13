@@ -587,33 +587,106 @@ def construir(sk, verbose=False):
     olhos = ctx["olhos"]
     c = Ctx()
     c.add = add; c.R = R; c.bvh_t = ctx["bvh_t"]; c.bvh_c = ctx["bvh_c"]; c.S = S; c.P = P; c.anc = ctx["anc"]
-    # acessórios antigos das outras skins foram modelados para o corpo bípede: são deslocados para as âncoras novas
-    # (a próxima rodada refaz cada um sobre a base nova)
-    antes = {g: len(P[g]) for g in P}
+    c.EP = EP; c.olhos = olhos
     ACESS[sk](c)
-    if not S.get("armadura"):
-        desloc = {"acess_cabeca": Vector((0.0, 0.215, 0.300)), "acess_mao": Vector((-0.110, 0.120, 0.230)),
-                  "acess_corpo": Vector((0.0, 0.0, 0.0))}
-        for g, dl in desloc.items():
-            for ob, _ in P[g][antes[g]:]:
-                for v in ob.data.vertices:
-                    v.co = V(G(v.co) + dl)
     return P, olhos
 
 
-# ---------------------------------------------------------------- acessórios
+# ---------------------------------------------------------------- acessórios (modelados sobre a base épica, sem deslocamento)
+def _perp(d):
+    d = Vector(d).normalized()
+    ex = d.cross(Vector((1, 0, 0)))
+    if ex.length < 1e-3:
+        ex = d.cross(Vector((0, 1, 0)))
+    ex.normalize()
+    return ex, d.cross(ex).normalized()
+
+
+DIR_CHIFRE = Vector((0.0, 0.86, 0.51)).normalized()
+
+
+def _pl_testeira(c, linha, gema, comp=1.0, gema2=None):
+    """Testeira (chanfron) em crista sobre o nariz, da base do chifre até `comp` do focinho; gema na base."""
+    EP = c.EP
+    R = c.R
+
+    def tf(u, v):
+        uu = 2 * u - 1
+        s = 0.012 + 0.165 * v * comp
+        larg = 0.040 * (1.0 - 0.55 * (v * comp) ** 1.2) + 0.004
+        o = EP.hp(s, 0.25, uu * larg)
+        return o, -EP.UP, 0.004 + 0.011 * (1 - abs(uu)) ** 1.5 * (1 - 0.3 * v * comp)
+    ch = EP.rede("testeira", c.bvh_c, tf, 6, 9, R(linha), folga=0.005, esp=0.012, bevel_=0.003)
+    c.add("acess_cabeca", ch, 0.007, ang=40)
+    g0 = EP.hp(0.014, 0.121)
+    gm = elipsoide("gema_testa", tuple(g0 + EP.UP * 0.002), (0.030, 0.026, 0.017), R(gema), 10, 7, (EP.X, EP.D, EP.UP))
+    c.add("acess_cabeca", gm, 0.006, ang=40)
+    col = EP.anel_em("colar_chifre", tuple(c.anc["chifre_base"] + DIR_CHIFRE * 0.004), DIR_CHIFRE, 0.034, 0.011,
+                     R(gema2 or linha), nseg=18, nlado=5)
+    c.add("acess_cabeca", col, 0.006)
+
+
+def _pl_peitoral(c, linha, gema, largura=0.100):
+    EP = c.EP
+    R = c.R
+
+    def pf(u, v):
+        uu = 2 * u - 1
+        y = 0.225 + 0.215 * v
+        larg = largura * (0.35 + 0.65 * math.sin(min(1.0, v * 1.25) * math.pi / 2)) if v < 0.8 else largura * (1 - (v - 0.8) * 1.2)
+        return Vector((uu * larg, y, 0.9)), Vector((0, 0, -1)), 0.005 + 0.014 * (1 - abs(uu)) ** 1.2
+    pt = EP.rede("peitoral", c.bvh_t, pf, 7, 8, R(linha), folga=0.004, esp=0.013, bevel_=0.003)
+    c.add("acess_corpo", pt, 0.007, ang=40)
+    p, n = EP.raio(c.bvh_t, Vector((0, 0.352, 0.9)), Vector((0, 0, -1)), 0.020)
+    if p is not None and gema:
+        gm = elipsoide("gema_peito", tuple(p), (0.030, 0.038, 0.018), R(gema), 10, 7)
+        c.add("acess_corpo", gm, 0.007, ang=40)
+
+
+def _gorjal(c, linha, r=0.0):
+    EP = c.EP
+    t = 0.20
+    cc = Vector((0, 0.470, 0.208)) + (Vector((0, 0.650, 0.270)) - Vector((0, 0.470, 0.208))) * t
+    ax = Vector((0, 0.180, 0.062)).normalized()
+    an = EP.anel_em("gorjal", tuple(cc), ax, 0.114, 0.022 if not r else r, c.R(linha), nseg=20, nlado=5, sx=0.85)
+    c.add("acess_corpo", an, 0.006)
+
+
+def _faixas_patas(c, linha, r=0.012):
+    for s in (1, -1):
+        for (x, z, y) in ((0.094 * s, 0.136, 0.060), (0.100 * s, -0.215, 0.064)):
+            b = toro("faixa", (x, y, z), (1, 0, 0), (0, 0, 1), 0.050, r, c.R(linha), nseg=12, nlado=4)
+            c.add("acess_corpo", b, 0.005)
+
+
+def _estrela_flanco(c, linha, lado, y, z, ro, ri=None, n=5):
+    """Decalque de estrela no flanco (lado = +1/-1), projetado de lado sobre o tronco."""
+    EP = c.EP
+    p, nn = EP.raio(c.bvh_t, Vector((0.6 * lado, y, z)), Vector((-lado, 0, 0)), 0.0)
+    if p is None:
+        return
+    ex = Vector((0, 0, -1)) if lado > 0 else Vector((0, 0, 1))
+    ey = Vector((0, 1, 0))
+    pts = estrela2d(0, 0, ro, ri or ro * 0.45, n, 0.0)
+    d = EP.decal_local("estrela_flanco", c.bvh_t, p, ex, ey, nn, pts, c.R(linha), 0.004)
+    c.add("acess_corpo", d, 0.0)
+
+
 def ac_classico(c):
-    add, R = c.add, c.R
-    # grampo de estrela na franja
-    e = estrela("grampo", (0.150, 0.745, 0.150), (0.8, 0.1, 0.5), (-0.1, 1, 0.1), 0.048, 0.022, 5, 0.016, R("ouro"))
-    add("acess_cabeca", e, 0.007)
-    # moeda de ouro na mão (arco-íris de centavos)
-    mo = moeda("moeda", (0.352, 0.305, 0.092), (0.0, 0.25, 1.0), 0.068, 0.024, R("ouro2"), R("ouro"))
-    add("acess_mao", mo, 0.008)
-    mi = moeda("moeda_i", (0.352, 0.309, 0.108), (0.0, 0.25, 1.0), 0.040, 0.014, R("ouro"), R("ouro"))
-    add("acess_mao", mi, 0.0)
-    # laço de fita no peito? (não): estrelinha decorativa
-    return
+    R = c.R
+    _pl_testeira(c, "ouro", "rosa", comp=0.55, gema2="ouro")
+    # grampo de estrela na franja (presa entre a orelha e o chifre)
+    EP = c.EP
+    e = estrela("grampo", tuple(EP.hp(-0.020, 0.100, 0.090)), (1, 0, 0), tuple(EP.UP), 0.044, 0.020, 5, 0.016, R("ouro"))
+    c.add("acess_cabeca", e, 0.007)
+    # gorjal de ouro + moeda grande de pingente no peito
+    _gorjal(c, "ouro", 0.016)
+    p, n = c.EP.raio(c.bvh_t, Vector((0, 0.350, 0.9)), Vector((0, 0, -1)), 0.016)
+    mo = moeda("moeda", tuple(p + n * 0.010), tuple(n + Vector((0, 0.10, 0))), 0.062, 0.022, R("ouro2"), R("ouro"))
+    c.add("acess_corpo", mo, 0.008)
+    mi = moeda("moeda_i", tuple(p + n * 0.026), tuple(n + Vector((0, 0.10, 0))), 0.036, 0.012, R("ouro"), R("ouro"))
+    c.add("acess_corpo", mi, 0.0)
+    _faixas_patas(c, "ouro")
 
 
 def ac_sombrio(c):
@@ -622,125 +695,118 @@ def ac_sombrio(c):
 
 
 def ac_princesa(c):
-    add, R = c.add, c.R
-    # tiara (faixa + pontas com gemas) em volta da base do chifre, levemente inclinada
-    cen = Vector((0.0, 0.800, 0.080))
+    R = c.R
+    EP = c.EP
+    # coroa/tiara em volta da base do chifre (o chifre atravessa o centro): anel + pontas com gemas
+    cen = c.anc["chifre_base"] + DIR_CHIFRE * 0.030
+    ex, ey = _perp(DIR_CHIFRE)
+    banda = EP.anel_em("tiara", tuple(cen), DIR_CHIFRE, 0.078, 0.014, R("ouro"), nseg=22, nlado=5)
+    c.add("acess_cabeca", banda, 0.007)
+    for i in range(5):
+        a = 2 * math.pi * (i + 0.5) / 5
+        rad = ex * math.cos(a) + ey * math.sin(a)
+        b0 = cen + rad * 0.078
+        h = 0.095 if i == 0 else 0.070
+        pts = [tuple(b0), tuple(b0 + DIR_CHIFRE * h * 0.55 + rad * 0.008), tuple(b0 + DIR_CHIFRE * h + rad * 0.016)]
+        sp = tubo("ponta", pts, [0.026, 0.017, 0.004], [0.014, 0.010, 0.004], segs=6, linhas=[R("ouro")] * 2, ref=(0, 0, 1))
+        c.add("acess_cabeca", sp, 0.006)
+        gm = elipsoide("gema", b0 + DIR_CHIFRE * (h + 0.006) + rad * 0.016, (0.016, 0.016, 0.016), R("gema") if i else R("gema2"), 8, 6)
+        c.add("acess_cabeca", gm, 0.005, ang=40)
+    # capa real: placa que segue o dorso (dos ombros à garupa) com barra de ouro
+    axy = lambda z: 0.318 + 0.060 * max(0.0, z + 0.0) + (0.0 if z > -0.15 else 0.0)
 
-    def tilt(p):
-        d = Vector(p) - cen
-        a = math.radians(-14)
-        y = d.y * math.cos(a) - d.z * math.sin(a)
-        z = d.y * math.sin(a) + d.z * math.cos(a)
-        return (cen.x + d.x, cen.y + y, cen.z + z)
-    banda = folha("tiara", lambda s, t: tilt((0.106 * math.sin(2 * math.pi * s), cen.y + 0.042 * t,
-                                              cen.z + 0.106 * math.cos(2 * math.pi * s))), 28, 1, R("ouro"))
-    solidify(banda, 0.020); bevel(banda, 0.004); aplicar(banda)
-    add("acess_cabeca", banda, 0.008)
-    for i, a in enumerate((-70, -35, 0, 35, 70)):
-        ar = math.radians(a)
-        bx, bz = 0.106 * math.sin(ar), 0.106 * math.cos(ar)
-        h = 0.110 if a == 0 else 0.078
-        sp = tubo("ponta", [tilt((bx, cen.y + 0.024, cen.z + bz)), tilt((bx, cen.y + 0.024 + h * 0.6, cen.z + bz)),
-                            tilt((bx, cen.y + 0.024 + h, cen.z + bz))],
-                  [0.036, 0.023, 0.006], [0.020, 0.014, 0.006], segs=8, linhas=[R("ouro")] * 2, ref=(0, 0, 1))
-        subdiv(sp, 1); aplicar(sp)
-        add("acess_cabeca", sp, 0.006)
-        gm = elipsoide("gema", tilt((bx, cen.y + 0.024 + h + 0.004, cen.z + bz)), (0.018, 0.018, 0.018), R("gema") if a != 0 else R("gema2"), 8, 6)
-        add("acess_cabeca", gm, 0.005, ang=40)
-    # cetro com estrela na mão
-    hx, hz = 0.340, 0.070
-    cabo = tubo("cetro", [(hx, 0.115, hz), (hx, 0.250, hz), (hx, 0.400, hz)], [0.018, 0.017, 0.016], [0.018, 0.017, 0.016],
-                segs=8, linhas=[R("ouro")] * 2)
-    subdiv(cabo, 1); aplicar(cabo)
-    add("acess_mao", cabo, 0.007)
-    es = estrela("cetro_estrela", (hx, 0.470, hz), (1, 0, 0), (0, 1, 0), 0.085, 0.040, 5, 0.030, R("gema"))
-    add("acess_mao", es, 0.008, ang=40)
-    bola = elipsoide("cetro_bola", (hx, 0.405, hz), (0.020, 0.020, 0.020), R("ouro2"), 10, 7)
-    add("acess_mao", bola, 0.006)
-    # laço de fita no peito
-    p, n = projetar(c.bvh_t, 0.0, 0.325, 0.012)
-    for s in (1, -1):
-        lo = elipsoide("laco", p + Vector((0.052 * s, 0.0, 0.004)), (0.054, 0.036, 0.020), R("tecido"), 12, 8,
-                       (Vector((math.cos(0.35), math.sin(0.35 * s), 0)), Vector((-math.sin(0.35 * s), math.cos(0.35), 0)),
-                        Vector((0, 0, 1))))
-        add("acess_corpo", lo, 0.008)
-        ta = tubo("laco_fita", [tuple(p + Vector((0.01 * s, -0.01, 0.008))), tuple(p + Vector((0.035 * s, -0.050, 0.004))),
-                                tuple(p + Vector((0.052 * s, -0.085, -0.004)))],
-                  [0.018, 0.020, 0.016], [0.007, 0.007, 0.006], segs=8, linhas=[R("tecido")] * 2)
-        subdiv(ta, 1); aplicar(ta)
-        add("acess_corpo", ta, 0.006)
-    nó = elipsoide("laco_no", p + Vector((0, 0, 0.012)), (0.024, 0.024, 0.020), R("tecido"), 10, 7)
-    add("acess_corpo", nó, 0.007)
+    def capa(u, v):
+        th = math.radians(lerp(-1, 1, u) * (62 + 26 * v))
+        z = lerp(0.150, -0.150 - 0.025 * math.cos(u * math.pi * 6) * 0.0, v) - 0.012 * abs(math.sin(u * math.pi * 5)) * v
+        yc = 0.315 + 0.145 * max(0.0, (z - 0.02)) 
+        d = Vector((math.sin(th), math.cos(th), 0))
+        return Vector((0, yc, z)) + d * 0.55, -d, 0.006 + 0.020 * v * (0.5 + 0.5 * math.cos(u * math.pi * 4))
+    cp = EP.rede("capa", c.bvh_t, capa, 10, 7, R("tecido"), folga=0.010, esp=0.012, bevel_=0.002)
+    c.add("acess_corpo", cp, 0.008, ang=45)
+    # broche de gema no peito + gorjal de ouro + faixas de ouro nas patas
+    _gorjal(c, "ouro", 0.016)
+    p, n = EP.raio(c.bvh_t, Vector((0, 0.395, 0.9)), Vector((0, 0, -1)), 0.016)
+    gm = elipsoide("broche", tuple(p + n * 0.006), (0.034, 0.042, 0.018), R("gema"), 10, 7)
+    c.add("acess_corpo", gm, 0.007, ang=40)
+    for sd in (1, -1):
+        gp = elipsoide("broche_p", tuple(p + n * 0.003 + Vector((0.050 * sd, 0.0, -0.004))), (0.014, 0.014, 0.010), R("ouro"), 8, 5)
+        c.add("acess_corpo", gp, 0.004)
+    _faixas_patas(c, "ouro")
 
 
 def ac_cosmico(c):
-    add, R = c.add, c.R
-    # lua crescente presa na franja + estrelinhas flutuando
-    ctr = Vector((0.165, 0.792, 0.150))
+    R = c.R
+    EP = c.EP
+    ex = EP.X
+    ey = EP.UP
+    # lua crescente na testa (diadema) + colar de cristal no chifre
+    ctr = EP.hp(0.040, 0.158)
+    nrm = (EP.D * 0.5 + EP.UP * 1.0).normalized()
+    ax = ex
+    ay = nrm.cross(ex).normalized()
     N = 14
-    ext = [Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0)) * 0.070 for a in
-           (lerp(42.8, 317.2, i / N) for i in range(N + 1))]
-    inn = [Vector((0.35 + 0.78 * math.cos(math.radians(a)), 0.78 * math.sin(math.radians(a)), 0)) * 0.070 for a in
-           (lerp(60.5, 299.5, i / N) for i in range(N + 1))]
-    polis = [[ctr + ext[i], ctr + ext[i + 1], ctr + inn[i + 1], ctr + inn[i]] for i in range(N)]
+    ext = [(math.cos(math.radians(a)) * 0.064, math.sin(math.radians(a)) * 0.064) for a in (lerp(42.8, 317.2, i / N) for i in range(N + 1))]
+    inn = [(0.35 * 0.064 + 0.78 * 0.064 * math.cos(math.radians(a)), 0.78 * 0.064 * math.sin(math.radians(a)))
+           for a in (lerp(60.5, 299.5, i / N) for i in range(N + 1))]
+    P3 = lambda ab: ctr + ax * ab[0] + ay * ab[1]
+    polis = [[P3(ext[i]), P3(ext[i + 1]), P3(inn[i + 1]), P3(inn[i])] for i in range(N)]
     lua = poligonos("lua", polis, [R("lua")] * N)
-    solidify(lua, 0.020); bevel(lua, 0.004); aplicar(lua)
-    add("acess_cabeca", lua, 0.008)
-    for (x, y, z, r) in ((-0.230, 0.900, 0.060, 0.032), (0.285, 0.970, -0.010, 0.026), (-0.275, 0.760, 0.150, 0.022)):
-        es = estrela("flutua", (x, y, z), (1, 0, 0), (0, 1, 0), r * 1.4, r * 0.6, 4, 0.022, R("estrela"))
-        add("acess_cabeca", es, 0.006)
-    # planeta com anel na mão (flutuando acima do casco)
-    pc = Vector((0.350, 0.325, 0.095))
-    pl = elipsoide("planeta", pc, (0.056, 0.056, 0.056), R("planeta"), 14, 10)
-    add("acess_mao", pl, 0.008)
-    ax = Vector((math.cos(0.35), math.sin(0.35), 0.0))
-    ay = Vector((0.0, 0.40, 0.92)).normalized()
-    an = toro("anel", pc, ax, ay, 0.092, 0.016, R("anel"), nseg=24, nlado=6, rzf=0.55)
-    add("acess_mao", an, 0.006)
-    # pingente de estrela no peito
-    p, n = projetar(c.bvh_t, 0.0, 0.318, 0.014)
-    es = estrela("pingente", p + n * 0.004, (1, 0, 0), (0, 1, 0), 0.052, 0.024, 5, 0.020, R("estrela"))
-    add("acess_corpo", es, 0.007)
+    solidify(lua, 0.022); bevel(lua, 0.004); aplicar(lua)
+    c.add("acess_cabeca", lua, 0.008)
+    col = EP.anel_em("colar_chifre", tuple(c.anc["chifre_base"] + DIR_CHIFRE * 0.004), DIR_CHIFRE, 0.036, 0.012, R("estrela"), nseg=18, nlado=5)
+    c.add("acess_cabeca", col, 0.006)
+    gm = elipsoide("gema_testa", tuple(EP.hp(0.014, 0.121) + EP.UP * 0.002), (0.030, 0.026, 0.017), R("anel"), 10, 7, (EP.X, EP.D, EP.UP))
+    c.add("acess_cabeca", gm, 0.006, ang=40)
+    # constelação: estrelas de ouro no flanco e na garupa
+    for sd in (1, -1):
+        for (y, z, ro) in ((0.36, 0.06, 0.050), (0.32, -0.10, 0.038), (0.38, -0.18, 0.030), (0.30, 0.16, 0.030)):
+            _estrela_flanco(c, "estrela", sd, y, z * sd if False else z, ro, n=4 if ro < 0.04 else 5)
+    # planeta com anel preso no peito por um gorjal de cristal
+    _gorjal(c, "anel", 0.014)
+    p, n = EP.raio(c.bvh_t, Vector((0, 0.370, 0.9)), Vector((0, 0, -1)), 0.020)
+    pc = p + n * 0.040
+    pl = elipsoide("planeta", tuple(pc), (0.046, 0.046, 0.046), R("planeta"), 12, 9)
+    c.add("acess_corpo", pl, 0.007)
+    axr = Vector((math.cos(0.45), math.sin(0.45), 0.0))
+    ayr = Vector((0.0, 0.45, 0.89)).normalized()
+    an = toro("anel", tuple(pc), axr, ayr, 0.080, 0.012, R("anel"), nseg=20, nlado=5, rzf=0.6)
+    c.add("acess_corpo", an, 0.005)
+    _faixas_patas(c, "estrela", 0.010)
 
 
 def ac_dourado(c):
-    add, R = c.add, c.R
-    # auréola dourada ao redor do chifre
-    ha = toro("aureola", (0.0, 0.945, 0.10), (1, 0, 0), (0, 0, 1), 0.135, 0.0170, R("ouro"), nseg=28, nlado=8)
-    add("acess_cabeca", ha, 0.007)
-    # monóculo no olho direito (-X) com correntinha
-    p, n = projetar(c.bvh_c, -0.108, 0.586, 0.0)
-    n = n.normalized()
-    ex = Vector((0, 1, 0)).cross(n).normalized(); ey = n.cross(ex).normalized()
-    mo = toro("monoculo", p + n * 0.020, ex, ey, 0.064, 0.0090, R("ouro2"), nseg=22, nlado=6)
-    add("acess_cabeca", mo, 0.005)
-    ch = tubo("monoculo_corrente", [tuple(p + n * 0.022 + ey * -0.064 + ex * 0.0), tuple(p + n * 0.030 + ey * -0.11 + ex * -0.03),
-                                    tuple(p + n * 0.026 + ey * -0.17 + ex * -0.01)],
-              [0.0075, 0.0075, 0.0075], [0.0075, 0.0075, 0.0075], segs=6, linhas=[R("chain")] * 2)
-    add("acess_cabeca", ch, 0.004)
-    # cristais na mão
-    hx, hz = 0.345, 0.085
-    for (dx, dz, h, tx, rad) in ((0.0, 0.0, 0.17, 0.0, 0.034), (-0.04, 0.012, 0.11, -0.45, 0.026), (0.042, 0.008, 0.12, 0.45, 0.027)):
+    R = c.R
+    EP = c.EP
+    _pl_testeira(c, "chifre_a", "gema", comp=0.9, gema2="ouro2")
+    _pl_peitoral(c, "chifre_a", "gema")
+    _gorjal(c, "chifre_a", 0.020)
+    _faixas_patas(c, "chifre_a", 0.014)
+    # monóculo de ouro no olho (-X) com correntinha presa ao gorjal
+    nome, ob, ctr, (exo, eyo, ezo) = c.olhos[0]
+    mo = toro("monoculo", tuple(ctr + ezo * 0.030), exo, eyo, 0.088, 0.010, R("ouro2"), nseg=22, nlado=5)
+    c.add("acess_cabeca", mo, 0.005)
+    pts = []
+    base = ctr + ezo * 0.036 - eyo * 0.088
+    for i, (dy, dz) in enumerate(((0.0, 0.0), (-0.05, -0.02), (-0.10, -0.05), (-0.15, -0.08), (-0.20, -0.10))):
+        q = base + Vector((0.0, dy, dz))
+        p, n = EP.raio(c.bvh_t, q + Vector((-0.5, 0, 0)), Vector((1, 0, 0)), 0.012) if i else (q, None)
+        pts.append(tuple(p if p is not None else q))
+    ch = tubo("corrente", pts, [0.0075] * len(pts), [0.0075] * len(pts), segs=5, linhas=[R("chain")] * (len(pts) - 1))
+    c.add("acess_cabeca", ch, 0.004)
+    # cristais de gema brotando da cernelha (ombros)
+    for (x, z, h, tx, rad) in ((0.0, 0.120, 0.17, 0.0, 0.034), (-0.050, 0.100, 0.11, -0.45, 0.026), (0.052, 0.104, 0.12, 0.45, 0.027)):
+        p, n = EP.raio(c.bvh_t, Vector((x, 1.0, z)), Vector((0, -1, 0)), -0.006)
+        if p is None:
+            continue
         d = Vector((math.sin(tx), math.cos(tx), 0.0))
-        b0 = Vector((hx + dx, 0.215, hz + dz))
-        cr = tubo("cristal", [tuple(b0), tuple(b0 + d * h * 0.62), tuple(b0 + d * h * 0.88), tuple(b0 + d * h)],
+        cr = tubo("cristal", [tuple(p), tuple(p + d * h * 0.62), tuple(p + d * h * 0.88), tuple(p + d * h)],
                   [rad * 0.85, rad, rad * 0.9, 0.003], [rad * 0.85, rad, rad * 0.9, 0.003], segs=6,
                   linhas=[R("gema"), R("gema2"), R("gema")], ref=(0, 0, 1))
-        add("acess_mao", cr, 0.007, ang=40)
-    # corrente de ouro com moeda no peito
-    pts = []
-    for i in range(11):
-        x = -0.135 + 0.27 * i / 10
-        y = 0.350 - 0.060 * (1 - (x / 0.135) ** 2)
-        pp, nn = projetar(c.bvh_t, x, y, 0.010)
-        pts.append(tuple(pp))
-    cor = tubo("corrente", pts, [0.012] * 11, [0.012] * 11, segs=6, linhas=[R("chain")] * 10)
-    add("acess_corpo", cor, 0.005)
-    p, n = projetar(c.bvh_t, 0.0, 0.272, 0.016)
-    mo2 = moeda("moeda_peito", p + n * 0.012, n + Vector((0, 0.15, 0)), 0.052, 0.022, R("ouro"), R("ouro2"))
-    add("acess_corpo", mo2, 0.007)
-    mi = moeda("moeda_peito_i", p + n * 0.024, n + Vector((0, 0.15, 0)), 0.030, 0.010, R("ouro2"), R("ouro2"))
-    add("acess_corpo", mi, 0.0)
+        c.add("acess_corpo", cr, 0.007, ang=40)
+    # moeda de ouro no peitoral
+    p, n = EP.raio(c.bvh_t, Vector((0, 0.300, 0.9)), Vector((0, 0, -1)), 0.020)
+    mo2 = moeda("moeda_peito", tuple(p + n * 0.010), tuple(n + Vector((0, 0.15, 0))), 0.040, 0.016, R("ouro2"), R("ouro"))
+    c.add("acess_corpo", mo2, 0.006)
 
 
 ACESS = {"classico": ac_classico, "sombrio": ac_sombrio, "princesa": ac_princesa, "cosmico": ac_cosmico,
@@ -793,6 +859,7 @@ def normalizar_e_montar(sk, P, olhos, saida_glb, verbose=False):
     for g, nome in nomes:
         if P[g]:
             nos[nome] = juntar(nome, [o for o, _ in P[g]])
+            nos[nome].name = nome
         if contornos[g]:
             cn = "corpo" if g == "corpo" else nome
             nos["contorno_" + cn] = juntar("contorno_" + cn, contornos[g])

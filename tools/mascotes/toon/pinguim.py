@@ -48,6 +48,10 @@ PALETA = {
     "pelo":     ("FFFFFF", "DDE4F2", "B6C2DE", None),
     "boca":     ("6A1F2E", "4A1421", "300C16", None),
 }
+import sys as _sys  # noqa: E402
+import pinguim_epico as EP  # noqa: E402
+
+PALETA.update(EP.EXTRA)  # rampas extras do corpo heroico
 LINHAS = list(PALETA)
 ROW = {n: i for i, n in enumerate(LINHAS)}
 NLIN = 32
@@ -706,6 +710,11 @@ SKINS = {
 
 # ---------------------------------------------------------------- montagem
 def construir(skin):
+    EP.iniciar(_sys.modules[__name__])
+    return EP.construir(skin)
+
+
+def construir_legado(skin):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     partes = {"corpo": [], "cabeca": [], "tronco": [], "mao": [], "mandibula": []}
 
@@ -739,17 +748,7 @@ def montar(partes, c, skin, saida, verbose=False):
         for v in ob.data.vertices:
             v.co = V((G(v.co) + off) * esc)
 
-    # olhos: pupila + brilhinho (cor chapada)
-    olhos = []
-    for nome, lado in (("olho_e", 1), ("olho_d", -1)):
-        p, n = projetar(c.bvh, OLHO_X * lado, OLHO_Y, 0.0)
-        M = base_de(n)
-        pu = elips("pupila_" + nome, p + n * 0.003, (0.038, 0.051, 0.014), ROW["preto"], M=M, seg=14, an=10)
-        br = elips("brilho", p + n * 0.003 + M @ Vector((-0.012, 0.019, 0.010)),
-                   (0.013, 0.015, 0.006), ROW["branco"], M=M, seg=8, an=6)
-        pu = juntar(nome, [pu, br])
-        uv_chapado(pu)
-        olhos.append(pu)
+    olhos = EP.criar_olhos(c)
 
     for lista in partes.values():
         for ob, _ in lista:
@@ -761,8 +760,8 @@ def montar(partes, c, skin, saida, verbose=False):
         xf(ob)
 
     nos = {"pinguim_corpo": juntar("pinguim_corpo", [o for o, _ in partes["corpo"]])}
-    for g in ("cabeca", "tronco", "mao", "mandibula"):
-        if partes[g]:
+    for g in partes:
+        if g != "corpo" and partes[g]:
             nos[g] = juntar(g, [o for o, _ in partes[g]])
     for g, hs in contornos.items():
         if hs:

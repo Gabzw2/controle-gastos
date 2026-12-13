@@ -1150,6 +1150,9 @@ def verificar(glb):
 
 
 def gerar(skin, saida_dir, verbose=False):
+    if skin in ("caramelo", "policial", "chef", "astronauta", "dalmata"):
+        import cachorro_epico   # v2 (RPG de ação): modelo novo, reaproveita os utilitários deste arquivo
+        return cachorro_epico.gerar(skin, saida_dir, verbose)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     pal = usar_paleta(skin)
     c = Ctx()

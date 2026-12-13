@@ -31,7 +31,7 @@ PALETA = {
     "verde":    ("6FDC6A", "45B857", "2C8C4C", "C2FAB0"),
     "azul":     ("5DAEF5", "3C85D6", "2A5CAB", "B4E0FF"),
     "roxo":     ("A56FE6", "7B4BBD", "55338F", "D8B4FF"),
-    "metal":    ("D3DCE8", "93A3BD", "5C6C8A", "FFFFFF"),
+    "metal":    ("B9C6DA", "7A8CAC", "47567A", "FFFFFF"),
     "amarelo":  ("FFD84F", "F0AC2C", "BC7420", "FFF3A8"),
     "preto":    ("17141C", "17141C", "17141C", None),
     "boca":     ("45151F", "45151F", "45151F", None),
@@ -373,26 +373,49 @@ def elipse(nome, cx, cy, rx, ry, linha, bvh, folga=0.004, esp=0.004, ang=0.0, nu
     return ob
 
 
-def olho_obj(nome, p, n, S, cut, highs):
-    """Olho: elipsoide preto achatado na normal (+ brilhinhos brancos, material 1). Origem recentrada depois."""
+def uv_chapado(ob, u=0.78):
+    """Cor chapada (sem faixas de sombra): olhos."""
+    me = ob.data
+    bm = bmesh.new(); bm.from_mesh(me)
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        for l in f.loops:
+            l[uv].uv = (u, (f.material_index + 0.5) / NLIN)
+    bm.to_mesh(me); bm.free()
+
+
+def olho_obj(nome, p, n, S, cut, highs, iris="ouro", giro=0.0):
+    """Olho de RPG: aro escuro + íris colorida + pupila em fenda + 2 brilhos (linhas da rampa, cor chapada)."""
     x, y, z = base_local(n)
     M = Matrix(((x.x, y.x, z.x), (x.y, y.y, z.y), (x.z, y.z, z.z)))
+    M = M @ Matrix.Rotation(giro, 3, "Z")
     centro = p - z * 0.002
     bm = bmesh.new()
-    esf = bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=1.0)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    for v in bm.verts:
-        u = G(v.co)
-        u = Vector((u.x * S[0], u.y * S[1], u.z * S[2]))
-        if cut is not None:
-            u.y = min(u.y, cut * S[1])
-        v.co = V(centro + M @ u)
-    for f in bm.faces:
-        f.material_index = 0
+
+    def camada(kx, ky, kz, dz, dy, row, seg=18, an=12):
+        b2 = bmesh.new()
+        bmesh.ops.create_uvsphere(b2, u_segments=seg, v_segments=an, radius=1.0)
+        bmesh.ops.recalc_face_normals(b2, faces=b2.faces)
+        mp = {}
+        for v in b2.verts:
+            u = G(v.co)
+            u = Vector((u.x * S[0] * kx, u.y * S[1] * ky + dy * S[1], u.z * S[2] * kz + dz))
+            if cut is not None:
+                u.y = min(u.y, cut * S[1])
+            mp[v] = bm.verts.new(V(centro + M @ u))
+        for f in b2.faces:
+            try:
+                ff = bm.faces.new([mp[v] for v in f.verts]); ff.material_index = row
+            except ValueError:
+                pass
+        b2.free()
+    camada(1.0, 1.0, 1.0, 0.0, 0.0, ROW["preto"])
+    camada(0.80, 0.84, 1.0, 0.0045, -0.02, ROW[iris])
+    camada(0.36, 0.66, 1.0, 0.0085, -0.02, ROW["preto"], 12, 8)
     for (hx, hy, r) in highs:
         if cut is not None and hy * S[1] > cut * S[1]:
             continue
-        zz = S[2] * math.sqrt(max(0.08, 1 - hx * hx - hy * hy)) * 0.98
+        zz = S[2] * math.sqrt(max(0.08, 1 - hx * hx - hy * hy)) * 0.98 + 0.010
         loc = Vector((hx * S[0], hy * S[1], zz))
         b2 = bmesh.new()
         bmesh.ops.create_uvsphere(b2, u_segments=8, v_segments=6, radius=1.0)
@@ -403,9 +426,11 @@ def olho_obj(nome, p, n, S, cut, highs):
             q = loc + Vector((u.x * r * S[0], u.y * r * S[0], u.z * r * S[0] * 0.55))
             mp[v] = bm.verts.new(V(centro + M @ q))
         for f in b2.faces:
-            ff = bm.faces.new([mp[v] for v in f.verts]); ff.material_index = 1
+            ff = bm.faces.new([mp[v] for v in f.verts]); ff.material_index = ROW["branco"]
         b2.free()
-    return objeto(nome, bm), centro
+    ob = objeto(nome, bm)
+    uv_chapado(ob)
+    return ob, centro
 
 
 # ---------------------------------------------------------------- perfis do corpo
@@ -458,11 +483,11 @@ def caminho_ponta(cfg, y0):
 
 # ---------------------------------------------------------------- skins
 SKINS = {
-    "classico": dict(cor="verde", ponta_alt=0.30, ponta_ang=38, ponta_atras=0),
-    "azul":     dict(cor="azul", ponta_alt=0.27, ponta_ang=105, ponta_atras=0, alt=0.97),
+    "classico": dict(cor="verde", ponta_alt=0.38, ponta_ang=42, ponta_atras=0, ponta_r=0.17),
+    "azul":     dict(cor="azul", ponta_alt=0.31, ponta_ang=105, ponta_atras=0, alt=0.97),
     "rei":      dict(cor="roxo", ponta_alt=0.17, ponta_ang=10, ponta_atras=40, larg=1.04, expo=3.4, alt=0.94,
                      ponta_r=0.12),
-    "metal":    dict(cor="metal", ponta_alt=0.40, ponta_ang=22, ponta_atras=0, larg=0.97, alt=1.02),
+    "metal":    dict(cor="metal", ponta_alt=0.48, ponta_ang=24, ponta_atras=0, larg=0.97, alt=1.02),
     "moedas":   dict(cor="amarelo", ponta_alt=0.16, ponta_ang=20, ponta_atras=55, larg=1.02, expo=2.7, alt=0.96,
                      ponta_r=0.12),
 }
@@ -513,15 +538,16 @@ def construir(skin, verbose=False):
     topo_pos = Vector(cam[-1])
 
     # --- rosto (olhos grandes e afastados = mais carisma; legíveis em tamanho de celular)
-    E = dict(ex=0.166, ey=0.386, S=(0.062, 0.082, 0.026), cut=None)
+    E = dict(ex=0.172, ey=0.392, S=(0.078, 0.098, 0.028), cut=None)
     rosto = {
         "classico": dict(),
-        "azul": dict(ex=0.158, ey=0.366, S=(0.060, 0.082, 0.026)),
-        "rei": dict(ex=0.158, ey=0.380, S=(0.058, 0.074, 0.026), cut=0.55),
-        "metal": dict(ex=0.168, ey=0.384, S=(0.066, 0.070, 0.026), cut=-0.05),
-        "moedas": dict(ex=0.166, ey=0.390, S=(0.064, 0.086, 0.026)),
+        "azul": dict(ex=0.166, ey=0.372, S=(0.076, 0.098, 0.028)),
+        "rei": dict(ex=0.166, ey=0.386, S=(0.074, 0.092, 0.028), cut=0.60),
+        "metal": dict(ex=0.176, ey=0.390, S=(0.080, 0.088, 0.028), cut=-0.02),
+        "moedas": dict(ex=0.172, ey=0.396, S=(0.078, 0.100, 0.028)),
     }[skin]
     E.update(rosto)
+    IRIS = {"classico": "ouro", "azul": "ciano", "rei": "ouro", "metal": "gema_r", "moedas": "gema_a"}
     highs_normal = [(-0.30, 0.42, 0.38), (0.32, -0.38, 0.20)]
     highs = {
         "classico": highs_normal,
@@ -533,7 +559,7 @@ def construir(skin, verbose=False):
     # direção do olhar: desloca os brilhinhos junto com a pupila (azul olha para baixo/esquerda do corpo)
     for nome, lado in (("olho_e", 1), ("olho_d", -1)):
         p, n = projetar(bvh, E["ex"] * lado, E["ey"], 0.0)
-        ob, centro = olho_obj(nome, p, n, E["S"], E["cut"], highs)
+        ob, centro = olho_obj(nome, p, n, E["S"], E["cut"], highs, IRIS[skin], 0.20 * lado)
         olhos.append((ob, centro))
 
     # bochechas
@@ -590,26 +616,30 @@ def construir(skin, verbose=False):
     ex, ey = E["ex"], E["ey"]
     if skin == "azul":  # preocupadas: pontas internas para cima
         for lado in (1, -1):
-            add("slime_corpo", fita("sobr", lambda s, lado=lado: ((0.205 - 0.100 * s) * lado, ey + 0.092 + 0.038 * s),
+            add("slime_corpo", fita("sobr", lambda s, lado=lado: ((0.205 - 0.100 * s) * lado, ey + 0.118 + 0.040 * s),
                                     lambda s: 0.012 * (1 - 0.35 * s), 8, ROW["preto"], bvh, 0.005, 0.004), 0)
     if skin == "rei":  # arqueadas, imponentes
         for lado in (1, -1):
             add("slime_corpo", fita("sobr", lambda s, lado=lado: ((0.205 - 0.115 * s) * lado,
-                                                                 ey + 0.088 + 0.030 * math.sin(s * math.pi * 0.9)),
+                                                                 ey + 0.112 + 0.030 * math.sin(s * math.pi * 0.9)),
                                     lambda s: 0.016 * (1 - 0.45 * s), 8, ROW["preto"], bvh, 0.005, 0.004), 0)
+    if skin in ("classico", "moedas"):  # determinadas: pontas internas para baixo
+        for lado in (1, -1):
+            add("slime_corpo", fita("sobr", lambda s, lado=lado: ((0.232 - 0.140 * s) * lado, ey + 0.128 - 0.050 * s),
+                                    lambda s: 0.019 * (1 - 0.25 * s), 8, ROW["preto"], bvh, 0.005, 0.004), 0)
     if skin == "metal":  # uma sobrancelha erguida, a outra relaxada; pálpebra marcada
-        add("slime_corpo", fita("sobr", lambda s: ((0.205 - 0.100 * s), ey + 0.082 + 0.040 * math.sin(s * math.pi * 0.8)),
+        add("slime_corpo", fita("sobr", lambda s: ((0.205 - 0.100 * s), ey + 0.108 + 0.040 * math.sin(s * math.pi * 0.8)),
                                 lambda s: 0.015, 8, ROW["preto"], bvh, 0.005, 0.004), 0)
-        add("slime_corpo", fita("sobr", lambda s: (-(0.205 - 0.100 * s), ey + 0.060 - 0.006 * s),
+        add("slime_corpo", fita("sobr", lambda s: (-(0.205 - 0.100 * s), ey + 0.092 - 0.006 * s),
                                 lambda s: 0.015, 8, ROW["preto"], bvh, 0.005, 0.004), 0)
 
     # brilho de gelatina (decalques claros no alto à esquerda)
     brilho_cor = ROW["gel"]
     if skin == "metal":
         brilho_cor = ROW["estrela"]
-    add("slime_corpo", fita("brilho", lambda s: (lerp(-0.150, -0.272, s ** 0.9), lerp(0.620, 0.490, s) - 0.02 * math.sin(s * 3)),
+    add("slime_corpo", fita("brilho", lambda s: (lerp(-0.110, -0.240, s ** 0.9), lerp(0.700, 0.565, s) - 0.02 * math.sin(s * 3)),
                             lambda s: 0.042 * math.sin(math.pi * (0.1 + 0.8 * s)) + 0.004, 12, brilho_cor, bvh, 0.005, 0.004), 0)
-    add("slime_corpo", elipse("brilho2", -0.292, 0.440, 0.017, 0.017, brilho_cor, bvh, 0.005, 0.004, nu=10, nv=2), 0)
+    add("slime_corpo", elipse("brilho2", -0.268, 0.540, 0.017, 0.017, brilho_cor, bvh, 0.005, 0.004, nu=10, nv=2), 0)
 
     # ---------------------------------------------------------------- acessórios por skin
     if skin == "azul":
@@ -632,7 +662,7 @@ def construir(skin, verbose=False):
             a = 2 * math.pi * s
             k = (s * 5) % 1.0
             tri = 1 - abs(2 * k - 1)  # 0..1..0 por ponta
-            h = 0.052 + 0.070 * tri ** 1.2
+            h = 0.058 + 0.115 * tri ** 1.1
             r = lerp(R * 0.95, R, t)
             return (r * math.sin(a), t * h, r * math.cos(a) * 0.96)
         cor_ = folha("coroa_f", coroa_fn, 60, 3, ROW["ouro"])
@@ -642,7 +672,7 @@ def construir(skin, verbose=False):
         for i in range(5):
             a = 2 * math.pi * (i + 0.5) / 5
             px, pz = R * math.sin(a), R * math.cos(a) * 0.96
-            itens.append(esfera("bola", (px, 0.128, pz), (0.019, 0.019, 0.019), ROW["gema_r"] if i % 2 == 0 else ROW["gema_a"], 10, 7))
+            itens.append(esfera("bola", (px, 0.178, pz), (0.021, 0.021, 0.021), ROW["gema_r"] if i % 2 == 0 else ROW["gema_a"], 10, 7))
         gem = esfera("gema", (0, 0.040, R * 0.96 + 0.006), (0.028, 0.028, 0.012), ROW["gema_r"], 10, 7)
         itens.append(gem)
         for ob in itens:
@@ -746,6 +776,22 @@ def construir(skin, verbose=False):
             orientar(m, p, n, roll=(18 if ang > 0 else -14))
             partes.setdefault("moedas_corpo", []).append((m, 0.008))
 
+    # núcleo: cristal facetado engastado na barriga (brilha por contraste) + espinhos de gel laterais
+    NUC = {"classico": "amarelo", "azul": "gema_r", "rei": "ciano", "metal": "gema_r", "moedas": "gema_a"}[skin]
+    pc, nc = projetar(bvh, 0.0, 0.112, 0.0)
+    cr = esfera("cristal_nucleo", tuple(pc + nc * 0.004), (0.048, 0.072, 0.042), ROW[NUC], 6, 4)
+    uv_toon(cr, True)
+    add("slime_corpo", cr, 0.008, plano=True)
+    cr2 = esfera("cristal_brilho", tuple(pc + nc * 0.030 + Vector((-0.012, 0.020, 0.0))), (0.010, 0.020, 0.007), ROW["branco"], 6, 4)
+    uv_toon(cr2, True)
+    add("slime_corpo", cr2, 0, plano=True)
+    if skin in ("classico", "azul", "metal"):
+        for lado in (1, -1):
+            cam = [(0.300 * lado, 0.400, 0.0), (0.395 * lado, 0.470, 0.0), (0.455 * lado, 0.575, 0.0), (0.470 * lado, 0.690, 0.0)]
+            rr = [0.065, 0.055, 0.034, 0.004]
+            sp = tubo("espinho", cam, rr, [r * 0.9 for r in rr], segs=12, linhas=[cor] * 3, tampa0=False)
+            subdiv(sp, 1); aplicar(sp)
+            add("slime_corpo", sp, 0.010, vies=vies_corpo)
     return partes, olhos, bvh
 
 
@@ -848,16 +894,13 @@ def normalizar_e_montar(partes, olhos, saida_glb, verbose=False):
         if e_cont:
             ob.data.materials.append(m_preto)
         elif e_olho:
-            ob.data.materials.append(m_preto); ob.data.materials.append(m_branco)
+            ob.data.materials.append(m_toon)
         else:
             ob.data.materials.append(m_toon)
         for f in ob.data.polygons:
             f.material_index = 0
             f.use_smooth = True
-        if e_olho:
-            for f, k in zip(ob.data.polygons, idx_olho):
-                f.material_index = k
-        if e_cont or e_olho:
+        if e_cont:
             while ob.data.uv_layers:
                 ob.data.uv_layers.remove(ob.data.uv_layers[0])
 

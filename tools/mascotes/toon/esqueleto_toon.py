@@ -35,6 +35,7 @@ sys.path.insert(0, str(AQUI.parent))
 import animar_blender as ab  # noqa: E402  (clipes base, util de sinais, compactação)
 import linhas_internas as li  # noqa: E402  (sampler NEAREST; linha de tinta das linhas internas)
 sys.path.insert(0, str(AQUI))
+import dragao_besta_rig as RG  # noqa: E402  (juntas do dragão-besta)
 from animar_blender import (CLIPES, FPS, SUB, Pose, B, K, bpy, coords_mundo, janela, lag, np, vol)  # noqa: E402
 
 # 6 clipes base (animar_blender.CLIPES) + 7 de expressão definidos aqui (falar ... timido)
@@ -61,7 +62,9 @@ PERFIS = {
     "psicopato": _PATO,
     "pinguim": dict(pescoco=0, asas=True, asa_n=1, pes=True, rabo=0, amp={"asa_e": 0.8, "asa_d": 0.8, "quadril": 1.5, "tronco": 1.3},
                     squash=1.05, pulo=0.9, asa_caida=0.2),
-    "dragao": dict(pescoco=1, asas=True, asa_n=1, aletas=True, aleta_n=2, pes=True, rabo=2, squash=1.0, pulo=1.0),
+    # dragão-besta (dragao_besta.py): rig explícito lido de dragao_besta_rig.py (7 skins com a mesma postura)
+    "dragao": dict(besta=True, pescoco=3, asas=True, asa_n=2, aletas=True, aleta_n=2, pes=True, rabo=4, squash=1.0, pulo=0.65,
+                   aleta_k=0.16, yaw_max=12.0, amp={"raiz": 0.75, "tronco": 0.7, "quadril": 0.7, "rabo": 0.45}),
     "slime": dict(slime=True, squash=1.6, pulo=1.2),
     "unicornio": dict(pescoco=1, asas=True, asa_n=1, pes=True, quad=True, rabo=2, orelhas=False, squash=1.0, pulo=1.0),
     "cachorro": dict(pescoco=0, asas=True, asa_n=1, pes=True, rabo=2, orelhas=True, squash=1.0, pulo=1.0),
@@ -145,6 +148,8 @@ class Ilha:
 
 def analisar(corpo, objs, perfil, verbose=False):
     """Detecta ilhas de membros e as juntas da coluna. Coordenadas (x, cima, frente)."""
+    if perfil.get("besta"):
+        return analisar_besta(corpo, objs, perfil, verbose)
     P = coords_mundo(corpo)
     lab, inv = ilhas(corpo, P)
     H = max(float(coords_mundo(o)[:, 1].max()) for o in objs.values())
@@ -351,6 +356,143 @@ def analisar(corpo, objs, perfil, verbose=False):
 
 
 # ---------------------------------------------------------------------------------------------------
+# Dragão-besta: rig explícito (juntas em dragao_besta_rig.py, mesmas nas 7 skins). Cada ilha da malha é atribuída à
+# cadeia de ossos mais próxima do seu centro (espinha, asa, pata dianteira, pata traseira, cauda).
+# ---------------------------------------------------------------------------------------------------
+def _dist_poli(Q, pts):
+    """Distância mínima de cada ponto de Q (n,3) à polilinha pts."""
+    d = np.full(len(Q), 1e9)
+    for a, b in zip(pts[:-1], pts[1:]):
+        ab = b - a
+        t = np.clip(((Q - a) @ ab) / max(float(ab @ ab), 1e-12), 0, 1)
+        d = np.minimum(d, np.linalg.norm(Q - (a + t[:, None] * ab), axis=1))
+    return d
+
+
+def param_poli(Q, pts):
+    """Parâmetro t em [0,1] (fração do comprimento) do ponto mais próximo de cada ponto de Q sobre a polilinha pts."""
+    seg = [np.linalg.norm(b - a) for a, b in zip(pts[:-1], pts[1:])]
+    cum = np.concatenate([[0.0], np.cumsum(seg)])
+    best = np.full(len(Q), 1e9)
+    tt = np.zeros(len(Q))
+    for k, (a, b) in enumerate(zip(pts[:-1], pts[1:])):
+        ab = b - a
+        t = np.clip(((Q - a) @ ab) / max(float(ab @ ab), 1e-12), 0, 1)
+        d = np.linalg.norm(Q - (a + t[:, None] * ab), axis=1)
+        m = d < best
+        best = np.where(m, d, best)
+        tt = np.where(m, cum[k] + t * seg[k], tt)
+    return tt / cum[-1], cum / cum[-1]
+
+
+def coord_espinha(P, info):
+    """Coordenada s (comprimento de arco) da projeção de cada ponto na polilinha da coluna (plano y-z), ou y."""
+    poli = info.get("esp_poli")
+    if poli is None:
+        return P[:, 1]
+    A = np.array(poli)[:, 1:]  # (y, z)
+    Q = P[:, 1:]
+    seg = [np.linalg.norm(b - a) for a, b in zip(A[:-1], A[1:])]
+    cum = np.concatenate([[0.0], np.cumsum(seg)])
+    best = np.full(len(Q), 1e9)
+    ss = np.zeros(len(Q))
+    for k, (a, b) in enumerate(zip(A[:-1], A[1:])):
+        ab = b - a
+        t = np.clip(((Q - a) @ ab) / max(float(ab @ ab), 1e-12), 0, 1)
+        d = np.linalg.norm(Q - (a + t[:, None] * ab), axis=1)
+        m = d < best
+        best = np.where(m, d, best)
+        ss = np.where(m, cum[k] + t * seg[k], ss)
+    return ss
+
+
+def analisar_besta(corpo, objs, perfil, verbose=False):
+    E = RG.ESC
+    S = lambda p: np.array(p, float) * E  # noqa: E731
+    P = coords_mundo(corpo)
+    lab, inv = ilhas(corpo, P)
+    H = max(float(coords_mundo(o)[:, 1].max()) for o in objs.values())
+    il = [Ilha(i, P[lab == i]) for i in range(int(lab.max()) + 1)]
+    info = dict(H=H, P=P, lab=lab, inv=inv, ilhas=il, papeis={}, membros=[])
+    cab_dir = RG.cabeca_dir()
+    jq, jm, jp = S(RG.QUADRIL), S(RG.MEIO), S(RG.PEITO)
+    n1, n2, jh = S(RG.PESC[1]), S(RG.PESC[2]), S(RG.PESC[3])
+    ponta_cab = jh + np.array(cab_dir) * 0.62 * E
+    espinha = [jq, jm, jp, n1, n2, jh, ponta_cab]
+    info["esp_poli"] = espinha
+    seg = [np.linalg.norm(b - a) for a, b in zip(espinha[:-1], espinha[1:])]
+    # coordenada s só no plano y-z: comprimentos de arco no plano
+    segyz = [np.linalg.norm((b - a)[1:]) for a, b in zip(espinha[:-1], espinha[1:])]
+    cum = np.concatenate([[0.0], np.cumsum(segyz)])
+    info["juntas_esp"] = [float(c) for c in cum[1:6]]
+    info["largura_esp"] = [0.045 * H, 0.04 * H, 0.03 * H, 0.03 * H, 0.03 * H]
+    info["espinha"] = [(n, 0.0) for n in ("quadril", "tronco", "pescoco", "pescoco2", "pescoco3", "cabeca")]
+    info["cabeca_osso"] = "cabeca"
+    info["zc"] = float(jm[2])
+    info["neck"] = float(jp[1])
+    info["head"] = float(jh[1] - 0.05 * H)
+    info["base"] = float(jp[1])
+    info["top"] = float(H)
+    info["npes"] = 3
+    info["osso_espinha"] = [("quadril", jq, jm, "raiz"), ("tronco", jm, jp, "quadril"), ("pescoco", jp, n1, "tronco"),
+                            ("pescoco2", n1, n2, "pescoco"), ("pescoco3", n2, jh, "pescoco2"), ("cabeca", jh, ponta_cab, "pescoco3")]
+    # cadeias de membros (juntas finais)
+    cadeias = {}
+
+    def lado_(sgn):
+        return lambda p: np.array([p[0] * sgn, p[1], p[2]])
+    chains_cls = {}   # chave -> lista de polilinhas para classificar ilhas
+    for lado, sgn in (("e", 1), ("d", -1)):
+        X = lambda p, sgn=sgn: S((p[0] * sgn, p[1], p[2]))  # noqa: E731
+        br = [X(p) for p in RG.BRACO]
+        asa_r, asa_c, asa_p = X(RG.ASA["raiz"]), X(RG.ASA["cot"]), X(RG.ASA["pulso"])
+        pts = [X(p) for p in RG.ASA_PONTAS]
+        tipmid = asa_p + (np.mean(pts, axis=0) - asa_p) * 0.62
+        pe = [X(p) for p in RG.PERNA]
+        cadeias[("asa", lado)] = dict(tipo="asa", lado=lado, juntas=[br[0], br[1], br[3]], n=2, t0=0.0, t1=0.30, bw=0.12)
+        cadeias[("aleta", lado)] = dict(tipo="aleta", lado=lado, juntas=[asa_r, asa_p, tipmid], n=2, t0=0.0, t1=0.22, bw=0.10)
+        cadeias[("pe", lado)] = dict(tipo="pe", lado=lado, juntas=[pe[0], pe[2], pe[4]], n=2, t0=0.0, t1=0.34, bw=0.10)
+        chains_cls[("asa", lado)] = [br]
+        chains_cls[("aleta", lado)] = [[asa_r, asa_c, asa_p]] + [[asa_p, t] for t in pts] + [[X(RG.ASA_FLANCO), asa_r]]
+        chains_cls[("pe", lado)] = [pe]
+    cj = [S(RG.CAUDA[i]) for i in RG.CAUDA_OSSOS]
+    cadeias[("rabo", None)] = dict(tipo="rabo", lado=None, juntas=cj, n=4, t0=0.0, t1=0.16, bw=0.10)
+    chains_cls[("rabo", None)] = [[S(p) for p in RG.CAUDA]]
+    chains_cls[("espinha", None)] = [espinha]
+    # atribuição: cada ilha à cadeia mais próxima do centro (todas as ilhas pertencem a alguma)
+    grupos = {k: [] for k in chains_cls}
+    for a in il:
+        c = np.array([a.c])
+        # centro "ponderado": média dos vértices (mais robusto que a caixa para peças curvas como a cauda)
+        c = a.Q.mean(0, keepdims=True)
+        dist = {k: min(float(_dist_poli(c, np.array(pl))[0]) for pl in pls) for k, pls in chains_cls.items()}
+        # espinha tem leve vantagem (peças centrais)
+        dist[("espinha", None)] *= 0.9
+        dist[("rabo", None)] *= 0.55   # a ponta da cauda sobe perto do flanco da asa: fica no rabo
+        k = min(dist, key=dist.get)
+        grupos[k].append(a.i)
+    for k, lista in grupos.items():
+        if k[0] == "espinha":
+            continue
+        cfg = dict(cadeias[k])
+        if not lista:
+            continue
+        j = cfg["juntas"]
+        _, cum_ = param_poli(np.array([j[0]]), j)
+        cfg.update(ilhas=lista, modo="t", poli=True, cortes=[float(x) for x in cum_[1:-1]])
+        info["membros"].append(cfg)
+        for i in lista:
+            info["papeis"][i] = (cfg["tipo"], cfg["lado"])
+    esp_il = grupos[("espinha", None)]
+    info["tronco_il"] = max(esp_il, key=lambda i: il[i].n) if esp_il else 0
+    info["asa_rest"] = {"e": 0.0, "d": 0.0}
+    if verbose:
+        print(f"   [besta] H={H:.3f} ilhas={len(il)} espinha={len(esp_il)} " +
+              " ".join(f"{k[0]}{k[1] or ''}={len(v)}" for k, v in grupos.items() if k[0] != "espinha"))
+    return info
+
+
+# ---------------------------------------------------------------------------------------------------
 # Armature
 # ---------------------------------------------------------------------------------------------------
 def nomes_membro(m):
@@ -383,6 +525,22 @@ def criar_armature(nome, info, perfil):
         ordem.append(n)
 
     osso("raiz", (0, 0, zc), (0, 0.07 * H, zc))
+    if perfil.get("besta"):
+        for n_, a_, b_, p_ in info["osso_espinha"]:
+            osso(n_, tuple(a_), tuple(b_), p_)
+        for m in info["membros"]:
+            ns = nomes_membro(m)
+            m["ossos"] = ns
+            pj = {"asa": "tronco", "aleta": "tronco", "pe": "raiz", "rabo": "quadril"}[m["tipo"]]
+            for k, nn in enumerate(ns):
+                osso(nn, tuple(m["juntas"][k]), tuple(m["juntas"][k + 1]), pj)
+                pj = nn
+        bpy.ops.object.mode_set(mode="OBJECT")
+        for b in data.bones:
+            b.use_deform = True
+        data.display_type = "STICK"
+        info["nomes"] = ordem
+        return arm
     espinha = []
     if perfil.get("slime"):
         topo = info["top"]
@@ -454,15 +612,15 @@ def pesos_espinha(y, info):
     return out
 
 
-def peso_cadeia(t, n):
-    """n segmentos ao longo de t em [0,1], com transições suaves (n x nseg)."""
+def peso_cadeia(t, n, cortes=None, bw=0.14):
+    """n segmentos ao longo de t em [0,1], com transições suaves (n x nseg). `cortes` = posições (t) das juntas."""
     if n == 1:
         return np.ones((len(t), 1))
     out = np.zeros((len(t), n))
-    bw = 0.14
+    cortes = cortes if cortes is not None else [(k + 1) / n for k in range(n - 1)]
     for k in range(n):
-        a = suave((t - (k / n - bw)) / (2 * bw)) if k > 0 else np.ones(len(t))
-        b = suave((t - ((k + 1) / n - bw)) / (2 * bw)) if k < n - 1 else np.zeros(len(t))
+        a = suave((t - (cortes[k - 1] - bw)) / (2 * bw)) if k > 0 else np.ones(len(t))
+        b = suave((t - (cortes[k] - bw)) / (2 * bw)) if k < n - 1 else np.zeros(len(t))
         out[:, k] = a - b
     return out
 
@@ -474,7 +632,7 @@ def calcular_pesos(info, perfil):
     idx = {n: i for i, n in enumerate(nomes)}
     W = np.zeros((len(P), len(nomes)))
     esp = [n for n, _ in info["espinha"]]
-    S = pesos_espinha(P[:, 1], info)
+    S = pesos_espinha(coord_espinha(P, info), info)
     for k, n in enumerate(esp):
         W[:, idx[n]] = S[:, k]
     membro_de = {}
@@ -490,11 +648,13 @@ def calcular_pesos(info, perfil):
         L = float(np.linalg.norm(u))
         u = u / max(L, 1e-9)
         t = (Q - a) @ u / max(L, 1e-9)
+        if m.get("poli"):
+            t, _ = param_poli(Q, [np.asarray(x) for x in j])
         if m["modo"] == "y":
             wl = 1.0 - suave((Q[:, 1] - m["ankle"]) / (0.06 * info["H"]))
         else:
             wl = suave((t - m["t0"]) / max(m["t1"] - m["t0"], 1e-6))
-        ch = peso_cadeia(np.clip(t, 0, 1), m["n"]) * wl[:, None]
+        ch = peso_cadeia(np.clip(t, 0, 1), m["n"], m.get("cortes"), m.get("bw", 0.14)) * wl[:, None]
         Wl = S[sel] * (1 - wl)[:, None]
         base = np.zeros((len(sel), len(nomes)))
         for k, n in enumerate(esp):
@@ -515,7 +675,7 @@ def calcular_pesos(info, perfil):
         return float(np.sqrt(d2.min()))
     idx_il = {i: np.nonzero(lab == i)[0] for i in range(int(lab.max()) + 1)}
     for x in range(int(lab.max()) + 1):
-        if x in membro_de or x == tr:
+        if x in membro_de or x == tr or perfil.get("besta"):
             continue
         ax = amostra(idx_il[x])
         d_tr = dmin(ax, amostra(idx_il[tr]))
@@ -1112,11 +1272,17 @@ def adaptar(pose, g, H, nome, perfil, info, ossos):
             if "aleta_" + lado not in ossos:
                 continue
             off = 0.0 if lado == "e" else 0.7
-            raise_ = 0.35 * np.clip(avg, -30, None) + 5 * np.sin(2 * ph_ + off) + 3 * np.sin(ph_ + 1.3 + off) - 260 * inerc
+            raise_ = perfil.get("aleta_k", 0.35) * np.clip(avg, -30, None) + 5 * np.sin(2 * ph_ + off) \
+                + 3 * np.sin(ph_ + 1.3 + off) - 260 * inerc
+            if perfil.get("besta"):   # asa grande: repouso aberto; fecha um pouco ao dormir/timidez, abre na surpresa
+                raise_ = raise_ + {"dormir": -12, "timido": -9, "surpreso": 12, "bravo": 12, "pensar": -3, "atencao": 5}.get(nome, 0)
+                raise_ = np.clip(raise_, -7, 12)
             if nome == "feliz":
-                raise_ = raise_ + 26 * np.sin(2 * math.pi * 5.5 * (t - 0.36 - off * 0.05)) * janela(g, 0.36, 0.92, 0.12)
+                raise_ = raise_ + (9 if perfil.get('besta') else 26) * np.sin(2 * math.pi * 5.5 * (t - 0.36 - off * 0.05)) * janela(g, 0.36, 0.92, 0.12)
             if nome == "triste":
-                raise_ = raise_ - 18
+                raise_ = raise_ - (8 if perfil.get("besta") else 18)
+            if perfil.get("besta"):
+                raise_ = np.clip(raise_, -7, 9)
             if nome == "andar":
                 raise_ = raise_ + 8 * np.sin(2 * ph_ + off)
             pose.rot("aleta_" + lado, roll=-s * raise_, pitch=-0.12 * raise_)
@@ -1139,21 +1305,23 @@ def adaptar(pose, g, H, nome, perfil, info, ossos):
     # 2) slime: mapeia os ossos genéricos para raiz/corpo/topo
     if perfil.get("slime"):
         return slime_pose(pose, g, H, nome, ossos)
-    # 3) quadrúpedes: asa (pata dianteira) levanta para frente em vez de abrir para o lado
-    if perfil.get("quad") and nome != "andar":
+    # 3) quadrúpedes / dragão-besta: asa (pata dianteira) levanta para frente em vez de abrir para o lado
+    if (perfil.get("quad") and nome != "andar") or perfil.get("besta"):
         for lado, s in (("e", 1.0), ("d", -1.0)):
             ch = d.get("asa_" + lado)
             if not ch or "rot" not in ch:
                 continue
             rot = ch["rot"]
             raise_ = -s * rot[:, 1]
-            ch["rot"] = np.stack([-0.62 * np.clip(raise_, -40, None) + 0.4 * rot[:, 0], -s * 0.12 * raise_, 0 * raise_], 1)
+            kb_ = 0.34 if perfil.get("besta") else 0.62
+            ch["rot"] = np.stack([-kb_ * np.clip(raise_, -40, None) + 0.4 * rot[:, 0], -s * 0.12 * raise_, 0 * raise_], 1)
     # 4) cadeia do pescoço: a rotação da cabeça é repartida com atraso entre os ossos do pescoço
     R = cabeca_pose(pose)
-    pescocos = [n for n in ("pescoco", "pescoco2") if n in ossos]
+    pescocos = [n for n in ("pescoco", "pescoco2", "pescoco3") if n in ossos]
     if R is not None and pescocos:
         parts = []
-        for share, f, z in [(0.26, 3.2, 0.5), (0.30, 4.4, 0.45)][:len(pescocos)]:
+        for share, f, z in ([(0.26, 3.2, 0.5), (0.30, 4.4, 0.45)] if len(pescocos) < 3 else
+                            [(0.20, 3.0, 0.5), (0.24, 4.0, 0.45), (0.26, 5.2, 0.42)])[:len(pescocos)]:
             parts.append(np.stack([share * lag(g, R[:, i], f, z) for i in range(3)], 1))
         for n, part in zip(pescocos, parts):
             pose.rot(n, pitch=part[:, 0], roll=part[:, 1], yaw=part[:, 2])
@@ -1163,6 +1331,8 @@ def adaptar(pose, g, H, nome, perfil, info, ossos):
             pose.rot("pescoco", pitch=2.2 * np.sin(ph - 1.0))
             if "pescoco2" in ossos:
                 pose.rot("pescoco2", pitch=-1.8 * np.sin(ph - 1.0), roll=2 * np.sin(2 * ph))
+            if "pescoco3" in ossos:
+                pose.rot("pescoco3", pitch=1.6 * np.sin(ph - 1.4), roll=-1.5 * np.sin(2 * ph + 0.5))
         if nome == "andar":
             pose.rot("pescoco", pitch=7 * np.sin(2 * ph - 0.6))
             if "pescoco2" in ossos:
@@ -1172,13 +1342,14 @@ def adaptar(pose, g, H, nome, perfil, info, ossos):
     # 5) secundárias: cauda, ponta da asa, orelhas (inércia da cabeça e do pulo)
     if R is not None:
         Rh = d["cabeca"]["rot"] if "cabeca" in d else R
-    for i, n in enumerate(("rabo", "rabo2")):
+    for i, n in enumerate(("rabo", "rabo2", "rabo3", "rabo4")):
         if n in ossos and i > 0:
             base = d.get("rabo", {}).get("rot")
             if base is None:
                 base = np.zeros((len(t), 3))
-            seg = np.stack([sec(g, base[:, k], 6.0, 0.28) for k in range(3)], 1)
-            pose.rot(n, pitch=-1.4 * seg[:, 0] + 90 * inerc, roll=0, yaw=-1.4 * seg[:, 2])
+            fq, amp_ = ((6.0, 1.4), (5.0, 1.6), (4.2, 1.7))[i - 1]
+            seg = np.stack([sec(g, base[:, k], fq, 0.28) for k in range(3)], 1)
+            pose.rot(n, pitch=-amp_ * seg[:, 0] + 90 * inerc, roll=0, yaw=-amp_ * seg[:, 2])
     if "rabo" in ossos:
         pose.rot("rabo", pitch=-60 * inerc)
     for lado, s in (("e", 1.0), ("d", -1.0)):
@@ -1195,6 +1366,16 @@ def adaptar(pose, g, H, nome, perfil, info, ossos):
             pose.rot(no, pitch=-2.2 * seg[:, 0] + 160 * inerc, roll=s * (-1.8 * seg[:, 1] + 160 * inerc * 0.4), yaw=-1.2 * seg[:, 2])
             if nome in ("idle", "atencao"):
                 pose.rot(no, roll=s * 3.0 * np.sin(2 * ph + (0 if lado == "e" else 1.7)))
+    # 5b) dragão-besta: pé (pe2) compensa a perna para ficar assentado; yaw da coluna/cabeça limitado (sempre de frente)
+    if perfil.get("besta"):
+        for lado in ("e", "d"):
+            if "pe_" + lado in d and "rot" in d["pe_" + lado] and "pe2_" + lado in ossos:
+                pr = d["pe_" + lado]["rot"][:, 0]
+                pose.rot("pe2_" + lado, pitch=-0.75 * pr)
+        ym = perfil.get("yaw_max", 12.0)
+        for osso in ("raiz", "quadril", "tronco", "pescoco", "pescoco2", "pescoco3", "cabeca"):
+            if osso in d and "rot" in d[osso]:
+                d[osso]["rot"][:, 2] = np.clip(d[osso]["rot"][:, 2], -ym, ym)
     # 6) cobertura total: todos os ossos com canais de rot/loc/scl em todos os clipes
     for osso in ossos:
         pose.rot(osso)
@@ -1391,6 +1572,17 @@ def coletar_lixo(js, bin_):
     return bytes(saida)
 
 
+def enxugar_saidas(saida):
+    """Orçamento do dragão-besta (21 ossos x 13 clipes): tira min/max dos acessores de SAÍDA das animações (opcionais no
+    glTF; só a entrada de tempo precisa deles). Poupa ~80 KB de json."""
+    js, bin_ = ab.ler_glb(saida)
+    saidas = {sm["output"] for an in js.get("animations", []) for sm in an["samplers"]}
+    for i in saidas:
+        js["accessors"][i].pop("min", None)
+        js["accessors"][i].pop("max", None)
+    return ab.escrever_glb(saida, js, bin_)
+
+
 def pos_processar(saida, entrada):
     js, bin_ = ab.ler_glb(saida)
     bin_ = ab._reduzir_animacoes(js, bin_)
@@ -1484,6 +1676,8 @@ def processar(entrada, saida, forcado=None, verbose=False):
     saida.parent.mkdir(parents=True, exist_ok=True)
     exportar(saida)
     tam = pos_processar(saida, entrada)
+    if perfil.get("besta"):
+        tam = enxugar_saidas(saida)
     av = conferir(entrada, saida, verbose)
     print(f"   -> {saida} ({tam / 1024:.0f} KB)" + ("  AVISOS: " + "; ".join(av) if av else "  (nós, materiais, rampa, sampler, UVs e canais conferem)"))
     if tam > 600 * 1024:
