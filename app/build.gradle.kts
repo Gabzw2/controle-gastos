@@ -72,8 +72,5 @@ dependencies {
     implementation(libs.firebase.auth)
     implementation(libs.kotlinx.coroutines.play.services)
 
-    // Mascotes 3D (Filament, Apache 2.0, gratuito)
-    implementation(libs.sceneview)
-
     testImplementation(libs.junit)
 }

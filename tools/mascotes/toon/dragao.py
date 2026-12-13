@@ -23,7 +23,7 @@ from PIL import Image
 
 AQUI = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
-EPICOS = ("negro", "vermelho")
+EPICOS = ("classico", "fogo", "gelo", "tesouro", "sombrio", "negro", "vermelho")
 
 # ---------------------------------------------------------------- paleta
 SOMBRA_MUL = (0.76, 0.72, 0.92)
@@ -301,7 +301,7 @@ def casco(ob, esp, nome):
         f.material_index = 0
     h = objeto(nome, bm)
     n = ntris(ob)
-    ratio = 0.25 if n > 800 else (0.4 if n > 200 else 0.6)
+    ratio = 0.2 if n > 800 else (0.35 if n > 200 else 0.6)
     mod(h, "DECIMATE", decimate_type="COLLAPSE", ratio=ratio, use_collapse_triangulate=True)
     aplicar(h, recalc=False)
     return h
@@ -462,6 +462,8 @@ def escalar_cabeca(partes, olhos_def, s, piv, extra=()):
     """Cresce a cabeça (e tudo que está nela) `s` vezes em torno de `piv` (pescoço)."""
     piv = Vector(piv)
     obs = list(HEAD_OBS) + [o for o, _ in partes["acc_cabeca"]] + [o for o, _ in partes.get("mandibula", [])]
+    vistos = set()   # a mandibula também está em HEAD_OBS: não escalar duas vezes
+    obs = [o for o in obs if not (o.name in vistos or vistos.add(o.name))]
     for ob in obs:
         for v in ob.data.vertices:
             v.co = V(piv + (G(v.co) - piv) * s)

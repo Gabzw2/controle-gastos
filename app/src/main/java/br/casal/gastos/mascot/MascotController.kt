@@ -6,26 +6,22 @@ import androidx.compose.runtime.setValue
 
 /**
  * Ponte entre as telas e um [MascotView]: a tela pede ("tocar o clipe X", "reagir a este evento") e fala (o balão
- * alimenta [talk]); o MascotView consome os pedidos no próximo quadro e informa quais clipes o modelo tem.
+ * alimenta [talk]); o MascotView consome os pedidos no próximo quadro e informa quais clipes o sprite tem.
  * Um controller por MascotView.
  */
 class MascotController {
-    /** Lip-sync do balão de fala: o balão chama begin/onChar/finish; o MascotView aplica a boca e o clipe "falar". */
+    /** Fala do balão: o balão chama begin/onChar/finish; o MascotView toca o clipe "falar" enquanto digita. */
     val talk = MascotTalk()
 
-    /** O modelo já carregou (com ou sem esqueleto). */
+    /** Os metadados do sprite já carregaram. */
     var loaded by mutableStateOf(false)
         internal set
 
-    /** Clipes glTF do modelo carregado (vazio = modelo procedural, sem esqueleto). */
+    /** Clipes do sprite carregado (vazio = ainda carregando ou sem sprite). */
     var clipNames: Set<String> by mutableStateOf(emptySet())
         internal set
 
-    /** O modelo tem o nó "mandibula" ou "boca" (lip-sync visível). */
-    var hasMouth by mutableStateOf(false)
-        internal set
-
-    /** A cena (SceneRig) dona deste controller; evita que a cena antiga limpe o estado da nova na troca de skin. */
+    /** A cena dona deste controller; evita que a cena antiga limpe o estado da nova na troca de skin. */
     internal var owner: Any? = null
 
     private val queue = ArrayDeque<(MascotClipPlayer) -> Unit>()

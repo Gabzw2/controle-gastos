@@ -1,8 +1,18 @@
 // Captura com Playwright: screenshots de cada personagem em todos os estados + quadros para GIF + checagem de grade de pixels
+// Uso: SAIDA=/tmp/hd2d/capturas node capturar.js   (sobe um servidor estático em pagina/ e lê o formato v2: CEL 224, sprite.json versao 2)
 const { chromium } = require('playwright');
 const fs = require('fs');
+const http = require('http');
+const path = require('path');
+const RAIZ = path.join(__dirname, 'pagina');
+const TIPOS = { '.html': 'text/html', '.png': 'image/png', '.json': 'application/json', '.js': 'text/javascript' };
+const srv = http.createServer((q, r) => {
+  const f = path.join(RAIZ, decodeURIComponent(q.url.split('?')[0]).replace(/^\/+$/, '/index.html'));
+  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'Content-Type': TIPOS[path.extname(f)] || 'application/octet-stream' }); r.end(d); } });
+});
 const OUT = '' + (process.env.SAIDA || '/tmp/hd2d/capturas') + '';
 (async () => {
+  await new Promise(ok => srv.listen(8765, '127.0.0.1', ok));
   fs.mkdirSync(OUT + '/quadros', { recursive: true });
   const b = await chromium.launch();
   const pg = await b.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
@@ -58,5 +68,5 @@ const OUT = '' + (process.env.SAIDA || '/tmp/hd2d/capturas') + '';
   }
   fs.writeFileSync(OUT + '/relatorio.json', JSON.stringify(rel, null, 1));
   console.log(JSON.stringify(rel.grade));
-  await b.close();
+  await b.close(); srv.close();
 })();

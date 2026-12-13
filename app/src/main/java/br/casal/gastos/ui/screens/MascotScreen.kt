@@ -128,7 +128,7 @@ fun MascotScreen(onBack: () -> Unit) {
                         controller = controller,
                     )
                     Text(
-                        "Toque para pular · arraste para girar",
+                        "Toque para animar · arraste para o lado para ele virar",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -233,7 +233,7 @@ private val SAMPLE_MONTH = MascotMonth(
     pendingCount = 0,
 )
 
-/** "Testar animação": um chip por clipe do esqueleto (desativado se o modelo atual não tem o clipe) e o botão "Falar". */
+/** "Testar animação": um chip por clipe do sprite (desativado se o mascote atual não tem o clipe) e o botão "Falar". */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AnimationTestSection(controller: MascotController, onSpeak: () -> Unit) {
@@ -244,13 +244,7 @@ private fun AnimationTestSection(controller: MascotController, onSpeak: () -> Un
         }
         if (controller.loaded && controller.clipNames.isEmpty()) {
             Text(
-                "Este modelo ainda não tem animações de esqueleto.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else if (controller.loaded && !controller.hasMouth) {
-            Text(
-                "Este modelo ainda não tem boca separada: a fala só balança o corpo.",
+                "Este mascote ainda não tem animações.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -352,8 +346,8 @@ private fun AuraSection(
                             selected = enabled && cor == aura.cor,
                             enabled = enabled,
                             onClick = {
-                                // escolher uma cor com "Nenhuma" ativa liga o Brilho
-                                val tipo = if (aura.isNone) AuraTipo.BRILHO else aura.tipo
+                                // escolher uma cor com "Nenhuma" ativa a aura padrão (Luz)
+                                val tipo = if (aura.isNone) MascotAura.DEFAULT.tipo else aura.tipo
                                 onChange(MascotAura(tipo, cor))
                             },
                         )

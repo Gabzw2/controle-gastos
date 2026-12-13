@@ -62,12 +62,12 @@ class MascotClipPlayerExpressionTest {
     }
 
     @Test
-    fun talkingCrossfadesIntoTheClip() {
+    fun talkingSwitchesToTheClipImmediately() {
         val p = settled()
         p.talking = true
-        var sawFade = false
-        repeat(30) { if (p.update(dt).isCrossFading) sawFade = true }
-        assertTrue(sawFade)
+        val f = p.update(dt)
+        assertEquals(MascotClipNames.TALK, f.curName)
+        assertEquals(6, f.curIndex)
     }
 
     @Test

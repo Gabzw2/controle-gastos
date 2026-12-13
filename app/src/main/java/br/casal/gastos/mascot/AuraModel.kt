@@ -9,30 +9,57 @@ import kotlin.math.roundToInt
  * Cores são ARGB (Int, 0xAARRGGBB); a camada Compose converte com Color(argb).
  */
 
-/** Tipo de efeito da aura. [emoji] e [rotulo] são usados nos chips da tela Mascote. */
+/**
+ * Tipo (elemento) da aura. [emoji] e [rotulo] são usados nos chips da tela Mascote.
+ * Cada elemento tem geometria, física e ritmo próprios (ver AuraDraw*.kt / AuraSim).
+ */
 enum class AuraTipo(val rotulo: String, val emoji: String) {
     NENHUMA("Nenhuma", "🚫"),
 
-    /** Halo pulsante suave. */
-    BRILHO("Brilho", "✨"),
+    /** Línguas de fogo subindo, brasas, círculo mágico flamejante. */
+    FOGO("Fogo", "🔥"),
 
-    /** Labaredas estilizadas subindo atrás do mascote. */
-    CHAMA("Chama", "🔥"),
+    /** Arcos elétricos irregulares e ramificados, clarões curtos. */
+    TROVAO("Trovão", "⚡"),
 
-    /** Partículas que sobem e piscam. */
-    FAISCAS("Faíscas", "🎇"),
+    /** Cristais de gelo, flocos hexagonais, névoa fria. */
+    GELO("Gelo", "❄️"),
 
-    /** Raios elétricos em zigue-zague, esporádicos. */
-    RAIOS("Raios", "⚡"),
+    /** Feixes celestiais, asas e penas, anéis rúnicos dourados. */
+    LUZ("Luz", "✨"),
 
-    /** Estrelinhas orbitando em elipse. */
-    ESTRELAS("Estrelas", "⭐"),
+    /** Vórtice sombrio, relâmpagos roxos, fumaça. */
+    TREVAS("Trevas", "🌑"),
 
-    /** Bolhas subindo. */
-    BOLHAS("Bolhas", "🫧"),
+    /** Redemoinho de folhas/pétalas em espiral, fitas de vento. */
+    VENTO("Vento", "🍃"),
 
-    /** Fumaça sombria espiralando. */
-    FUMACA("Fumaça", "🌫️"),
+    /** Constelações, estrelas cadentes, círculo arcano. */
+    COSMICO("Cósmico", "🌌"),
+    ;
+
+    companion object {
+        /** Nomes antigos (salvos nas preferências) -> tipo novo. */
+        private val LEGADO = mapOf(
+            "CHAMA" to FOGO,
+            "RAIOS" to TROVAO,
+            "BOLHAS" to GELO,
+            "BRILHO" to LUZ,
+            "FUMACA" to TREVAS,
+            "FAISCAS" to VENTO,
+            "ESTRELAS" to COSMICO,
+        )
+
+        /**
+         * Lê um nome de tipo (atual ou antigo, sem diferenciar maiúsculas/espaços). Nome desconhecido, nulo ou vazio
+         * -> null (quem chama decide o padrão).
+         */
+        fun fromName(name: String?): AuraTipo? {
+            val n = name?.trim()?.uppercase() ?: return null
+            if (n.isEmpty()) return null
+            return entries.firstOrNull { it.name == n } ?: LEGADO[n]
+        }
+    }
 }
 
 /**
@@ -106,13 +133,16 @@ object AuraColors {
         val p = v * (1f - s)
         val q = v * (1f - s * f)
         val u = v * (1f - s * (1f - f))
-        val (r, g, b) = when (i % 6) {
-            0 -> Triple(v, u, p)
-            1 -> Triple(q, v, p)
-            2 -> Triple(p, v, u)
-            3 -> Triple(p, q, v)
-            4 -> Triple(u, p, v)
-            else -> Triple(v, p, q)
+        val r: Float
+        val g: Float
+        val b: Float
+        when (i % 6) {
+            0 -> { r = v; g = u; b = p }
+            1 -> { r = q; g = v; b = p }
+            2 -> { r = p; g = v; b = u }
+            3 -> { r = p; g = q; b = v }
+            4 -> { r = u; g = p; b = v }
+            else -> { r = v; g = p; b = q }
         }
         return (0xFF shl 24) or (to255(r) shl 16) or (to255(g) shl 8) or to255(b)
     }
@@ -127,25 +157,93 @@ object AuraColors {
     /** Distância cromática simples (0..765) entre duas cores ARGB. */
     fun distance(a: Int, b: Int): Int =
         abs(red(a) - red(b)) + abs(green(a) - green(b)) + abs(blue(a) - blue(b))
+
+    /** Mistura linear (f = 0 -> [a], f = 1 -> [b]) em ARGB opaco. */
+    fun mix(a: Int, b: Int, f: Float): Int {
+        val k = f.coerceIn(0f, 1f)
+        fun ch(x: Int, y: Int) = (x + (y - x) * k).roundToInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (ch(red(a), red(b)) shl 16) or (ch(green(a), green(b)) shl 8) or ch(blue(a), blue(b))
+    }
+}
+
+/**
+ * Rampa de 5 tons (estilo pixel art) de cada [AuraCor]: contorno, sombra, corpo, luz e brilho máximo.
+ * Formas sólidas usam a rampa inteira (o contorno garante leitura em fundo claro e escuro); brilhos aditivos usam
+ * LIGHT/HOT. Na cor Preto o corpo é escuro e o contorno/realces são claros. No Arco-íris a rampa gira no matiz
+ * (24 passos, para o visual "paletizado" do pixel art).
+ */
+object AuraPalette {
+    const val OUTLINE = 0
+    const val SHADE = 1
+    const val MAIN = 2
+    const val LIGHT = 3
+    const val HOT = 4
+    const val TONES = 5
+
+    private const val RAINBOW_STEPS = 24
+
+    private val fixed: Array<IntArray> = Array(AuraCor.entries.size) { i ->
+        val c = AuraCor.entries[i]
+        if (c.rainbow) {
+            IntArray(TONES)
+        } else if (c.dark) {
+            intArrayOf(
+                c.edge,
+                AuraColors.mix(c.main, 0xFF000000.toInt(), 0.35f),
+                c.main,
+                AuraColors.mix(c.main, c.glow, 0.6f),
+                AuraColors.mix(c.glow, c.edge, 0.5f),
+            )
+        } else {
+            intArrayOf(
+                AuraColors.mix(c.edge, 0xFF000000.toInt(), 0.35f),
+                c.edge,
+                c.main,
+                c.glow,
+                AuraColors.mix(c.glow, 0xFFFFFFFF.toInt(), 0.65f),
+            )
+        }
+    }
+
+    private val rainbow: Array<IntArray> = Array(RAINBOW_STEPS) { k ->
+        val h = (k + 0.5f) * 360f / RAINBOW_STEPS
+        intArrayOf(
+            AuraColors.hsvToArgb(h, 0.90f, 0.55f),
+            AuraColors.hsvToArgb(h, 0.85f, 0.74f),
+            AuraColors.hsvToArgb(h, 0.78f, 0.95f),
+            AuraColors.hsvToArgb(h, 0.45f, 1.00f),
+            AuraColors.hsvToArgb(h, 0.12f, 1.00f),
+        )
+    }
+
+    /** Tom [tone] (0..4) da cor [cor] no instante [t] (s); [phase] 0..1 desloca o matiz do Arco-íris. Sem alocação. */
+    fun argb(cor: AuraCor, tone: Int, t: Float = 0f, phase: Float = 0f): Int {
+        val k = tone.coerceIn(0, TONES - 1)
+        if (!cor.rainbow) return fixed[cor.ordinal][k]
+        val step = (AuraColors.rainbowHue(t, phase) / 360f * RAINBOW_STEPS).toInt().coerceIn(0, RAINBOW_STEPS - 1)
+        return rainbow[step][k]
+    }
 }
 
 /** Aura escolhida: tipo + cor. Vale para qualquer mascote. */
 data class MascotAura(val tipo: AuraTipo, val cor: AuraCor) {
-    /** "TIPO:COR" (nomes dos enums), ex.: "BRILHO:DOURADO". */
+    /** "TIPO:COR" (nomes dos enums), ex.: "LUZ:DOURADO". */
     fun serialize(): String = "${tipo.name}:${cor.name}"
 
     val isNone: Boolean get() = tipo == AuraTipo.NENHUMA
 
     companion object {
-        val DEFAULT = MascotAura(AuraTipo.BRILHO, AuraCor.DOURADO)
+        val DEFAULT = MascotAura(AuraTipo.LUZ, AuraCor.DOURADO)
 
-        /** Lê "TIPO:COR" (sem diferenciar maiúsculas); null, vazio ou qualquer parte inválida -> [DEFAULT]. */
+        /**
+         * Lê "TIPO:COR" (sem diferenciar maiúsculas). Aceita os nomes antigos de tipo (CHAMA, RAIOS, BOLHAS, BRILHO,
+         * FUMACA, FAISCAS, ESTRELAS). Null, vazio ou qualquer parte inválida -> [DEFAULT].
+         */
         fun parse(raw: String?): MascotAura {
             if (raw.isNullOrBlank()) return DEFAULT
             val parts = raw.trim().split(':')
             if (parts.size != 2) return DEFAULT
-            val tipo = AuraTipo.entries.firstOrNull { it.name.equals(parts[0].trim(), ignoreCase = true) }
-                ?: return DEFAULT
+            val tipo = AuraTipo.fromName(parts[0]) ?: return DEFAULT
             val cor = AuraCor.entries.firstOrNull { it.name.equals(parts[1].trim(), ignoreCase = true) }
                 ?: return DEFAULT
             return MascotAura(tipo, cor)

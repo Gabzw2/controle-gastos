@@ -63,7 +63,7 @@ PERFIS = {
                     squash=1.05, pulo=0.9, asa_caida=0.2),
     "dragao": dict(pescoco=1, asas=True, asa_n=1, aletas=True, aleta_n=2, pes=True, rabo=2, squash=1.0, pulo=1.0),
     "slime": dict(slime=True, squash=1.6, pulo=1.2),
-    "unicornio": dict(pescoco=1, asas=True, asa_n=1, pes=True, rabo=2, orelhas=False, squash=1.0, pulo=1.0),
+    "unicornio": dict(pescoco=1, asas=True, asa_n=1, pes=True, quad=True, rabo=2, orelhas=False, squash=1.0, pulo=1.0),
     "cachorro": dict(pescoco=0, asas=True, asa_n=1, pes=True, rabo=2, orelhas=True, squash=1.0, pulo=1.0),
     "gato": dict(pescoco=0, asas=True, asa_n=1, pes=True, rabo=2, orelhas=True, squash=1.0, pulo=1.0),
     "coruja": dict(pescoco=0, asas=True, asa_n=2, pes=True, rabo=0, amp={"cabeca": 1.3, "asa_e": 0.9, "asa_d": 0.9}, squash=1.0,
@@ -940,7 +940,9 @@ def clip_comemorar(g, H):
     t = g.t
     hops = [(0.26, 0.64, 0.20), (0.80, 1.20, 0.16), (1.34, 1.84, 0.30)]
     p.loc("raiz", up=sum(hop(g, a, b, h) for a, b, h in hops))
-    p.rot("raiz", yaw=K(g, [(0, 0), (0.2, -10), (0.7, -6), (0.85, 4), (1.02, 150), (1.16, 330), (1.26, 366), (1.4, 356), (1.55, 361), (2.4, 360)]))
+    # Sempre de frente (3/4): no lugar do giro de 360°, o segundo pulo é um "power pose" com o peito aberto.
+    p.rot("raiz", yaw=K(g, [(0, 0), (0.2, -6), (0.7, -4), (0.85, 5), (1.02, 9), (1.16, 6), (1.26, -3), (1.4, -6), (1.55, 2), (2.4, 0)]),
+          pitch=K(g, [(0, 0), (0.22, 6), (0.32, -7), (0.62, 0), (0.76, 5), (0.86, -10), (1.1, -8), (1.24, 6), (1.32, 5), (1.42, -9), (1.7, -6), (1.9, 9), (2.05, -2), (2.4, 0)]))
     sy = K(g, [(0, 1), (0.14, 0.95), (0.22, 0.82), (0.26, 0.84), (0.31, 1.12), (0.5, 1.04), (0.62, 1.05), (0.68, 0.85), (0.76, 0.88), (0.84, 1.10),
                (1.04, 1.03), (1.16, 1.05), (1.24, 0.86), (1.30, 0.84), (1.40, 1.14), (1.6, 1.06), (1.78, 1.08), (1.88, 0.76), (1.98, 1.09),
                (2.1, 0.96), (2.22, 1.02), (2.4, 1.0)])
@@ -1307,7 +1309,7 @@ def restaurar_materiais(js, bin_, entrada):
     mat_in = {}
     for n in ji["nodes"]:
         if "mesh" in n:
-            mat_in[n["name"]] = ji["meshes"][n["mesh"]]["primitives"][0].get("material")
+            mat_in[n["name"]] = [pr.get("material") for pr in ji["meshes"][n["mesh"]]["primitives"]]
     for k in ("materials", "textures", "samplers", "images"):
         if k in ji:
             js[k] = copy.deepcopy(ji[k])
@@ -1322,11 +1324,14 @@ def restaurar_materiais(js, bin_, entrada):
         img["bufferView"] = len(js["bufferViews"]) - 1
     for n in js["nodes"]:
         if "mesh" in n and n["name"] in mat_in:
-            for pr in js["meshes"][n["mesh"]]["primitives"]:
-                if mat_in[n["name"]] is None:
+            lista_m = mat_in[n["name"]]
+            for k, pr in enumerate(js["meshes"][n["mesh"]]["primitives"]):
+                # um material por primitiva (olhos: preto + toon); se a contagem mudou, usa o da primeira
+                mt = lista_m[k] if len(lista_m) == len(js["meshes"][n["mesh"]]["primitives"]) else lista_m[0]
+                if mt is None:
                     pr.pop("material", None)
                 else:
-                    pr["material"] = mat_in[n["name"]]
+                    pr["material"] = mt
     li.forcar_nearest(js)  # NEAREST/NEAREST sem mipmap (minFilter 9984 mistura as linhas da rampa no celular)
     ext = set(ji.get("extensionsUsed", []))
     js["extensionsUsed"] = sorted(ext)

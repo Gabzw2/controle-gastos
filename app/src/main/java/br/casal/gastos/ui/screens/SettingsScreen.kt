@@ -125,7 +125,7 @@ fun SettingsScreen(onOpenMascot: () -> Unit = {}) {
         }
 
         SectionCard("Mascote") {
-            Text("Escolha o mascote 3D que acompanha você no Resumo.")
+            Text("Escolha o mascote que acompanha você no Resumo.")
             OutlinedButton(onClick = onOpenMascot) { Text("Mascote") }
         }
 

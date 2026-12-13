@@ -12,8 +12,8 @@ class AuraTest {
 
     @Test
     fun serializaTipoECor() {
-        assertEquals("BRILHO:DOURADO", MascotAura(AuraTipo.BRILHO, AuraCor.DOURADO).serialize())
-        assertEquals("RAIOS:ARCO_IRIS", MascotAura(AuraTipo.RAIOS, AuraCor.ARCO_IRIS).serialize())
+        assertEquals("LUZ:DOURADO", MascotAura(AuraTipo.LUZ, AuraCor.DOURADO).serialize())
+        assertEquals("TROVAO:ARCO_IRIS", MascotAura(AuraTipo.TROVAO, AuraCor.ARCO_IRIS).serialize())
     }
 
     @Test
@@ -26,16 +26,35 @@ class AuraTest {
 
     @Test
     fun parseAceitaMinusculasEEspacos() {
-        assertEquals(MascotAura(AuraTipo.CHAMA, AuraCor.AZUL), MascotAura.parse(" chama : Azul "))
-        assertEquals(MascotAura(AuraTipo.BRILHO, AuraCor.DOURADO), MascotAura.parse("Brilho:Dourado"))
+        assertEquals(MascotAura(AuraTipo.FOGO, AuraCor.AZUL), MascotAura.parse(" fogo : Azul "))
+        assertEquals(MascotAura(AuraTipo.LUZ, AuraCor.DOURADO), MascotAura.parse("Luz:Dourado"))
     }
 
     @Test
     fun valorInvalidoVoltaAoPadrao() {
-        val padrao = MascotAura(AuraTipo.BRILHO, AuraCor.DOURADO)
+        val padrao = MascotAura(AuraTipo.LUZ, AuraCor.DOURADO)
         assertEquals(padrao, MascotAura.DEFAULT)
-        listOf(null, "", "   ", "BRILHO", "BRILHO:", ":DOURADO", "XYZ:DOURADO", "CHAMA:INEXISTENTE", "A:B:C", "CHAMA;AZUL")
+        listOf(null, "", "   ", "LUZ", "LUZ:", ":DOURADO", "XYZ:DOURADO", "FOGO:INEXISTENTE", "A:B:C", "FOGO;AZUL")
             .forEach { assertEquals("para '$it'", padrao, MascotAura.parse(it)) }
+    }
+
+    @Test
+    fun nomesAntigosMigram() {
+        val mapa = mapOf(
+            "CHAMA" to AuraTipo.FOGO, "RAIOS" to AuraTipo.TROVAO, "BOLHAS" to AuraTipo.GELO,
+            "BRILHO" to AuraTipo.LUZ, "FUMACA" to AuraTipo.TREVAS, "FAISCAS" to AuraTipo.VENTO,
+            "ESTRELAS" to AuraTipo.COSMICO,
+        )
+        for ((antigo, novo) in mapa) {
+            assertEquals(novo, AuraTipo.fromName(antigo))
+            assertEquals(novo, AuraTipo.fromName(" ${antigo.lowercase()} "))
+            assertEquals(MascotAura(novo, AuraCor.ROXO), MascotAura.parse("$antigo:ROXO"))
+        }
+        for (t in AuraTipo.entries) assertEquals(t, AuraTipo.fromName(t.name))
+        assertEquals(null, AuraTipo.fromName("XYZ"))
+        assertEquals(null, AuraTipo.fromName(null))
+        assertEquals(8, AuraTipo.entries.size)
+        assertEquals(13, AuraCor.entries.size)
     }
 
     @Test
@@ -169,7 +188,7 @@ class AuraTest {
     @Test
     fun simulacaoRespeitaOTetoParaTodosOsTipos() {
         for (tipo in AuraTipo.entries) {
-            for (cap in listOf(AURA_MAX_PARTICLES, 24)) {
+            for (cap in listOf(AURA_MAX_PARTICLES, AURA_COMPACT_PARTICLES)) {
                 val sim = AuraSim(tipo, cap, seed = 3)
                 var maxAlive = 0
                 repeat(60 * 20) { f ->
@@ -180,7 +199,7 @@ class AuraTest {
                     assertTrue(sim.activeBolts() <= AURA_MAX_BOLTS)
                 }
                 assertTrue("$tipo: max=$maxAlive cap=$cap", maxAlive <= cap)
-                if (tipo != AuraTipo.NENHUMA && tipo != AuraTipo.BRILHO && tipo != AuraTipo.RAIOS) {
+                if (tipo != AuraTipo.NENHUMA && tipo != AuraTipo.TROVAO) {
                     assertTrue("$tipo deveria ter partículas", maxAlive > 0)
                 }
             }
@@ -188,23 +207,23 @@ class AuraTest {
     }
 
     @Test
-    fun particulasMorremEDeixamVagasQuandoOTempoPassa() {
-        val sim = AuraSim(AuraTipo.FAISCAS, AURA_MAX_PARTICLES, seed = 5)
-        repeat(300) { sim.update(1f / 60f) }
-        val vivas = sim.pool.aliveCount
-        assertTrue(vivas > 0)
-        // não há acúmulo: a população fica estável em vez de crescer sem limite
-        repeat(600) { sim.update(1f / 60f) }
-        assertTrue(sim.pool.aliveCount <= AURA_MAX_PARTICLES)
-        for (i in 0 until sim.pool.capacity) {
-            if (sim.pool.alive[i]) assertTrue(sim.pool.age[i] <= sim.pool.life[i])
+    fun orcamentoCompactoEMenorQueOCheio() {
+        assertTrue(AURA_COMPACT_PARTICLES < AURA_MAX_PARTICLES)
+        for (tipo in AuraTipo.entries.filter { it != AuraTipo.NENHUMA }) {
+            fun media(cap: Int): Float {
+                val sim = AuraSim(tipo, cap, seed = 11)
+                var soma = 0L
+                repeat(600) { sim.update(1f / 60f, AuraDynamics.forMood(MascotMood.NEUTRAL)); if (it >= 300) soma += sim.pool.aliveCount }
+                return soma / 300f
+            }
+            assertTrue("$tipo", media(AURA_COMPACT_PARTICLES) <= media(AURA_MAX_PARTICLES) + 0.01f)
         }
     }
 
     @Test
     fun humorTristeGeraMenosParticulasQueFeliz() {
         fun media(mood: MascotMood): Float {
-            val sim = AuraSim(AuraTipo.CHAMA, AURA_MAX_PARTICLES, seed = 9)
+            val sim = AuraSim(AuraTipo.FOGO, AURA_MAX_PARTICLES, seed = 9)
             var soma = 0L
             repeat(600) {
                 sim.update(1f / 60f, AuraDynamics.forMood(mood))
@@ -216,48 +235,143 @@ class AuraTest {
     }
 
     @Test
-    fun estrelasMantemPopulacaoFixa() {
-        val sim = AuraSim(AuraTipo.ESTRELAS, AURA_MAX_PARTICLES, seed = 2)
-        repeat(600) { sim.update(1f / 60f) }
-        assertEquals(10, sim.pool.aliveCount)
-        val compacta = AuraSim(AuraTipo.ESTRELAS, 24, seed = 2)
-        repeat(60) { compacta.update(1f / 60f) }
-        assertTrue(compacta.pool.aliveCount in 3..10)
-    }
-
-    @Test
-    fun raiosApareceme_somem() {
-        val sim = AuraSim(AuraTipo.RAIOS, AURA_MAX_PARTICLES, seed = 4)
-        var viuRaio = false
-        var viuSemRaio = false
-        repeat(60 * 10) {
-            sim.update(1f / 60f)
-            if (sim.activeBolts() > 0) viuRaio = true else viuSemRaio = true
+    fun raiosAparecemESomem() {
+        for (tipo in listOf(AuraTipo.TROVAO, AuraTipo.TREVAS)) {
+            val sim = AuraSim(tipo, AURA_MAX_PARTICLES, seed = 4)
+            var viuRaio = false
+            var viuSemRaio = false
+            repeat(60 * 12) {
+                sim.update(1f / 60f)
+                if (sim.activeBolts() > 0) viuRaio = true else viuSemRaio = true
+            }
+            assertTrue("$tipo", viuRaio)
+            assertTrue("$tipo: raios devem ser esporádicos", viuSemRaio)
         }
-        assertTrue(viuRaio)
-        assertTrue("raios devem ser esporádicos", viuSemRaio)
     }
 
     @Test
     fun settleCongelaRaioParaModoSemAnimacao() {
-        val sim = AuraSim(AuraTipo.RAIOS, 24, seed = 4)
+        val sim = AuraSim(AuraTipo.TROVAO, AURA_COMPACT_PARTICLES, seed = 4)
         sim.settle(AuraDynamics.forMood(MascotMood.NEUTRAL), freezeBolts = true)
         assertTrue(sim.activeBolts() > 0)
     }
 
     @Test
     fun pulsoDecai() {
-        val sim = AuraSim(AuraTipo.BRILHO, 24)
+        val sim = AuraSim(AuraTipo.LUZ, AURA_COMPACT_PARTICLES)
         sim.triggerPulse(1f)
         assertTrue(sim.pulse > 0.9f)
         repeat(120) { sim.update(1f / 60f) }
         assertEquals(0f, sim.pulse, 1e-4f)
     }
 
+    // ------------------------------------------------------------- estabilidade e cores
+
+    private fun finito(v: Float) = !v.isNaN() && !v.isInfinite()
+
+    @Test
+    fun update60sSimuladosSemNaNParaTodosOsTipos() {
+        for (tipo in AuraTipo.entries) for (compact in listOf(false, true)) {
+            val sim = AuraSim(tipo, if (compact) AURA_COMPACT_PARTICLES else AURA_MAX_PARTICLES, seed = 21)
+            var k = 0
+            for (mood in MascotMood.entries) {
+                repeat(60 * 15) { f ->
+                    if (f % 130 == 0) sim.triggerPulse(0.6f)
+                    sim.update(if (f % 211 == 0) 0.2f else 1f / 60f, AuraDynamics.forMood(mood))
+                    k++
+                }
+                assertTrue("$tipo time", finito(sim.time) && finito(sim.intensity) && finito(sim.pulse) && finito(sim.flash))
+                for (i in 0 until sim.pool.capacity) if (sim.pool.alive[i]) {
+                    val p = sim.pool
+                    assertTrue("$tipo p$i", finito(p.x[i]) && finito(p.y[i]) && finito(p.z[i]) && finito(sim.envelope(i)))
+                    assertTrue(sim.envelope(i) in 0f..1f)
+                }
+                for (b in 0 until AURA_MAX_BOLTS) if (sim.boltLife[b] > 0f) {
+                    for (q in 0 until sim.boltN[b] * 4) assertTrue(finito(sim.boltSeg[b * AURA_BOLT_SEGMENTS * 4 + q]))
+                }
+            }
+            assertTrue(k >= 3600)
+        }
+    }
+
+    @Test
+    fun updateIgnoraDtInvalido() {
+        val sim = AuraSim(AuraTipo.FOGO)
+        sim.update(Float.NaN); sim.update(Float.POSITIVE_INFINITY); sim.update(-1f)
+        assertTrue(finito(sim.time))
+        val fx = AuraFx(MascotAura(AuraTipo.VENTO, AuraCor.AZUL), compact = false, reducedMotion = false)
+        fx.update(Float.NaN, Float.NaN)
+        assertEquals(0f, fx.liftPx, 0f)
+    }
+
+    @Test
+    fun todasAsCombinacoesTipoXCorGeramCoresValidas() {
+        for (tipo in AuraTipo.entries) for (cor in AuraCor.entries) {
+            val fx = AuraFx(MascotAura(tipo, cor), compact = false, reducedMotion = false, seed = 2)
+            repeat(120) { fx.update(1f / 60f, 0f) }
+            val rim = fx.rimColor
+            if (tipo == AuraTipo.NENHUMA) {
+                assertEquals(0f, rim.alpha, 0f)
+            } else {
+                assertTrue("$tipo/$cor alfa=${rim.alpha}", rim.alpha in 0f..0.9f + 1e-4f)
+                assertTrue(finito(rim.red) && finito(rim.green) && finito(rim.blue))
+            }
+            for (tone in 0 until AuraPalette.TONES) for (ph in listOf(0f, 0.37f)) {
+                val c = AuraPalette.argb(cor, tone, fx.time, ph)
+                assertEquals("$cor tom $tone", 0xFF, c ushr 24)
+            }
+        }
+    }
+
+    @Test
+    fun paletaTemRampaDoEscuroAoClaro() {
+        fun lum(x: Int) = AuraColors.red(x) * 3 + AuraColors.green(x) * 6 + AuraColors.blue(x)
+        for (cor in AuraCor.entries.filter { !it.dark }) {
+            val o = lum(AuraPalette.argb(cor, AuraPalette.OUTLINE))
+            val m = lum(AuraPalette.argb(cor, AuraPalette.MAIN))
+            val h = lum(AuraPalette.argb(cor, AuraPalette.HOT))
+            assertTrue("$cor contorno mais escuro que o corpo", o < m)
+            assertTrue("$cor brilho >= corpo", h >= m)
+        }
+        // Preto: corpo escuro, contorno claro
+        val p = AuraCor.PRETO
+        assertTrue(lum(AuraPalette.argb(p, AuraPalette.MAIN)) < lum(AuraPalette.argb(p, AuraPalette.OUTLINE)))
+    }
+
+    @Test
+    fun arcoIrisGiraAPaletaComOTempo() {
+        val a = AuraPalette.argb(AuraCor.ARCO_IRIS, AuraPalette.MAIN, 0f)
+        val b = AuraPalette.argb(AuraCor.ARCO_IRIS, AuraPalette.MAIN, AuraColors.RAINBOW_PERIOD_S / 2f)
+        assertTrue(AuraColors.distance(a, b) > 150)
+    }
+
+    @Test
+    fun trocarTipoEmTempoRealReiniciaASimulacaoETrocarCorNao() {
+        val fx = AuraFx(MascotAura(AuraTipo.FOGO, AuraCor.VERMELHO), compact = true, reducedMotion = false)
+        val sim1 = fx.sim
+        fx.aura = MascotAura(AuraTipo.FOGO, AuraCor.AZUL)
+        assertTrue(sim1 === fx.sim)
+        fx.aura = MascotAura(AuraTipo.GELO, AuraCor.AZUL)
+        assertTrue(sim1 !== fx.sim)
+        assertEquals(AuraTipo.GELO, fx.sim.tipo)
+        fx.aura = MascotAura(AuraTipo.NENHUMA, AuraCor.AZUL)
+        assertEquals(0f, fx.rimColor.alpha, 0f)
+    }
+
+    @Test
+    fun reducedMotionFicaEstaticoEDiscreto() {
+        val fx = AuraFx(MascotAura(AuraTipo.TROVAO, AuraCor.AZUL), compact = true, reducedMotion = true)
+        val t0 = fx.time
+        val rim0 = fx.rimColor
+        repeat(200) { fx.update(1f / 60f, 0f); fx.pulse(1f) }
+        assertEquals(t0, fx.time, 0f)
+        assertEquals(rim0, fx.rimColor)
+        assertTrue(fx.rimColor.alpha < 0.5f)
+    }
+
     @Test
     fun semAlocacaoPorQuadroNaSimulacao() {
-        // sanidade estrutural: nenhuma fila/lista cresce; capacidade fixa mesmo após muitos quadros
-        val sim = AuraSim(AuraTipo.FUMACA, AURA_MAX_PARTICLES, seed = 8)
+        val sim = AuraSim(AuraTipo.TREVAS, AURA_MAX_PARTICLES, seed = 8)
         repeat(60 * 60) { sim.update(1f / 60f) }
         assertEquals(AURA_MAX_PARTICLES, sim.pool.capacity)
         assertTrue(sim.pool.aliveCount <= AURA_MAX_PARTICLES)

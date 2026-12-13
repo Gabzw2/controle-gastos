@@ -35,8 +35,9 @@ U_BASE = 0.78  # coluna da faixa "base" da rampa
 PALETA = {}
 ROW = {}
 
-CH = Vector((0.0, 0.60, 0.01))   # centro da cabeça (raios radiais)
-CT = Vector((0.0, 0.30, 0.0))    # centro do tronco
+HEAD_DZ = 0.050                  # a cabeça fica à frente do tronco (postura de combate)
+CH = Vector((0.0, 0.62, 0.060))  # centro da cabeça (raios radiais)
+CT = Vector((0.0, 0.30, 0.010))  # centro do tronco
 
 
 # ---------------------------------------------------------------- cores
@@ -86,16 +87,18 @@ def paleta_skin(skin):
     comum = {
         "rosa": pal("FF8FA8", True), "preto": PRETO, "branco": BRANCO, "bigode": BIGODE,
         "bocaint": ("5C1A30", "431224", "2E0A18", None), "lingua": pal("FF7C94", True),
+        "garra": ("F4EEDF", "D3C7AC", "9D8F73", None),
     }
     if skin == "classico":
         p = {"pelo": pal("FFA13D", True), "marca": pal("DE6A1F"), "barriga": pal("FFEFD6", sombra="F4CFA2", funda="D9A878"),
              "vermelho": pal("E2463C", True), "ouro": pal("FFD04A", True),
              "porco": pal("FF9DB8", True), "porco2": pal("FF7FA3", True)}
     elif skin == "ninja":
-        p = {"pelo": pal("6E6C8C", True), "barriga": pal("6E6C8C", True), "pano": pal("27315E", True),
-             "faixa": pal("D93A35", True), "prata": pal("D5DCE6", True), "couro": pal("6A4630", True),
-             "bainha": pal("4A3A68", True), "cabo": pal("B8334A", True), "iris": pal("FFE94D", True),
-             "ouro": pal("FFD04A", True)}
+        p = {"pelo": pal("625F90", True), "pano": pal("1F2652", True), "pano2": pal("7B3FA6", True),
+             "faixa": pal("E23C3E", True), "faixa2": pal("A0212F"), "aco": pal("CBD7EC", True, brilho="F4F8FF"),
+             "prata": ("F2F7FD", "BFCBE0", "7D8CAD", "FFFFFF"), "prata2": ("A7B6CF", "7E8EAE", "56658A", "D6E0F0"),
+             "couro": pal("6A4630", True), "bainha": pal("3C2C66", True), "cabo": pal("C23A52", True),
+             "iris": pal("FFE94D", True), "ouro": pal("FFD04A", True), "dedo": pal("4D4A78"), "roxo2": pal("B2568F", True)}
         comum["bigode"] = ("E8ECF6", "BCC3D8", "8C95B4", None)
     elif skin == "mago":
         p = {"pelo": pal("9CA6BE", True), "marca": pal("6D7791"), "barriga": pal("F3F5FB", sombra="CBD2E6", funda="A5AECB"),
@@ -513,20 +516,23 @@ def juntar(nome, obs):
 
 # ---------------------------------------------------------------- olhos
 def olho(nome, bvh, C, lado, az, el, pecas, tilt=0.0, mistura=0.4):
-    """Olho (origem recentrada depois). `pecas`: (dx, dy, dz, sx, sy, sz, tipo, linha). Eixos locais: x lateral, y cima,
-    z normal. tipo 'p' = preto (material 1 do nó), 't' = toon (linha da paleta). Centro na superfície da cabeça."""
+    """Olho (origem recentrada depois). `pecas`: (dx, dy, dz, sx, sy, sz, tipo, linha[, deform]). Eixos locais: x lateral
+    (+x = lado de fora para o olho +X), y cima, z normal. tipo 'p' = preto (material 1 do nó), 't' = toon (linha da
+    paleta). `deform(co, lado)` altera a esfera unitária (amêndoa). Centro na superfície da cabeça."""
     p, n = radial(bvh, C, lado * az, el, 0.0)
     n = (n * (1 - mistura) + Vector((0, 0, 1)) * mistura).normalized()
     x, y, z = eixos(n, (tilt * lado, 1, 0))
     bm = bmesh.new()
     uv = bm.loops.layers.uv.verify()
-    for (dx, dy, dz, sx, sy, sz, tipo, linha) in pecas:
+    for (dx, dy, dz, sx, sy, sz, tipo, linha, *ex) in pecas:
+        deform = ex[0] if ex else None
         sub = bmesh.new()
-        bmesh.ops.create_uvsphere(sub, u_segments=14, v_segments=10, radius=1.0)
+        bmesh.ops.create_uvsphere(sub, u_segments=12, v_segments=8, radius=1.0)
         bmesh.ops.recalc_face_normals(sub, faces=sub.faces)
         zc = dz
         for v in sub.verts:
-            q = p + x * (dx * lado + v.co.x * sx) + y * (dy + v.co.y * sy) + z * (zc + v.co.z * sz)
+            c = deform(v.co.copy(), lado) if deform else v.co
+            q = p + x * (dx * lado + c.x * sx) + y * (dy + c.y * sy) + z * (zc + c.z * sz)
             v.co = V(q)
         me = bpy.data.meshes.new("t"); sub.to_mesh(me); sub.free()
         i0 = len(bm.faces)
@@ -540,24 +546,40 @@ def olho(nome, bvh, C, lado, az, el, pecas, tilt=0.0, mistura=0.4):
     return objeto(nome, bm), p
 
 
-def olho_cat(bvh, lado, grande=1.0, brilho=True, iris=None, fenda=False, tilt=0.0, az=32.0, el=-4.0):
-    sx, sy, sz = 0.042 * grande, 0.058 * grande, 0.018
+def amendoa(inclina=0.34, afina=0.50):
+    """Esfera unitária -> amêndoa: pontas nos cantos, canto de fora (x*lado > 0) mais alto (olhar de ataque)."""
+    def f(c, lado):
+        u = c.x * lado
+        return Vector((c.x, c.y * (1.0 - afina * u * u) + inclina * u * 0.9, c.z))
+    return f
+
+
+def olho_cat(bvh, lado, grande=1.0, brilho=True, iris=None, fenda=False, tilt=0.0, az=31.0, el=1.0, palpebra=0.40,
+             inclina=0.34):
+    """Olho amendoado intenso: contorno escuro, íris (opcional), pupila, 2 brilhos e pálpebra superior pesada."""
+    sx, sy, sz = 0.062 * grande, 0.046 * grande, 0.018
+    am = amendoa(inclina)
     pecas = []
     hx = 0.32
     if iris:
-        pecas.append((0, 0, 0, sx, sy, sz, "t", iris))
+        pecas.append((0, 0, -0.002, sx * 1.12, sy * 1.20, sz, "p", None, am))
+        pecas.append((0, 0, 0.001, sx, sy, sz, "t", iris, am))
         if fenda:
-            pecas.append((0, 0, 0.002, sx * 0.30, sy * 0.92, sz * 1.0, "p", None))
+            pecas.append((0, 0, 0.004, sx * 0.20, sy * 1.02, sz, "p", None))
         else:
-            pecas.append((0, 0, 0.002, sx * 0.62, sy * 0.70, sz * 1.0, "p", None))
-        hx = 0.66
+            pecas.append((0, -sy * 0.05, 0.004, sx * 0.40, sy * 0.80, sz, "p", None))
+        hx = 0.62
     else:
-        pecas.append((0, 0, 0, sx, sy, sz, "p", None))
+        pecas.append((0, 0, 0, sx, sy, sz, "p", None, am))
     if brilho:
-        for fx, fy, r in ((-hx, 0.38, 0.34), (hx * 0.9, -0.46, 0.17)):
+        for fx, fy, r in ((-hx, 0.30, 0.30), (hx * 0.9, -0.40, 0.15)):
             q = max(0.05, 1 - fx * fx - fy * fy)
             zs = sz * math.sqrt(q) - 0.0015
-            pecas.append((fx * sx, fy * sy, zs, sx * r, sx * r, 0.004, "t", "branco"))
+            pecas.append((fx * sx, fy * sy, zs + (0.004 if iris else 0.0), sx * r, sx * r, 0.004, "t", "branco"))
+    if palpebra:
+        # pálpebra: cunha escura sobre o topo do olho, inclinada para baixo no canto de dentro
+        lid = amendoa(inclina * 1.8, 0.35)
+        pecas.append((0, sy * (0.98 - 0.30 * (1 - palpebra)), 0.012, sx * 1.14, sy * 0.46 * palpebra + sy * 0.08, sz * 0.9, "p", None, lid))
     return olho("olho_e" if lado > 0 else "olho_d", bvh, CH, lado, az, el, pecas, tilt)
 
 
@@ -565,7 +587,7 @@ def olho_cat(bvh, lado, grande=1.0, brilho=True, iris=None, fenda=False, tilt=0.
 class Montagem:
     def __init__(self):
         self.partes = {"corpo": [], "cabeca": [], "mao": [], "tronco": [], "mandibula": []}
-        self.hinge = Vector((0.0, 0.545, 0.050))   # dobradiça da mandibula (glTF, antes da normalização)
+        self.hinge = Vector((0.0, 0.545, 0.050 + HEAD_DZ))   # dobradiça da mandibula (glTF, antes da normalização)
         self.olhos = []
 
     def add(self, grupo, ob, t, plano=False, vies=None):
@@ -574,139 +596,202 @@ class Montagem:
         return ob
 
 
-S_H = 1.12                        # cabeça maior (mais carisma)
-HC = Vector((0.0, 0.64, 0.01))    # centro da escala da cabeça
+S_H = 1.10                        # escala das medidas "antigas" da cabeça (usadas por mago/pirata/sorte)
+HC = Vector((0.0, 0.64, 0.01))    # centro da escala da cabeça antiga
 
 
 def hp(p):
-    """Ponto (x, y, z) das medidas antigas da cabeça -> posição na cabeça maior."""
+    """Ponto (x, y, z) das medidas antigas da cabeça -> posição na cabeça nova (mais à frente, postura de combate)."""
     v = HC + (Vector(p) - HC) * S_H
-    return (v.x, v.y, v.z)
+    return (v.x, v.y, v.z + HEAD_DZ)
 
 
 def hy(y):
     return HC.y + (y - HC.y) * S_H
 
 
-CAB_Y = [hy(y) for y in (0.445, 0.470, 0.510, 0.560, 0.610, 0.670, 0.730, 0.780, 0.815, 0.835)]
-CAB_RX = [r * S_H for r in (0.075, 0.140, 0.205, 0.248, 0.262, 0.250, 0.215, 0.155, 0.085, 0.030)]
-CAB_RZ = [r * S_H for r in (0.065, 0.115, 0.160, 0.190, 0.200, 0.196, 0.175, 0.135, 0.080, 0.030)]
+# cabeça: ângulos largos nas bochechas, topo achatado, queixo fino (depois esculpida: focinho, testa, tufos)
+CAB_Y = [0.440, 0.462, 0.495, 0.535, 0.580, 0.630, 0.685, 0.740, 0.788, 0.822, 0.842, 0.850]
+CAB_RX = [0.055, 0.115, 0.178, 0.240, 0.268, 0.265, 0.244, 0.208, 0.160, 0.110, 0.062, 0.020]
+CAB_RZ = [0.060, 0.105, 0.150, 0.178, 0.192, 0.192, 0.182, 0.158, 0.122, 0.085, 0.048, 0.016]
+CAB_Z = [0.040 + 0.018 * (y - 0.44) / 0.405 for y in CAB_Y]
 
-TORSO_Y = [0.140, 0.170, 0.230, 0.300, 0.370, 0.430, 0.470]
-TORSO_RX = [0.100, 0.150, 0.170, 0.165, 0.140, 0.115, 0.085]
-TORSO_RZ = [0.085, 0.120, 0.140, 0.135, 0.115, 0.095, 0.075]
+# tronco inclinado para a frente (peito para fora, cintura fina)
+TORSO_Y = [0.150, 0.185, 0.235, 0.290, 0.350, 0.405, 0.445, 0.475]
+TORSO_RX = [0.092, 0.116, 0.118, 0.128, 0.158, 0.172, 0.126, 0.055]
+TORSO_RZ = [0.086, 0.104, 0.108, 0.118, 0.132, 0.130, 0.100, 0.050]
+TORSO_Z = [-0.030 + 0.080 * (y - 0.15) / 0.325 for y in TORSO_Y]
 
 SX = 1  # lado da cauda e dos brincos etc.: -X
 
 
 def caminho_braco(lado):
-    return [(0.185 * lado, 0.385, 0.0), (0.230 * lado, 0.372, 0.004), (0.275 * lado, 0.350, 0.008),
-            (0.320 * lado, 0.322, 0.012), (0.356 * lado, 0.296, 0.014), (0.382 * lado, 0.270, 0.014)]
+    """Ombro -> cotovelo para fora -> antebraço para a frente (guarda de combate) -> pata."""
+    return [(0.180 * lado, 0.398, 0.030), (0.232 * lado, 0.378, 0.034), (0.272 * lado, 0.335, 0.046),
+            (0.278 * lado, 0.292, 0.080), (0.266 * lado, 0.262, 0.114), (0.252 * lado, 0.250, 0.138),
+            (0.246 * lado, 0.246, 0.154)]
 
 
-RB = [0.038, 0.040, 0.040, 0.040, 0.047, 0.040]
+RB = [0.052, 0.054, 0.049, 0.043, 0.041, 0.048, 0.038]
 
-CAUDA_BASE = [(0.0, 0.190, -0.150), (-0.005, 0.180, -0.235), (-0.050, 0.215, -0.305), (-0.130, 0.300, -0.335),
-                 (-0.205, 0.410, -0.310), (-0.250, 0.520, -0.250), (-0.250, 0.610, -0.180)]
+CAUDA_BASE = [(0.0, 0.205, -0.105), (-0.004, 0.192, -0.195), (-0.040, 0.205, -0.290), (-0.115, 0.250, -0.370),
+              (-0.205, 0.340, -0.420), (-0.285, 0.470, -0.415), (-0.325, 0.610, -0.370), (-0.300, 0.730, -0.340),
+              (-0.225, 0.815, -0.335), (-0.130, 0.855, -0.345)]
 CAMINHO_CAUDA = CAUDA_BASE
-RT = [0.034, 0.040, 0.043, 0.042, 0.040, 0.038, 0.030]
+RT = [0.032, 0.035, 0.038, 0.040, 0.040, 0.039, 0.037, 0.033, 0.027, 0.014]
+
+EAR_PTS = [(0.125, 0.742, 0.030), (0.148, 0.800, 0.022), (0.180, 0.872, 0.008), (0.213, 0.950, -0.010),
+           (0.243, 1.012, -0.028), (0.262, 1.058, -0.042)]
+EAR_RX = [0.098, 0.097, 0.083, 0.058, 0.030, 0.006]
+EAR_RZ = [0.040, 0.038, 0.032, 0.024, 0.014, 0.005]
 
 
 def orelha_pts(lado):
-    return [hp(p) for p in ((0.150 * lado, 0.745, -0.010), (0.162 * lado, 0.795, -0.014), (0.180 * lado, 0.855, -0.020),
-                            (0.200 * lado, 0.915, -0.026), (0.214 * lado, 0.960, -0.030), (0.222 * lado, 0.990, -0.033))]
+    return [(x * lado, y, z) for x, y, z in EAR_PTS]
+
+
+def esculpir_cabeca(ob):
+    """Focinho definido, testa/sobrancelha marcada, tufos de bochecha em ponta e queixo: deslocamentos radiais suaves."""
+    me = ob.data
+    gs = lambda x, s: math.exp(-(x / s) ** 2)
+    for v in me.vertices:
+        g = G(v.co)
+        d = g - CH
+        r = d.length
+        if r < 1e-6:
+            continue
+        n = d / r
+        az = math.degrees(math.atan2(d.x, d.z))
+        el = math.degrees(math.asin(max(-1.0, min(1.0, d.y / r))))
+        push = Vector()
+        push += (n * 0.050 + Vector((0, 0, 0.012))) * (gs(az, 26) * gs(el + 19, 15))        # focinho
+        push += n * 0.016 * (gs(abs(az) - 34, 20) * gs(el - 13, 7))                          # arcada
+        sx = 1.0 if d.x >= 0 else -1.0
+        push += Vector((sx * 0.095, -0.062, -0.016)) * (gs(abs(az) - 85, 9) * gs(el + 30, 10))   # tufos
+        push += Vector((0, -0.004, 0.022)) * (gs(az, 22) * gs(el + 56, 14))                   # queixo
+        v.co = V(g + push)
+    bm = bmesh.new(); bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me); bm.free()
+
+
+def dedos(m, E, T, linha, garra, grupo="corpo", n=3, sep=0.027, comp=0.030, larg=0.019, espessura=0.004):
+    """Dedos marcados (elipsoides) e garras curtas à frente do ponto E, na direção T."""
+    T = Vector(T).normalized()
+    lat = Vector((T.z, 0.0, -T.x)).normalized()
+    for k in range(n):
+        o = (k - (n - 1) / 2.0)
+        cc = E + T * (comp * (0.80 if abs(o) < 0.1 else 0.62)) + lat * (o * sep) + Vector((0, -0.002 * abs(o), 0))
+        L = comp * (1.0 if abs(o) < 0.1 else 0.88)
+        t = elips("dedo", cc, (larg, larg * 0.86, L), linha, n=T, seg=8, anel=5)
+        m.add(grupo, t, espessura)
+        if garra:
+            b = cc + T * (L * 0.85)
+            tip = b + T * 0.026 + Vector((0, -0.010, 0))
+            g = tubo("garra", [tuple(b), tuple(tip)], [0.0085, 0.0018], [0.0070, 0.0016], segs=6, linhas=[garra])
+            m.add(grupo, g, 0.0)
 
 
 def base_gato(m, cfg):
-    """Corpo da espécie. cfg: pelo, luva (patas), pe, barriga (None), focinho (None), nariz, orelha, estrias (None|True).
+    """Corpo da espécie (postura de combate, anatomia ágil). cfg: pelo, luva (patas), pe, barriga (None), focinho (None),
+    nariz, orelha, estrias (None|True); novos: tronco, perna, manga, antebraco, dedo (linhas de paleta).
     Devolve dict com bvh da cabeça/tronco."""
     pelo = ROW[cfg["pelo"]]
     luva = ROW[cfg.get("luva", cfg["pelo"])]
     pe = ROW[cfg.get("pe", cfg.get("luva", cfg["pelo"]))]
+    tronco_l = ROW[cfg.get("tronco", cfg["pelo"])]
+    perna_l = ROW[cfg.get("perna", cfg["pelo"])]
+    manga_l = ROW[cfg.get("manga", cfg["pelo"])]
+    ante_l = ROW[cfg.get("antebraco", cfg["pelo"])]
+    dedo_l = ROW[cfg.get("dedo", cfg.get("luva", cfg["pelo"]))]
+    dedo_pe = ROW[cfg.get("dedo_pe", cfg.get("dedo", cfg.get("pe", cfg.get("luva", cfg["pelo"]))))]
+    garra = ROW["garra"]
     inf = {}
 
     # --- cabeça
-    cab = tubo("cabeca", [(0, y, 0.010) for y in CAB_Y], CAB_RX, CAB_RZ, segs=24, linhas=[pelo] * 9)
+    cab = tubo("cabeca", [(0, y, z) for y, z in zip(CAB_Y, CAB_Z)], CAB_RX, CAB_RZ, segs=24, linhas=[pelo] * 11)
     subdiv(cab, 1); aplicar(cab)
+    esculpir_cabeca(cab)
     m.add("corpo", cab, 0.012)
     bvh_c = bvh_de(cab)
     inf["bvh_cab"] = bvh_c
 
     # --- tronco
-    tor = tubo("tronco", [(0, y, 0.0) for y in TORSO_Y], TORSO_RX, TORSO_RZ, segs=20, linhas=[pelo] * 6)
+    tor = tubo("tronco", [(0, y, z) for y, z in zip(TORSO_Y, TORSO_Z)], TORSO_RX, TORSO_RZ, segs=22,
+               linhas=[tronco_l] * 7)
     subdiv(tor, 1); aplicar(tor)
     m.add("corpo", tor, 0.012)
     bvh_t = bvh_de(tor)
     inf["bvh_tor"] = bvh_t
 
-    # --- orelhas (pontudas, achatadas) com miolo rosa
+    # --- orelhas grandes e pontudas (leve inclinação para fora/trás) com miolo
     for lado in (1, -1):
         pts = orelha_pts(lado)
-        rx = [0.100, 0.100, 0.088, 0.064, 0.036, 0.011]
-        rz = [0.044, 0.040, 0.034, 0.025, 0.017, 0.009]
-        o = tubo("orelha", pts, rx, rz, segs=10, linhas=[pelo] * 5)
+        o = tubo("orelha", pts, EAR_RX, EAR_RZ, segs=10, linhas=[pelo] * 5)
         subdiv(o, 1); aplicar(o)
-        m.add("corpo", o, 0.009)
+        m.add("corpo", o, 0.010)
         bo = bvh_de(o)
-        a = (0.040 * lado, 0.790); b = (0.168 * lado, 0.785); c = (0.208 * lado, 0.945)
 
-        def mio(s, t, a=a, b=b, c=c, bo=bo, lado=lado):
-            x = lerp(lerp(a[0], b[0], s), c[0], t)
-            y = lerp(lerp(a[1], b[1], s), c[1], t)
-            p, n = projetar(bo, x, y, 0.004)
+        def mio2(s, t, lado=lado, bo=bo, pts=pts):
+            c, T, a, b = ponto_caminho(pts, EAR_RX, EAR_RZ, 0.30 + t * 4.35)
+            w = a * 0.60
+            p, n = projetar(bo, c.x + (s - 0.5) * 2 * w, c.y, 0.0035)
             return (p.x, p.y, p.z)
-        # triângulo interno (mais estreito)
-        def mio2(s, t, lado=lado, bo=bo):
-            xb = lerp(0.150 * lado, 0.208 * lado, t) * S_H
-            w = lerp(0.058, 0.007, t)
-            yb = hy(lerp(0.790, 0.950, t))
-            p, n = projetar(bo, xb + (s - 0.5) * 2 * w * 0.9, yb, 0.0035)
-            return (p.x, p.y, p.z)
-        mi = folha("miolo", mio2, 3, 8, ROW[cfg.get("orelha", "rosa")])
+        mi = folha("miolo", mio2, 3, 9, ROW[cfg.get("orelha", "rosa")])
         bm = bmesh.new(); bm.from_mesh(mi.data); orientar(bm, (0.2 * lado, 0.85, -0.5)); bm.to_mesh(mi.data); bm.free()
         m.add("corpo", mi, 0.0)
 
-    # --- braços (soltos do tronco), patinhas claras
+    # --- braços (soltos do tronco): ombro forte, antebraço à frente, pata com dedos e garras
     for lado in (1, -1):
         cam = caminho_braco(lado)
-        br = tubo("braco", cam, RB, RB, segs=12, linhas=[pelo, pelo, pelo, luva, luva])
+        br = tubo("braco", cam, RB, [r * 0.96 for r in RB], segs=12,
+                  linhas=[manga_l, manga_l, ante_l, ante_l, luva, luva])
         subdiv(br, 1); aplicar(br)
         m.add("corpo", br, 0.010)
         if cfg.get("estrias"):
             for f in (1.0, 2.0):
                 rr = aro_tubo("estria", cam, RB, RB, f + 0.2, ROW["marca"], hw=0.010, ht=0.003)
                 m.add("corpo", rr, 0.0)
-        if cfg.get("pulso"):
-            rr = aro_tubo("pulso", cam, RB, RB, 3.45, ROW[cfg["pulso"]], hw=0.020, ht=0.006)
+        if cfg.get("pulso_braco", cfg.get("pulso")):
+            rr = aro_tubo("pulso", cam, RB, RB, 4.15, ROW[cfg.get("pulso_braco", cfg.get("pulso"))], hw=0.020, ht=0.006)
             m.add("corpo", rr, 0.004)
+        E = Vector(cam[-1]); T = (Vector(cam[-1]) - Vector(cam[-3])).normalized()
+        T = (T + Vector((0, -0.12, 0))).normalized()
+        dedos(m, E + T * 0.004, T, dedo_l, garra)
     inf["mao"] = {1: caminho_braco(1)[-1], -1: caminho_braco(-1)[-1]}
 
-    # --- pernas e pés
+    # --- pernas e pés: agachado de combate (joelho à frente), pé firme com dedos
     for lado in (1, -1):
-        x = 0.088 * lado
-        cp = [(x, 0.128, 0.005), (x, 0.095, 0.008), (x, 0.060, 0.010)]
-        perna = tubo("perna", cp, [0.056, 0.054, 0.052], [0.056, 0.054, 0.052], segs=12, linhas=[pelo, pelo])
+        x = 0.100 * lado
+        cp = [(x, 0.205, -0.005), (x * 1.10, 0.140, 0.045), (x * 1.14, 0.048, 0.020)]
+        rp = [0.060, 0.054, 0.047]
+        perna = tubo("perna", cp, rp, rp, segs=14, linhas=[perna_l, perna_l])
         subdiv(perna, 1); aplicar(perna)
         m.add("corpo", perna, 0.010)
         if cfg.get("pulso"):
-            rr = aro_tubo("pulso", cp, [0.056, 0.054, 0.052], [0.056, 0.054, 0.052], 1.35, ROW[cfg["pulso"]], hw=0.016, ht=0.006)
+            rr = aro_tubo("pulso", cp, rp, rp, 1.35, ROW[cfg["pulso"]], hw=0.016, ht=0.006)
             m.add("corpo", rr, 0.004)
-        pes = tubo("pe", [(x, 0.040, z) for z in (-0.020, 0.025, 0.075, 0.118, 0.140)],
-                   [0.050, 0.060, 0.063, 0.056, 0.030], [0.034, 0.038, 0.037, 0.030, 0.018], segs=12,
+        xp = x * 1.14
+        pes = tubo("pe", [(xp, 0.000, z) for z in (-0.040, 0.010, 0.060, 0.100, 0.126)],
+                   [0.046, 0.060, 0.064, 0.057, 0.033], [0.038, 0.044, 0.042, 0.034, 0.020], segs=12,
                    linhas=[pe] * 4, ref=(0, 1, 0))
         subdiv(pes, 1); aplicar(pes)
         m.add("corpo", pes, 0.010)
+        dedos(m, Vector((xp, -0.009, 0.122)), (0, -0.04, 1), dedo_pe, garra, sep=0.030, comp=0.032, larg=0.021)
 
-    # --- cauda
+    # --- cauda longa, expressiva (S que sobe e enrola para a frente)
     ladoc = -cfg.get("cauda_lado", -1)
     CAMINHO_CAUDA = [(x * ladoc, y, z) for x, y, z in CAUDA_BASE]
-    cau = tubo("cauda", CAMINHO_CAUDA, RT, RT, segs=12, linhas=[pelo] * 6)
+    cau = tubo("cauda", CAMINHO_CAUDA, RT, RT, segs=12, linhas=[pelo] * 9)
     subdiv(cau, 1); aplicar(cau)
     m.add("corpo", cau, 0.010)
     if cfg.get("estrias"):
-        for f in (1.7, 2.6, 3.5, 4.4):
+        for f in (2.3, 3.5, 4.7, 5.9, 7.1):
             rr = aro_tubo("estria", CAMINHO_CAUDA, RT, RT, f, ROW["marca"], hw=0.013, ht=0.004)
             m.add("corpo", rr, 0.0)
+    if cfg.get("ponta_cauda"):
+        rr = aro_tubo("ponta", CAMINHO_CAUDA, RT, RT, 7.6, ROW[cfg["ponta_cauda"]], hw=0.030, ht=0.006)
+        m.add("corpo", rr, 0.0)
 
     # --- decalques do rosto e do tronco
     if cfg.get("barriga"):
@@ -728,14 +813,15 @@ def base_gato(m, cfg):
     # --- bigodes
     for lado in (1, -1):
         for ang in (13, 0, -13):
-            p, n = radial(bvh_c, CH, 33 * lado, -17 + ang * 0.25, -0.002)
+            p, n = radial(bvh_c, CH, 30 * lado, -17 + ang * 0.25, -0.002)
             d = Vector((lado * math.cos(math.radians(ang)), math.sin(math.radians(ang)) * 0.9, 0.18)).normalized()
-            q1 = p + d * 0.08 + Vector((0, -0.006, 0))
-            q2 = p + d * 0.16 + Vector((0, -0.022, -0.01))
+            q1 = p + d * 0.09 + Vector((0, -0.006, 0))
+            q2 = p + d * 0.18 + Vector((0, -0.022, -0.01))
             w = tubo("bigode", [tuple(p), tuple(q1), tuple(q2)], [0.0068, 0.0055, 0.0026], [0.0068, 0.0055, 0.0026],
                      segs=5, linhas=[ROW["bigode"]] * 2, tampa0=False)
             m.add("cabeca" if cfg.get("bigode_cabeca") else "corpo", w, 0.0)
     return inf
+
 
 
 def rosto(m, inf, cfg, nariz=True, boca=True):
@@ -841,7 +927,7 @@ def skin_classico(m):
     m.olhos = [olho_cat(inf["bvh_cab"], 1, 1.08), olho_cat(inf["bvh_cab"], -1, 1.08)]
     # cofrinho de porquinho na mão (-X)
     h = Vector(inf["mao"][-1])
-    c = Vector((h.x - 0.030, h.y + 0.085, 0.075))
+    c = Vector((h.x - 0.030, h.y + 0.085, h.z - 0.020))
     pr = ROW["porco"]
     corpo = elips("cofre", c, (0.092, 0.074, 0.078), pr, seg=16, anel=10)
     m.add("mao", corpo, 0.009)
@@ -862,21 +948,45 @@ def skin_classico(m):
     return inf
 
 
+def lamina_kunai(m, P, D, L, a0, am, at, w0, wm, h, linhas, esp=0.011):
+    """Folha de kunai (losango com nervura central levantada: duas águas, clara e escura = brilho metálico)."""
+    D = Vector(D).normalized(); L = Vector(L).normalized()
+    N = L.cross(D).normalized()
+    pt = lambda l, a, z: tuple(P + D * a + L * l + N * z)
+    R0, Rm, Rt = pt(0, a0, h * 0.6), pt(0, am, h), pt(0, at, 0.002)
+    A0, Am = pt(w0, a0, 0), pt(wm, am, 0)
+    B0, Bm = pt(-w0, a0, 0), pt(-wm, am, 0)
+    ob = poligonos("kunai_lamina", [[R0, A0, Am, Rm], [Rm, Am, Rt], [R0, Rm, Bm, B0], [Rm, Rt, Bm]],
+                   [linhas[0], linhas[0], linhas[1], linhas[1]])
+    solidify(ob, esp); bevel(ob, 0.0025); aplicar(ob)
+    return ob
+
+
+def _sm(x):
+    t = min(1.0, max(0.0, x))
+    return t * t * (3 - 2 * t)
+
+
 def skin_ninja(m):
-    cfg = dict(pelo="pelo", luva="pelo", pe="pelo", barriga=None, focinho=None, bigode_cabeca=False, pulso="pano")
+    cfg = dict(pelo="pelo", luva="pelo", pe="pelo", barriga=None, focinho=None, bigode_cabeca=False, pulso="faixa2",
+               pulso_braco=None, tronco="pano", perna="pano", manga="pano", antebraco="pano", dedo="dedo",
+               dedo_pe="dedo", orelha="roxo2", cauda_lado=-1)
     inf = base_gato(m, cfg)
     bvh_c = inf["bvh_cab"]
-    # olhos amarelos de fenda, inclinados
-    m.olhos = [olho_cat(bvh_c, 1, 1.06, iris="iris", fenda=True, tilt=0.35, el=-2),
-               olho_cat(bvh_c, -1, 1.06, iris="iris", fenda=True, tilt=0.35, el=-2)]
-    # máscara de pano (do nariz para baixo)
+    bvh_t = inf["bvh_tor"]
+    # olhos amarelos de fenda, amendoados e inclinados (olhar de ataque)
+    m.olhos = [olho_cat(bvh_c, 1, 1.28, iris="iris", fenda=True, az=29.0, el=1.0, palpebra=0.55, inclina=0.46),
+               olho_cat(bvh_c, -1, 1.28, iris="iris", fenda=True, az=29.0, el=1.0, palpebra=0.55, inclina=0.46)]
+    # máscara de pano (cobre o focinho; sobe em V entre os olhos e nas laterais)
     def mascara(s, t):
-        az = lerp(-64, 64, s)
-        topo = -13.0 + 11.0 * (abs(az) / 64.0) ** 2
-        el = lerp(topo, -50.0, t)
+        az = lerp(-72, 72, s)
+        a = abs(az)
+        sm = _sm
+        topo = -14.0 + 11.0 * math.exp(-(az / 11.0) ** 2) + 12.0 * sm((a - 46.0) / 26.0)
+        el = lerp(topo, -52.0, t)
         p, _ = radial(bvh_c, CH, az, el, 0.012)
         return (p.x, p.y, p.z)
-    mk = folha("mascara", mascara, 48, 20, ROW["pano"])
+    mk = folha("mascara", mascara, 36, 14, ROW["pano"])
     bm = bmesh.new(); bm.from_mesh(mk.data); orientar(bm, CH)
     # abre um buraco na máscara para a mandibula (que abre e mostra a cavidade escura)
     ap_ = []
@@ -890,57 +1000,132 @@ def skin_ninja(m):
     solidify(mk, 0.008, offset=1.0); aplicar(mk)
     m.add("cabeca", mk, 0.009)
     boca_gato(m, inf, cfg, linha_jaw="pano", extra_d=0.010)
-    # bandana (faixa) em volta da testa, com placa de metal
+    # costura roxa na borda de cima da máscara
+    for lado in (1, -1):
+        pts = []
+        for az in (4, 12, 22, 34, 46, 58, 68):
+            a = az
+            sm = _sm
+            topo = -14.0 + 11.0 * math.exp(-(a / 11.0) ** 2) + 12.0 * sm((a - 46.0) / 26.0)
+            pts.append((az * lado, topo + 1.2))
+        m.add("cabeca", fita("costura", bvh_c, CH, pts, 1.1, 0.020, ROW["pano2"], nv=18), 0.0)
+    # bandana (faixa) em volta da testa, com placa de metal e emblema
+    pts, nors = [], []
+    for i in range(32):
+        a = 2 * math.pi * i / 32
+        el = 21.0 + 3.0 * math.cos(a)          # sobe um pouco na frente
+        d = Vector((math.sin(a) * math.cos(math.radians(el)), math.sin(math.radians(el)), math.cos(a) * math.cos(math.radians(el))))
+        p, n = radial_d(bvh_c, CH, d, 0.008)
+        pts.append(p); nors.append(n)
+    fx = anel_fechado("faixa", pts, nors, 0.036, 0.014, ROW["faixa"], seg=8)
+    m.add("cabeca", fx, 0.008)
+    plc = fita("placa", bvh_c, CH, [(-14, 24), (14, 24)], [8.0, 8.0], 0.026, ROW["prata"], nv=4)
+    m.add("cabeca", plc, 0.006)
+    emb = mancha("emblema", bvh_c, CH, 0, 24, 5.0, 6.5, 0, 0.033, ROW["faixa2"], nang=4, nr=1)
+    m.add("cabeca", emb, 0.0)
+    # nó atrás e duas pontas longas esvoaçantes (afinam até uma ponta)
+    zn = CH.z - 0.215
+    nodo = elips("no", (0.0, 0.672, zn), (0.050, 0.046, 0.036), ROW["faixa"], n=(0, 0, -1), seg=10, anel=7)
+    m.add("cabeca", nodo, 0.007)
+    for lado, k, fase, comp in ((1, 1.0, 0.0, 0.50), (-1, 0.85, 1.7, 0.42)):
+        N = 14
+        cam, lg = [], []
+        for i in range(N):
+            t = i / (N - 1)
+            cam.append((lado * (0.025 + 0.34 * t * k), 0.672 + 0.150 * t + 0.050 * math.sin(t * 6.2 + fase) * t,
+                        zn - 0.020 - comp * t * (1 - 0.15 * t)))
+            lg.append(0.066 * (1 - t ** 1.5) * (1 + 0.15 * math.sin(t * 5.0)) + 0.002)
+        rb = fita3d("rabo_faixa", cam, lg, (1, 0.35, 0), ROW["faixa"], 0.010)
+        m.add("cabeca", rb, 0.007)
+    # --- roupa: gola roxa, lapelas cruzadas, faixa vermelha (obi) com nó e pontas
+    pts, nors = [], []
+    for i in range(24):
+        a = 2 * math.pi * i / 24
+        p, n = radial_d(bvh_t, Vector((0, 0.448, 0.04)), (math.sin(a), -0.15, math.cos(a)), 0.003)
+        pts.append(p); nors.append(n)
+    gola = anel_fechado("gola", pts, nors, 0.024, 0.016, ROW["pano2"], seg=6)
+    m.add("tronco", gola, 0.006)
+    for lado in (1, -1):
+        m.add("tronco", fita("lapela", bvh_t, CT, [(-34 * lado, 44), (-18 * lado, 22), (-2 * lado, 2), (6 * lado, -16)],
+                             [5.0, 4.6, 4.2, 3.8], 0.007, ROW["pano2"], nv=16), 0.0)
     pts, nors = [], []
     for i in range(30):
         a = 2 * math.pi * i / 30
-        d = Vector((math.sin(a) * math.cos(math.radians(17)), math.sin(math.radians(17)), math.cos(a) * math.cos(math.radians(17))))
-        p, n = radial_d(bvh_c, CH, d, 0.008)
+        p, n = radial_d(bvh_t, Vector((0, 0.250, 0.0)), (math.sin(a), 0.0, math.cos(a)), 0.004)
         pts.append(p); nors.append(n)
-    fx = anel_fechado("faixa", pts, nors, 0.034, 0.014, ROW["faixa"], seg=8)
-    m.add("cabeca", fx, 0.008)
-    plc = fita("placa", bvh_c, CH, [(-13, 17), (13, 17)], [7.5, 7.5], 0.024, ROW["prata"], nv=4)
-    m.add("cabeca", plc, 0.006)
-    # rabos da faixa, voando para trás
-    nodo = elips("no", hp((0.0, 0.69, -0.215)), (0.050, 0.045, 0.034), ROW["faixa"], n=(0, 0, -1), seg=10, anel=7)
-    m.add("cabeca", nodo, 0.007)
-    for lado, k in ((1, 1.0), (-1, 0.8)):
-        cam = []
-        for i in range(9):
-            t = i / 8
-            cam.append(hp((lado * (0.03 + 0.20 * t * k), 0.685 - 0.15 * t + 0.030 * math.sin(t * 7.0 + (0 if lado > 0 else 1.5)),
-                           -0.225 - 0.20 * t)))
-        rb = fita3d("rabo_faixa", cam, [0.040 - 0.013 * i / 8 for i in range(9)], (0, 1, 0), ROW["faixa"], 0.010)
-        m.add("cabeca", rb, 0.007)
-    # katana nas costas + tira atravessada no peito
-    S = Vector((-0.17, 0.10, -0.185)); E = Vector((0.33, 0.70, -0.215))
+    obi = anel_fechado("obi", pts, nors, 0.030, 0.014, ROW["faixa"], seg=6)
+    m.add("tronco", obi, 0.007)
+    pn, nn = radial_d(bvh_t, Vector((0, 0.250, 0.0)), (-0.55, 0.0, 0.84), 0.012)
+    nobi = elips("no_obi", pn, (0.036, 0.034, 0.028), ROW["faixa2"], n=nn, seg=10, anel=7)
+    m.add("tronco", nobi, 0.006)
+    for k, (dx, ang, nn_) in enumerate(((0.018, 0.10, 4), (-0.010, -0.14, 5))):
+        cam = [tuple(pn + Vector((dx + 0.020 * math.sin(ang) * i, -0.012 - 0.036 * i, 0.012 + 0.012 * i + 0.01 * math.sin(i * 1.3 + k)))) for i in range(nn_)]
+        pt = fita3d("ponta_obi", cam, [0.022 * (1 - 0.8 * i / (nn_ - 1)) + 0.004 for i in range(nn_)], (0, 0, 1), ROW["faixa"], 0.009)
+        m.add("tronco", pt, 0.006)
+    # --- protetores de braço (aço com tiras vermelhas) e ombreiras roxas
+    for lado in (1, -1):
+        cam = caminho_braco(lado)
+        pc, rr = [], []
+        for i in range(6):
+            f = 2.55 + 0.38 * i
+            c, T, a, b = ponto_caminho(cam, RB, RB, f)
+            pc.append(tuple(c)); rr.append(a + 0.010 + 0.0035 * i)
+        br = tubo("protetor", pc, rr, rr, segs=12, linhas=[ROW["aco"]] * 5)
+        subdiv(br, 1); aplicar(br)
+        m.add("corpo", br, 0.008)
+        for f in (2.95, 4.15):
+            c, T, a, b = ponto_caminho(cam, RB, RB, f)
+            r_ = a + 0.010 + 0.0035 * ((f - 2.55) / 0.38)
+            ring = aro_tubo("tira", [tuple(c - T * 0.03), tuple(c), tuple(c + T * 0.03)], [r_] * 3, [r_] * 3, 1.0, ROW["faixa"],
+                            hw=0.012, ht=0.005, k=1.0)
+            m.add("corpo", ring, 0.003)
+        om = elips("ombreira", Vector((0.200 * lado, 0.418, 0.030)), (0.068, 0.040, 0.062), ROW["pano2"], n=(lado, 0.6, 0.1),
+                   seg=12, anel=8)
+        m.add("corpo", om, 0.008)
+    # --- katana curta nas costas + tira atravessada no peito
+    S = Vector((0.14, 0.15, -0.175)); E = Vector((-0.27, 0.64, -0.195))
     d = (E - S)
     ponto = lambda f: S + d * f
-    ban = tubo("bainha", [tuple(ponto(f)) for f in (0.0, 0.25, 0.55, 0.78)], [0.030, 0.030, 0.030, 0.030],
+    ban = tubo("bainha", [tuple(ponto(f)) for f in (0.0, 0.25, 0.55, 0.76)], [0.030, 0.030, 0.030, 0.030],
                [0.022, 0.022, 0.022, 0.022], segs=10, linhas=[ROW["bainha"]] * 3, ref=(0, 0, 1))
     subdiv(ban, 1); aplicar(ban)
     m.add("tronco", ban, 0.008)
+    ponta = tubo("bainha_ponta", [tuple(ponto(-0.02)), tuple(ponto(0.06))], [0.032, 0.032], [0.024, 0.024], segs=10,
+                 linhas=[ROW["ouro"]], ref=(0, 0, 1))
+    m.add("tronco", ponta, 0.006)
     cabo = tubo("cabo_katana", [tuple(ponto(f)) for f in (0.80, 0.86, 0.93, 1.0)], [0.025, 0.025, 0.025, 0.029],
                 [0.020, 0.020, 0.020, 0.024], segs=10, linhas=[ROW["cabo"]] * 3, ref=(0, 0, 1))
     subdiv(cabo, 1); aplicar(cabo)
     m.add("tronco", cabo, 0.008)
-    tsu = elips("tsuba", ponto(0.795), (0.054, 0.054, 0.014), ROW["ouro"], n=d, up=(0, 0, 1), seg=14, anel=6)
+    tsu = elips("tsuba", ponto(0.785), (0.056, 0.056, 0.014), ROW["ouro"], n=d, up=(0, 0, 1), seg=14, anel=6)
     m.add("tronco", tsu, 0.006)
-    tira = fita("tira", inf["bvh_tor"], CT, [(58, 40), (22, 22), (-22, -8), (-60, -38)], 7.0, 0.006, ROW["couro"])
+    tira = fita("tira", bvh_t, CT, [(-58, 40), (-22, 22), (22, -8), (60, -38)], 6.0, 0.011, ROW["couro"])
     m.add("tronco", tira, 0.0)
-    # shuriken na mão (+X)
+    # --- kunai na mão (+X): empunhadura enrolada, anel no pomo, folha de aço com brilho
     h = Vector(inf["mao"][1])
-    c = Vector((h.x + 0.045, h.y + 0.050, 0.065))
-    pts = []
+    P = Vector((h.x + 0.004, h.y + 0.010, h.z - 0.012))
+    D = Vector((0.20, 1.0, 0.06)).normalized()
+    L = Vector((1.0, -0.20, 0.0)).normalized()
+    cab = tubo("kunai_cabo", [tuple(P + D * a) for a in (-0.085, -0.05, -0.012, 0.022)], [0.0165] * 4, [0.0165] * 4, segs=8,
+               linhas=[ROW["cabo"], ROW["faixa2"], ROW["cabo"]])
+    m.add("mao", cab, 0.006)
+    pomo = toro("kunai_anel", P + D * -0.108, L.cross(D), 0.024, 0.0065, ROW["prata2"], up=D, n_u=14, seg=6)
+    m.add("mao", pomo, 0.004)
+    gd = elips("kunai_guarda", P + D * 0.026, (0.034, 0.010, 0.012), ROW["ouro"], n=D, up=L.cross(D), seg=10, anel=6)
+    m.add("mao", gd, 0.004)
+    lam = lamina_kunai(m, P, D, L, 0.028, 0.095, 0.225, 0.015, 0.037, 0.008, (ROW["prata"], ROW["prata2"]))
+    m.add("mao", lam, 0.006, plano=True)
+    # brilho (estrela de 4 pontas) sobre a folha
+    N_ = L.cross(D).normalized()
+    cb = P + D * 0.128 + L * 0.008 + N_ * 0.014
+    ptsb = []
     for i in range(8):
-        a = math.radians(45 + 45 * i)
-        r = 0.118 if i % 2 == 0 else 0.040
-        pts.append((c.x + r * math.cos(a), c.y + r * math.sin(a), c.z))
-    sh = poligonos("shuriken", [pts], [ROW["prata"]])
-    solidify(sh, 0.018); bevel(sh, 0.003); aplicar(sh)
-    m.add("mao", sh, 0.006, plano=True)
-    miolo = elips("shuriken_c", (c.x, c.y, c.z + 0.008), (0.014, 0.014, 0.012), ROW["preto"], seg=8, anel=5)
-    m.add("mao", miolo, 0.0)
+        a = math.radians(90 * (i // 2) + (0 if i % 2 == 0 else 45))
+        r = (0.030 if i % 2 == 0 else 0.009)
+        a = math.radians(45 * i)
+        ptsb.append(tuple(cb + D * (r * math.sin(a)) * 1.5 + L * (r * math.cos(a))))
+    gl = poligonos("kunai_brilho", [ptsb], [ROW["branco"]])
+    m.add("mao", gl, 0.0, plano=True)
     return inf
 
 
@@ -994,7 +1179,7 @@ def skin_mago(m):
     def aba(s, t):
         a = 2 * math.pi * s
         r = lerp(0.12, 1.0, t)
-        x, z = 0.330 * r * math.sin(a), 0.315 * r * math.cos(a)
+        x, z = 0.330 * r * math.sin(a), 0.315 * r * math.cos(a) + HEAD_DZ
         y = hy(0.792) + 0.034 * (r ** 2) * (1 + 0.35 * math.cos(a * 2)) * 0.8 - 0.004
         return (x, y, z)
     ab = folha("aba", aba, 24, 3, ROW["azul"])
@@ -1006,12 +1191,12 @@ def skin_mago(m):
     pts, nors = [], []
     for i in range(24):
         a = 2 * math.pi * i / 24
-        p, n = radial_d(bvh_h, Vector((0, hy(0.865), 0)), (math.sin(a), 0, math.cos(a)), 0.003)
+        p, n = radial_d(bvh_h, Vector((0, hy(0.865), HEAD_DZ)), (math.sin(a), 0, math.cos(a)), 0.003)
         pts.append(p); nors.append(n)
     fx = anel_fechado("faixa_chapeu", pts, nors, 0.024, 0.012, ROW["ouro"], seg=6)
     m.add("cabeca", fx, 0.004)
     for az, el, R in ((-40, 22, 19), (55, 10, 16), (8, 34, 13), (-95, 0, 14), (115, 20, 15)):
-        st = mancha("estrela", bvh_h, Vector((0, hy(0.935), 0)), az, el, R, R, 0, 0.004, ROW["ouro"], nang=10, nr=1,
+        st = mancha("estrela", bvh_h, Vector((0, hy(0.935), HEAD_DZ)), az, el, R, R, 0, 0.004, ROW["ouro"], nang=10, nr=1,
                     forma=lambda u: 1.0 if int(round(u / (2 * math.pi) * 10)) % 2 == 0 else 0.46)
         m.add("cabeca", st, 0.0)
     # túnica azul com barra de ouro, faixa e estrelas
@@ -1078,7 +1263,7 @@ def skin_sorte(m):
     m.add("cabeca", mi, 0.0)
     # koban (moeda oval grande) na mão (+X)
     h = Vector(inf["mao"][1])
-    c = Vector((h.x + 0.030, h.y + 0.070, 0.070))
+    c = Vector((h.x + 0.030, h.y + 0.070, h.z - 0.020))
     kb = elips("koban", c, (0.086, 0.118, 0.026), ROW["ouro"], seg=18, anel=10)
     m.add("mao", kb, 0.008)
     kb2 = elips("koban_in", c + Vector((0, 0, 0.012)), (0.058, 0.088, 0.016), ROW["ouro2"], seg=16, anel=8)

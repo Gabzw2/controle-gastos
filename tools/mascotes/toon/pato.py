@@ -1080,10 +1080,8 @@ def renomear_no(glb, antigo, novo):
 def gerar(skin, saida, verbose=False):
     saida = pathlib.Path(saida)
     if skin == "psicopato":
-        P.NLIN = NL
-        partes = P.construir(verbose)
-        P.normalizar_e_montar(partes, saida, verbose)
-        renomear_no(saida, "psicopato_corpo", "pato_corpo")
+        import pato_psicopato   # Psicopato v2 (arte de RPG de ação): código novo, não mexe nas funções de P
+        pato_psicopato.gerar_glb(saida, verbose)
     else:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         P.NLIN = NL

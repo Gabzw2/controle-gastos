@@ -3,13 +3,12 @@ package br.casal.gastos.mascot
 import kotlin.random.Random
 
 /*
- * Lógica PURA (sem Android / Filament) que escolhe qual clipe glTF do esqueleto tocar a cada quadro.
- * Os modelos animados (tools/mascotes/animar_blender.py) trazem os clipes "idle", "feliz", "acenar",
- * "triste", "atencao" e "andar". O MascotView aplica o resultado com Animator.applyAnimation /
- * applyCrossFade. Modelos sem animações continuam usando a animação procedural do MascotAnimator.
+ * Lógica PURA (sem Android / Compose) que escolhe qual clipe do sprite HD-2D tocar a cada quadro. Cada skin traz as 13
+ * tiras de quadros (assets/mascotes/hd2d/<especie>/<skin>/<clipe>.png, contrato em MASCOTES.md); o SpriteDraw desenha o
+ * quadro do clipe escolhido aqui. A troca de clipe é imediata (nada de crossfade: pixel art não se mistura).
  */
 
-/** Nomes dos clipes gerados pelo pipeline do Blender (contrato com tools/mascotes/ANIMACOES.md). */
+/** Nomes dos 13 clipes do sprite HD-2D (contrato com MASCOTES.md e tools/mascotes/hd2d). */
 object MascotClipNames {
     const val IDLE = "idle"
     const val HAPPY = "feliz"
@@ -18,7 +17,7 @@ object MascotClipNames {
     const val ATTENTION = "atencao"
     const val WALK = "andar"
 
-    // clipes de expressão (esqueleto_toon.py)
+    // clipes de expressão
     const val TALK = "falar"
     const val THINK = "pensar"
     const val SURPRISED = "surpreso"
@@ -30,7 +29,7 @@ object MascotClipNames {
     /** Todos, na ordem do pipeline (a tela do mascote cria um chip "Testar animação" para cada). */
     val ALL = listOf(IDLE, HAPPY, WAVE, SAD, ATTENTION, WALK, TALK, THINK, SURPRISED, CELEBRATE, SLEEP, ANGRY, SHY)
 
-    /** Clipes que o glb exporta em loop; os outros tocam uma vez. */
+    /** Clipes em loop (sprite.json "loop"); os outros tocam uma vez. */
     private val LOOPING = setOf(IDLE, SAD, WALK, TALK, THINK, SLEEP)
 
     fun isLoop(name: String) = name in LOOPING
@@ -54,17 +53,14 @@ object MascotClipNames {
     }
 }
 
-/** Um clipe do modelo: índice no Animator do Filament e duração em segundos. */
+/** Um clipe do sprite: índice estável (ordem do sprite.json) e duração em segundos. */
 class MascotClip(val index: Int, val durationSec: Float)
 
-/** O que aplicar no quadro: clipe atual em [curTime] e, durante o crossfade, o anterior (alpha 0 = anterior, 1 = atual). */
+/** O que desenhar agora: o clipe [curName] (índice [curIndex]) no instante [curTime] s (loop já dobrado; one-shot travado no fim). */
 class MascotClipFrame {
     var curIndex = 0
+    var curName = MascotClipNames.IDLE
     var curTime = 0f
-    var prevIndex = -1
-    var prevTime = 0f
-    var alpha = 1f
-    val isCrossFading: Boolean get() = prevIndex >= 0 && alpha < 1f
 }
 
 class MascotClipPlayer(
@@ -74,8 +70,8 @@ class MascotClipPlayer(
     var mood: MascotMood = MascotMood.NEUTRAL
 
     /**
-     * O balão de fala está digitando: toca o clipe "falar" em loop (se o modelo tiver; senão segue o idle de sempre,
-     * o "fallback atual"). Falar conta como atividade (acorda o mascote).
+     * O balão de fala está digitando: toca o clipe "falar" em loop (se o sprite tiver; senão segue o idle de sempre).
+     * Falar conta como atividade (acorda o mascote).
      */
     var talking: Boolean = false
         set(v) {
@@ -83,7 +79,7 @@ class MascotClipPlayer(
             field = v
         }
 
-    /** "Remover animações" do sistema: congela no primeiro quadro do idle, sem clipes nem crossfade. */
+    /** "Remover animações" do sistema: congela no primeiro quadro do idle. */
     var reducedMotion: Boolean = false
 
     // estado dos clipes de expressão (declarados antes de currentName, que usa baseName() ao ser inicializado)
@@ -104,10 +100,6 @@ class MascotClipPlayer(
     private var t = 0f
     private var curTime = 0f
     private var curOneShot = false
-    private var prevName: String? = null
-    private var prevTime = 0f
-    private var prevOneShot = false
-    private var fadeT = FADE_DURATION
     private var tapPending = false
     private var started = false
     private var nextEventAt = 0f
@@ -146,10 +138,6 @@ class MascotClipPlayer(
 
     private fun switchTo(name: String, oneShot: Boolean) {
         if (name == currentName && curOneShot == oneShot && !oneShot) return
-        prevName = currentName
-        prevTime = curTime
-        prevOneShot = curOneShot
-        fadeT = 0f
         currentName = name
         curTime = 0f
         curOneShot = oneShot
@@ -169,7 +157,7 @@ class MascotClipPlayer(
         if (!hasAnyClip) return f
         if (reducedMotion) {
             val idle = clips[MascotClipNames.IDLE] ?: clips.values.first()
-            f.curIndex = idle.index; f.curTime = 0f; f.prevIndex = -1; f.alpha = 1f
+            f.curIndex = idle.index; f.curName = clips.entries.first { it.value === idle }.key; f.curTime = 0f
             return f
         }
         t += dt
@@ -183,10 +171,8 @@ class MascotClipPlayer(
             if (!greetingPending) scheduleNext()
         }
         curTime += dt
-        prevName?.let { prevTime += dt }
-        fadeT += dt
 
-        // humor mudou: troca o clipe base (idle <-> triste) com crossfade
+        // humor mudou: troca o clipe base (idle <-> triste)
         if (mood != lastMood) {
             lastMood = mood
             if (!curOneShot) switchTo(baseName(), false)
@@ -198,7 +184,7 @@ class MascotClipPlayer(
             switchTo(baseName(), false) // volta ao loop base
         }
 
-        // base mudou (falou, dormiu, acordou, fim do teste): troca com crossfade
+        // base mudou (falou, dormiu, acordou, fim do teste): troca na hora
         if (!curOneShot) {
             val want = baseName()
             if (want != currentName) switchTo(want, false)
@@ -252,20 +238,10 @@ class MascotClipPlayer(
         }
 
         // quadro de saída
-        val now = clips[currentName] ?: clips.values.first()
-        f.curIndex = now.index
-        f.curTime = if (curOneShot) curTime.coerceAtMost(now.durationSec) else curTime % now.durationSec.coerceAtLeast(0.01f)
-        val pn = prevName
-        val prevClip = pn?.let { clips[it] }
-        if (pn != null && prevClip != null && fadeT < FADE_DURATION) {
-            f.prevIndex = prevClip.index
-            f.prevTime = if (prevOneShot) prevTime.coerceAtMost(prevClip.durationSec) else prevTime % prevClip.durationSec.coerceAtLeast(0.01f)
-            f.alpha = Ease.smoothstep(fadeT / FADE_DURATION)
-        } else {
-            f.prevIndex = -1
-            f.alpha = 1f
-            prevName = null
-        }
+        val nowEntry = clips[currentName] ?: clips.values.first()
+        f.curIndex = nowEntry.index
+        f.curName = if (clips.containsKey(currentName)) currentName else clips.entries.first().key
+        f.curTime = if (curOneShot) curTime.coerceAtMost(nowEntry.durationSec) else curTime % nowEntry.durationSec.coerceAtLeast(0.01f)
         return f
     }
 
@@ -274,7 +250,6 @@ class MascotClipPlayer(
     private fun Random.nextFloat(from: Float, until: Float): Float = from + nextFloat() * (until - from)
 
     companion object {
-        const val FADE_DURATION = 0.25f
         const val ENTER_GREETING_DELAY = 0.7f
 
         /** Segundos sem toque/fala/evento até o mascote dormir (clipe "dormir"). */

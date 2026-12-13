@@ -6,9 +6,12 @@ import org.json.JSONObject
 data class MascotSkin(
     val id: String,
     val nome: String,
+    /** Identidade da skin (guardada nas preferências); era o caminho do .glb, hoje só a chave estável. */
     val arquivo: String,
     val descricao: String,
     val personalidade: String,
+    /** Pasta dos sprites HD-2D ("mascotes/hd2d/<especie>/<skin>"): tiras <clipe>.png, <clipe>_rim.png e sprite.json. */
+    val sprites: String,
 )
 
 data class MascotSpecies(
@@ -17,7 +20,11 @@ data class MascotSpecies(
     val skins: List<MascotSkin>,
 )
 
-/** Lê assets/mascotes/catalogo.json (contrato em MASCOTES.md). */
+/**
+ * Lê assets/mascotes/catalogo.json (contrato em MASCOTES.md). Por skin: "id", "nome", "descricao", "personalidade",
+ * "sprites" (pasta dos sprites; se faltar vira "mascotes/hd2d/<especie>/<id>") e "arquivo" (identidade antiga das
+ * preferências; se faltar vira "mascotes/<especie>_<id>.glb").
+ */
 object MascotCatalog {
     private const val CATALOG_PATH = "mascotes/catalogo.json"
 
@@ -49,14 +56,18 @@ object MascotCatalog {
             if (skinsJson != null) {
                 for (j in 0 until skinsJson.length()) {
                     val s = skinsJson.optJSONObject(j) ?: continue
-                    val arquivo = s.optString("arquivo")
-                    if (arquivo.isBlank()) continue
+                    val speciesId = e.optString("id")
+                    val skinId = s.optString("id")
+                    if (skinId.isBlank()) continue
+                    val arquivo = s.optString("arquivo").ifBlank { MascotPaths.defaultFile(speciesId, skinId) }
+                    val sprites = s.optString("sprites").trim('/').ifBlank { MascotPaths.defaultSpritesDir(speciesId, skinId) }
                     skins += MascotSkin(
-                        id = s.optString("id"),
-                        nome = s.optString("nome", s.optString("id")),
+                        id = skinId,
+                        nome = s.optString("nome", skinId),
                         arquivo = arquivo,
                         descricao = s.optString("descricao"),
                         personalidade = s.optString("personalidade"),
+                        sprites = sprites,
                     )
                 }
             }
@@ -88,7 +99,11 @@ object MascotCatalog {
     fun resolve(catalog: List<MascotSpecies>, file: String?): MascotSkin? =
         findSkin(catalog, file) ?: defaultSkin(catalog)
 
-    /** Emoji de reserva para quando o modelo 3D não puder ser exibido. */
+    /** Pasta de sprites da skin [file] (o catálogo manda; sem catálogo, deduz do nome do arquivo). */
+    fun spritesFor(catalog: List<MascotSpecies>, file: String?): String? =
+        findSkin(catalog, file)?.sprites ?: MascotPaths.spritesDirFromFile(file)
+
+    /** Emoji de reserva para quando os sprites não puderem ser exibidos. */
     fun emojiFor(speciesId: String?): String = when (speciesId?.lowercase()) {
         "pato" -> "🦆"
         "cachorro" -> "🐶"

@@ -1,15 +1,12 @@
 package br.casal.gastos.mascot
 
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.sin
 
 /*
- * Lip-sync procedural do mascote: enquanto o balão de fala digita, a boca abre e fecha conforme as letras.
- * Lógica PURA (sem Android / Filament), testada em MascotTalkTest. O MascotView aplica o resultado:
- *  - nó "mandibula" (bico/focinho): gira em X até [MouthMath.MAX_JAW_DEG] (fechado por padrão, pivô na dobradiça);
- *  - nó "boca" (slime): escala Y de [MouthMath.BOCA_CLOSED_SCALE_Y] (fechada) a 1,0 (aberta).
+ * Fala do mascote: enquanto o balão de fala digita, [MascotTalk.isTalking] liga o clipe "falar" (a boca abrindo e fechando
+ * já vem desenhada no sprite). [LipSync] / [MouthSmoother] / [MascotTalk.opening] guardam a abertura de boca por letra
+ * (0..1), útil para sincronizar efeitos; o player 2D não gira nenhum osso de mandíbula.
+ * Lógica PURA (sem Android / Compose), testada em MascotTalkTest.
  */
 
 /** Letra -> abertura da boca (0 = fechada, 1 = escancarada). */
@@ -118,48 +115,5 @@ class MascotTalk {
 
     companion object {
         const val TAIL_SEC = 0.35f
-    }
-}
-
-/** Matemática das transformações dos nós da boca (matrizes 4x4 colunas-primeiro, como o TransformManager do Filament). */
-object MouthMath {
-    /** Abertura máxima da mandíbula (graus em torno do eixo X local; positivo = a ponta desce). */
-    const val MAX_JAW_DEG = 25f
-
-    /** Escala Y do nó "boca" do slime com a boca fechada (aberta = 1,0). */
-    const val BOCA_CLOSED_SCALE_Y = 0.05f
-
-    fun jawAngle(open: Float): Float = MAX_JAW_DEG * open.coerceIn(0f, 1f)
-
-    fun bocaScaleY(open: Float): Float = BOCA_CLOSED_SCALE_Y + (1f - BOCA_CLOSED_SCALE_Y) * open.coerceIn(0f, 1f)
-
-    /** out = rest * RotX(deg): gira em torno do eixo X local do nó (a dobradiça é a origem do nó). */
-    fun rotateX(rest: FloatArray, deg: Float, out: FloatArray) {
-        System.arraycopy(rest, 0, out, 0, 16)
-        val a = deg * (PI.toFloat() / 180f)
-        val c = cos(a)
-        val s = sin(a)
-        for (i in 0..3) {
-            val y = rest[4 + i]
-            val z = rest[8 + i]
-            out[4 + i] = c * y + s * z
-            out[8 + i] = -s * y + c * z
-        }
-    }
-
-    /** Comprimento da coluna Y (escala Y atual do nó em repouso). */
-    fun columnYLength(m: FloatArray): Float =
-        kotlin.math.sqrt(m[4] * m[4] + m[5] * m[5] + m[6] * m[6])
-
-    /**
-     * out = rest com a escala Y ABSOLUTA do nó trocada por [targetScaleY] (a parte de rotação/posição fica). Funciona
-     * tanto se o modelo repousa com a boca fechada (0,05) quanto aberta (1,0).
-     */
-    fun setScaleY(rest: FloatArray, targetScaleY: Float, out: FloatArray) {
-        System.arraycopy(rest, 0, out, 0, 16)
-        val cur = columnYLength(rest)
-        if (cur < 1e-6f) return
-        val k = targetScaleY / cur
-        for (i in 4..6) out[i] = rest[i] * k
     }
 }

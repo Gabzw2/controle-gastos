@@ -57,7 +57,7 @@ class MascotClipPlayerTest {
         p.tap()
         p.update(dt)
         assertEquals(MascotClipNames.HAPPY, p.currentName)
-        run(p, 1.7f + MascotClipPlayer.FADE_DURATION)
+        run(p, 1.7f + 0.1f)
         assertEquals(MascotClipNames.IDLE, p.currentName)
     }
 
@@ -99,23 +99,22 @@ class MascotClipPlayerTest {
     }
 
     @Test
-    fun crossFadeBlendsFromPreviousClip() {
+    fun clipSwitchIsImmediateWithNoBlendFrames() {
         val p = player()
         run(p, 4f)
         p.tap()
-        var fading = 0
-        var alphaMonotonic = true
-        var lastAlpha = -1f
-        run(p, 0.5f) { f ->
-            if (f.isCrossFading) {
-                fading++
-                assertEquals(0 /* idle */, f.prevIndex)
-                if (f.alpha < lastAlpha) alphaMonotonic = false
-                lastAlpha = f.alpha
-            }
-        }
-        assertTrue("quadros em crossfade=$fading", fading in 10..20)
-        assertTrue(alphaMonotonic)
+        val f = p.update(dt) // o quadro do toque já é do clipe feliz, sem quadros de transição
+        assertEquals(1, f.curIndex)
+        assertEquals(MascotClipNames.HAPPY, f.curName)
+        assertEquals(0f, f.curTime, 1e-5f) // recomeça do primeiro quadro
+    }
+
+    @Test
+    fun frameReportsTheCurrentClipNameAndIndex() {
+        val p = player()
+        val f = p.update(dt)
+        assertEquals(MascotClipNames.IDLE, f.curName)
+        assertEquals(0, f.curIndex)
     }
 
     @Test
@@ -136,7 +135,7 @@ class MascotClipPlayerTest {
         run(p, 5f) { f ->
             assertEquals(0, f.curIndex)
             assertEquals(0f, f.curTime, 0f)
-            assertFalse(f.isCrossFading)
+            assertEquals(MascotClipNames.IDLE, f.curName)
         }
     }
 

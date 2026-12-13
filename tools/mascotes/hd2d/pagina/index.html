@@ -18,15 +18,16 @@
 <script>
 "use strict";
 // ---------------------------------------------------------------- configuração
-const ESTADOS = ["idle", "falar", "feliz", "acenar", "atencao", "surpreso", "comemorar", "bravo", "pensar", "triste", "timido", "dormir"];
-const ROTULO = { idle: "Parado (respirando)", falar: "Falando", feliz: "Feliz", acenar: "Acenando", atencao: "Alerta",
+const ESTADOS = ["idle", "andar", "falar", "feliz", "acenar", "atencao", "surpreso", "comemorar", "bravo", "pensar", "triste", "timido", "dormir"];
+const ROTULO = { idle: "Parado (respirando)", andar: "Andando", falar: "Falando", feliz: "Feliz", acenar: "Acenando", atencao: "Alerta",
   surpreso: "Surpreso", comemorar: "Comemorando", bravo: "Bravo", pensar: "Pensando", triste: "Triste", timido: "Tímido", dormir: "Dormindo" };
 // ações com rastro de luz e pausa de impacto (hit-stop) no quadro de pico (fração do clipe)
 const ACOES = { comemorar: 0.42, surpreso: 0.22, bravo: 0.35, acenar: 0.30, atencao: 0.25 };
 const HITSTOP = 0.12;
 const PERSONAGENS = {
-  psicopato: { nome: "Psicopato", pasta: "spr3/psicopato", cel: 128, peY: 114, escala: 3, x: 455, rim: [255, 214, 140], sombra: 50 },
-  dragao:    { nome: "Dragão Negro", pasta: "spr3/dragao", cel: 128, peY: 114, escala: 3, x: 835, rim: [120, 230, 255], sombra: 64 },
+  // pasta = <especie>/<skin> dentro de app/src/main/assets/mascotes/hd2d (link pagina/hd2d); cel/peY/alturaPx vêm do sprite.json v2
+  psicopato: { nome: "Psicopato", pasta: "hd2d/pato/psicopato", escala: 2, x: 455, rim: [255, 214, 140], sombra: 50 },
+  dragao:    { nome: "Dragão Negro", pasta: "hd2d/dragao/negro", escala: 2, x: 835, rim: [120, 230, 255], sombra: 64 },
 };
 const PE_Y = 594;          // linha do chão do palco (faixa em foco do diorama)
 const FALAS = { psicopato: "Cafezinho de R$ 9 de novo? Anotado.", dragao: "Guardei 20% do tesouro este mês!" };
@@ -42,7 +43,7 @@ const tinta = (mask, cor) => {   // pinta a máscara de recorte (rim) com a cor 
   const c = document.createElement("canvas"); c.width = mask.width; c.height = mask.height;
   const g = c.getContext("2d"); g.drawImage(mask, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height); const p = d.data;
-  for (let i = 0; i < p.length; i += 4) { const a = p[i]; p[i] = cor[0]; p[i + 1] = cor[1]; p[i + 2] = cor[2]; p[i + 3] = a; }
+  for (let i = 0; i < p.length; i += 4) { p[i] = cor[0]; p[i + 1] = cor[1]; p[i + 2] = cor[2]; }   // rim v2: branco com alfa = intensidade
   g.putImageData(d, 0, 0); return c;
 };
 let FUNDO, PRONTO = false;
@@ -50,6 +51,8 @@ async function iniciar() {
   FUNDO = await carregar("fundo_hd2d.png");
   for (const p of Object.values(PERSONAGENS)) {
     p.meta = await (await fetch(p.pasta + "/sprite.json")).json();
+    if (p.meta.versao !== 2) throw new Error("sprite.json v2 esperado em " + p.pasta);
+    p.cel = p.meta.cel; p.peY = p.meta.peY; p.alturaPx = p.meta.alturaPx;
     p.folhas = {}; p.rims = {};
     for (const e of ESTADOS) {
       p.folhas[e] = await carregar(`${p.pasta}/${e}.png`);
@@ -71,18 +74,19 @@ function quadroEm(p, estado, t) {
     const tp = pico * dur;
     if (u > tp && u <= tp + HITSTOP) { u = tp; pausa = true; } else if (u > tp + HITSTOP) u -= HITSTOP;
   }
-  return { k: Math.min(n - 1, Math.floor(u / dur * n)), pausa, n };
+  const k = Math.min(n - 1, Math.floor(u / dur * n));
+  return { k, pausa, n, lift: (m.lift && m.lift[k]) || 0 };
 }
 
 // ---------------------------------------------------------------- desenho
-function sombraContato(x, y, larg, alfa) {
-  // elipse pixelada em degraus de 3 px (1 pixel de arte), mais escura no centro
-  for (let dy = -6; dy <= 6; dy += 3) {
+function sombraContato(x, y, larg, alfa, S) {
+  // elipse pixelada em degraus de 1 pixel de arte (S px de tela), mais escura no centro; fica em peY e encolhe com o lift
+  for (let dy = -2 * S; dy <= 2 * S; dy += S) {
     for (let k = 3; k >= 1; k--) {
-      const w = Math.sqrt(Math.max(0, 1 - (dy / 7.5) ** 2)) * larg * k / 3;
-      const ww = Math.round(w / 3) * 3;
+      const w = Math.sqrt(Math.max(0, 1 - (dy / (2.5 * S)) ** 2)) * larg * k / 3;
+      const ww = Math.round(w / S) * S;
       ctx.fillStyle = `rgba(6,8,20,${alfa * 0.30})`;
-      ctx.fillRect(Math.round(x / 3) * 3 - ww, Math.round((y + dy) / 3) * 3, ww * 2, 3);
+      ctx.fillRect(Math.round(x / S) * S - ww, Math.round((y + dy) / S) * S, ww * 2, S);
     }
   }
 }
@@ -172,26 +176,26 @@ function render(t, sel) {
   if (tremor && fx) ctx.translate((Math.floor(t * 60) % 2 ? 1 : -1) * tremor, 0);
   if (sel.fundo === false) { ctx.fillStyle = "#3a4660"; ctx.fillRect(-4, 0, 1288, 720); } else ctx.drawImage(FUNDO, 0, 0);
   const xs = {}; for (const id of ids) xs[id] = sel.foco ? 640 : PERSONAGENS[id].x;
-  for (const id of ids) sombraContato(xs[id], PE_Y, PERSONAGENS[id].sombra, 0.8);
+  for (const id of ids) { const L = qs[id].lift; sombraContato(xs[id], PE_Y, PERSONAGENS[id].sombra * Math.max(0.55, 1 - L / 70), 0.8 * Math.max(0.4, 1 - L / 60), PERSONAGENS[id].escala); }   // elipse no chão (peY) encolhe com o lift
   for (const id of ids) {
     const p = PERSONAGENS[id], e = sel[id], q = qs[id];
     desenharSprite(p, e, q.k, xs[id], PE_Y, { fx, rastro: fx && ACOES[e] !== undefined && q.k > 1 });
     if (fx && ACOES[e] !== undefined) {
       const m = p.meta.clipes[e], tp = ACOES[e] * m.dur, u = t % (m.dur + HITSTOP);
-      if (u >= tp && u < tp + 0.9) faiscasImpacto(xs[id], PE_Y - p.peY * p.escala * 0.42, u - tp, id === "dragao" ? "140,230,255" : "255,215,130", 3 + id.length);
+      if (u >= tp && u < tp + 0.9) faiscasImpacto(xs[id], PE_Y - p.alturaPx * p.escala * 0.5, u - tp, id === "dragao" ? "140,230,255" : "255,215,130", 3 + id.length);
     }
     if (e === "dormir" && fx) {   // "Z" pixelados subindo
       ctx.save(); ctx.fillStyle = "#cfe6ff";
       for (let j = 0; j < 3; j++) {
         const f = ((t * 0.5 + j / 3) % 1), n = 3 + j;
-        const zx = Math.round((xs[id] + 40 + f * 50) / 3) * 3, zy = Math.round((PE_Y - p.peY * p.escala * 0.75 - f * 90) / 3) * 3;
+        const zx = Math.round((xs[id] + 40 + f * 50) / 3) * 3, zy = Math.round((PE_Y - p.alturaPx * p.escala * 0.85 - f * 90) / 3) * 3;
         ctx.globalAlpha = Math.sin(f * Math.PI);
         ctx.fillRect(zx, zy, n * 3, 3); ctx.fillRect(zx, zy + (n - 1) * 3, n * 3, 3);
         for (let k = 1; k < n - 1; k++) ctx.fillRect(zx + (n - 1 - k) * 3, zy + k * 3, 3, 3);
       }
       ctx.restore();
     }
-    if (e === "falar" && fx) balao(FALAS[id], xs[id], PE_Y - p.peY * p.escala - 10, t % 4);
+    if (e === "falar" && fx) balao(FALAS[id], xs[id], PE_Y - p.alturaPx * p.escala - 14, t % 4);
   }
   if (fx) particulasAmbiente(t);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -200,7 +204,7 @@ function render(t, sel) {
 // ---------------------------------------------------------------- API para captura (Playwright) e UI
 window.HD2D = {
   pronto: () => PRONTO,
-  info: () => Object.fromEntries(Object.entries(PERSONAGENS).map(([id, p]) => [id, { cel: p.cel, escala: p.escala, peY: p.peY, x: p.x, pos: posSprite(p, 640, PE_Y), clipes: p.meta.clipes }])),
+  info: () => Object.fromEntries(Object.entries(PERSONAGENS).map(([id, p]) => [id, { cel: p.cel, escala: p.escala, peY: p.peY, x: p.x, pos: posSprite(p, 640, PE_Y), alturaPx: p.alturaPx, cabeca: p.meta.cabeca, clipes: p.meta.clipes }])),
   render: (t, sel) => render(t, sel),
   quadro: (id, e, t) => quadroEm(PERSONAGENS[id], e, t),
   estados: ESTADOS, rotulo: ROTULO, acoes: ACOES,

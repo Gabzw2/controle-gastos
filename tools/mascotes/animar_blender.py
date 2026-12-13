@@ -195,7 +195,10 @@ def clip_feliz(g, H):
     u = np.clip((t - a) / (b - a), 0, 1)
     h = np.where(air, 4 * 0.30 * H * u * (1 - u), 0.0)
     p.loc("raiz", up=h)
-    p.rot("raiz", yaw=K(g, [(0, 0), (0.12, -8), (a, -26), (0.5, 120), (0.7, 285), (0.88, 366), (1.02, 354), (1.2, 362), (1.4, 360), (1.6, 360)]))
+    # Sempre de frente (3/4): sem giro no eixo vertical. Antecipação inclinando para a frente, peito aberto no ápice,
+    # impacto no pouso; só um balanço curto de yaw (±10°) para dar vida.
+    p.rot("raiz", yaw=K(g, [(0, 0), (0.12, -5), (a, -9), (0.5, 7), (0.7, -4), (b, 3), (1.2, -1), (1.6, 0)]),
+          pitch=K(g, [(0, 0), (a - 0.04, 7), (a + 0.06, -9), (0.62, -6), (b - 0.02, 2), (b + 0.06, 8), (b + 0.24, -2), (1.6, 0)]))
     sy = K(g, [(0, 1), (0.12, 0.96), (a - 0.04, 0.80), (a, 0.82), (a + 0.05, 1.12), (0.5, 1.05), (0.61, 0.98), (0.78, 1.04), (b - 0.02, 1.07),
                (b + 0.05, 0.76), (b + 0.14, 1.09), (b + 0.24, 0.95), (b + 0.36, 1.025), (b + 0.5, 0.995), (1.6, 1.0)])
     p.squash("raiz", sy)

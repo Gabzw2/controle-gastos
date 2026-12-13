@@ -16,6 +16,7 @@ import json
 import math
 import pathlib
 import struct
+import sys
 
 import bpy
 import bmesh
@@ -449,6 +450,7 @@ def _pal_comum(corpo, claro, casco, orelha, rubor, olho, chifre_a, chifre_b, cri
     p["corpo"] = corpo; p["claro"] = claro; p["casco"] = casco; p["orelha"] = orelha; p["rubor"] = rubor
     p["olho"] = olho; p["pupila"] = pupila or olho; p["branco"] = plano("FFFFFF"); p["preto"] = plano("17121F")
     p["nariz"] = rp("5A3A5E", hl=False)
+    p["palpebra"] = rp("2A1B3D", "1E1230", "140A22", None, hl=False)
     p["boca_int"] = rp("4A1632", "3A0F27", "26091A", None, hl=False)
     p["lingua"] = rp("FF7FA0", "E8567F", "B8335C", "FFB0C6")
     p["chifre_a"] = chifre_a; p["chifre_b"] = chifre_b
@@ -479,20 +481,22 @@ SKINS["classico"] = dict(
 
 SKINS["sombrio"] = dict(
     pal=_pal_comum(
-        corpo=rp("7660B0", "54448A", "392D62", "9A86D4"),
-        claro=rp("A592D2", "7E6CB2", "594A8C", None),
-        casco=rp("241A3A", "181028", "0E0A18", "3E3260"),
-        orelha=rp("C04AAA", hl=False),
-        rubor=rp("8C3FA8", hl=False),
-        olho=plano("FF55DA"), pupila=plano("1A0B24"),
-        chifre_a=rp("DFE2F2", "ABB0CE", "7B81A6", "FFFFFF"),
-        chifre_b=rp("5E3F9A", "432A72", "2E1B4D", None),
-        crina=[rp("A453FF", hl=True), rp("E23CC2", hl=False), rp("2FD9C6", hl=False), rp("2D2148", hl=True),
-               rp("6B3FC8", hl=True)],
-        extra=dict(asa=rp("7C2EA2", "571F75", "3B1452", "A650CC"), osso=rp("2A1F47", hl=True),
-                   fantasma=rp("F4EEFF", "CBC1EA", "9D91C9", None), brilho=rp("D14BFF", "B02FE0", "7C1FA3", None))),
-    crina=["c1", "c3", "c2", "c4", "c5"], cauda=["c1", "c3", "c2", "c4", "c5"],
-    estilo="espinho", pupila=True, bravo=True)
+        corpo=rp("261D4A", "1B1439", "110C26", "443880"),
+        claro=rp("40337A", "30255C", "211846", None),
+        casco=rp("120B20", "0C0716", "07040E", "2D2148"),
+        orelha=rp("D63FBF", "A62A92", "761A68", None, hl=False),
+        rubor=rp("7A2F9A", hl=False),
+        olho=plano("FF3358"), pupila=plano("14060F"),
+        chifre_a=rp("5A32B0", "3E2084", "261256", "E08CFF"),
+        chifre_b=rp("FF4FE0", "D02FB4", "922087", "FFC2F6"),
+        crina=[rp("5B2BB4", "3F1C8A", "29105E", "8A5CE0"), rp("8B3FEA", "6A2BBE", "4A1C8C", "BA82FF"),
+               rp("C23AF2", "9327C2", "651A8C", "E58AFF"), rp("FF4FD8", "D02FAE", "93207C", "FF9AEC"),
+               rp("F6D2FF", "D3A6EC", "A878C4", "FFFFFF")],
+        extra=dict(olho_borda=plano("8A1236"), olho_brilho=plano("FFB8C4"),
+                   prata=rp("D5DAF0", "9CA4C8", "656C94", "FFFFFF"),
+                   gema=rp("FF3CD0", "C21FA0", "7E1070", "FFB0F0"))),
+    crina=["c1", "c2", "c3", "c4", "c5"], cauda=["c1", "c2", "c4", "c3", "c1", "c5"],
+    crina_forma="chama", crina_luz="c5", palpebra=True, orbe_chifre=True, pupila=True, armadura=True, olho_borda=True, olho_brilho=True)
 
 SKINS["princesa"] = dict(
     pal=_pal_comum(
@@ -570,194 +574,30 @@ def construir(sk, verbose=False):
     S = SKINS[sk]
     usar_paleta(S["pal"])
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    P = {"corpo": [], "mandibula": [], "acess_cabeca": [], "acess_mao": [], "acess_corpo": []}
+    P = {"corpo": [], "chifre": [], "mandibula": [], "acess_cabeca": [], "acess_mao": [], "acess_corpo": []}
 
     def add(g, ob, t, plano=False, ang=55):
         uv_toon(ob, plano, ang=ang)
         P[g].append((ob, t))
         return ob
 
-    # ---- cabeça grande (esferoide)
-    els = [-80 + 160 * i / 12 for i in range(13)]
-    cab = tubo("cabeca",
-               [(0, HC[1] + HR[1] * math.sin(math.radians(e)), 0.0) for e in els],
-               [HR[0] * math.cos(math.radians(e)) * (1 - 0.05 * math.sin(math.radians(e))) for e in els],
-               [HR[2] * math.cos(math.radians(e)) for e in els], segs=24, linhas=[R("corpo")] * 12)
-    subdiv(cab, 1); aplicar(cab)
-    add("corpo", cab, 0.012)
-
-    # ---- tronco em pera
-    by = [0.085, 0.125, 0.195, 0.275, 0.345, 0.405, 0.455]
-    brx = [0.100, 0.152, 0.188, 0.184, 0.158, 0.122, 0.090]
-    brz = [0.090, 0.130, 0.165, 0.160, 0.140, 0.110, 0.080]
-    cor = tubo("tronco", [(0, y, 0.0) for y in by], brx, brz, segs=22, linhas=[R("corpo")] * 6)
-    subdiv(cor, 1); aplicar(cor)
-    add("corpo", cor, 0.012)
-
-    # ---- focinho (claro)
-    muz = tubo("focinho", [(0, 0.500, z) for z in (0.172, 0.202, 0.234, 0.258, 0.270)],
-               [0.058, 0.084, 0.084, 0.060, 0.025], [0.044, 0.064, 0.060, 0.042, 0.016], segs=16,
-               linhas=[R("claro")] * 4)
-    subdiv(muz, 1); aplicar(muz)
-    add("corpo", muz, 0.010)
-    bvh_c = bvh_de(cab, muz)
-    bvh_t = bvh_de(cor, cab, muz)
-
-    # ---- boca: cavidade escura (no corpo, escondida pela mandíbula fechada) + mandíbula separada (com língua)
-    cav = elipsoide("boca_cav", (0.0, 0.447, 0.212), (0.046, 0.021, 0.038), R("boca_int"), 12, 8)
-    add("corpo", cav, 0.0)
-    jaw = tubo("mand", [(0, JAW_Y, z) for z in (0.092, 0.140, 0.190, 0.232, 0.260)],
-               [0.040, 0.058, 0.064, 0.056, 0.032], [0.019, 0.028, 0.031, 0.028, 0.017], segs=14,
-               linhas=[R("claro")] * 4)
-    subdiv(jaw, 1); aplicar(jaw)
-    add("mandibula", jaw, 0.010)
-    lin = elipsoide("lingua", (0.0, JAW_Y + 0.020, 0.206), (0.030, 0.011, 0.040), R("lingua"), 10, 7)
-    add("mandibula", lin, 0.0)
-
-    # ---- pernas (casco escuro) e braços (patas da frente), separados do tronco
-    for s in (1, -1):
-        x = 0.088 * s
-        pe = tubo("perna", [(x, 0.17, 0.012), (x, 0.11, 0.02), (x, 0.062, 0.03), (x, 0.030, 0.040), (x, 0.004, 0.046)],
-                  [0.056, 0.054, 0.060, 0.066, 0.064], [0.056, 0.054, 0.062, 0.070, 0.070], segs=14,
-                  linhas=[R("corpo"), R("corpo"), R("casco"), R("casco")])
-        subdiv(pe, 1); aplicar(pe)
-        add("corpo", pe, 0.010)
-        br = tubo("braco", [(0.206 * s, 0.388, 0.010), (0.246 * s, 0.350, 0.020), (0.282 * s, 0.302, 0.036),
-                            (0.312 * s, 0.252, 0.052), (0.333 * s, 0.208, 0.062)],
-                  [0.046, 0.045, 0.043, 0.047, 0.050], [0.046, 0.045, 0.043, 0.047, 0.050], segs=12,
-                  linhas=[R("corpo"), R("corpo"), R("casco"), R("casco")])
-        subdiv(br, 1); aplicar(br)
-        add("corpo", br, 0.010)
-
-    # ---- orelhas (com miolo rosa)
-    for s in (1, -1):
-        ore = tubo("orelha", [(0.125 * s, 0.752, -0.030), (0.155 * s, 0.820, -0.036), (0.190 * s, 0.890, -0.040),
-                              (0.212 * s, 0.945, -0.042)],
-                   [0.070, 0.063, 0.044, 0.012], [0.034, 0.030, 0.022, 0.009], segs=10, linhas=[R("corpo")] * 3)
-        subdiv(ore, 1); aplicar(ore)
-        add("corpo", ore, 0.010)
-        mio = tubo("miolo", [(0.130 * s, 0.762, -0.012), (0.158 * s, 0.822, -0.018), (0.186 * s, 0.880, -0.022),
-                             (0.203 * s, 0.920, -0.024)],
-                   [0.042, 0.037, 0.023, 0.006], [0.030, 0.028, 0.019, 0.007], segs=8, linhas=[R("orelha")] * 3)
-        subdiv(mio, 1); aplicar(mio)
-        add("corpo", mio, 0.0)
-
-    # ---- chifre em espiral
-    ch = chifre("chifre", (0.0, 0.738, 0.105), 0.268, 0.060, (R("chifre_a"), R("chifre_b")))
-    add("corpo", ch, 0.010, ang=50)
-
-    # ---- crina (mechas) e cauda
-    estilo = S["estilo"]
-    cm = S["crina"]
-    ci = [0]
-
-    def prox(lista):
-        r = lista[ci[0] % len(lista)]
-        ci[0] += 1
-        return R(r)
-
-    # franjas sobre a testa (ao redor do chifre)
-    for s in (1, -1):
-        for j, (ctl, rm) in enumerate((
-                ([ph(6 * s, 80, 0.015), ph(26 * s, 72, 0.075), ph(52 * s, 56, 0.095), ph(74 * s, 36, 0.06)], 0.050),
-                ([ph(3 * s, 84, 0.02), ph(14 * s, 66, 0.07), ph(26 * s, 48, 0.085), ph(34 * s, 34, 0.055)], 0.042))):
-            m = mecha("franja", ctl, rm, prox(cm), estilo)
-            add("corpo", m, 0.008)
-        # mechas laterais atrás das bochechas
-        m = mecha("lateral", [ph(100 * s, 42, 0.0), ph(106 * s, 30, 0.06), ph(116 * s, 8, 0.08),
-                              ph(128 * s, -18, 0.05)], 0.040, prox(cm), estilo)
-        add("corpo", m, 0.008)
-    # crina das costas
-    dorso = [
-        [(0, 0.790, -0.10), (0, 0.775, -0.20), (0.07, 0.680, -0.285), (0.095, 0.56, -0.28)],
-        [(0, 0.690, -0.19), (0, 0.630, -0.275), (-0.075, 0.510, -0.305), (-0.10, 0.39, -0.275)],
-        [(0, 0.560, -0.215), (0, 0.480, -0.275), (0.075, 0.370, -0.275), (0.10, 0.27, -0.245)],
-        [(0, 0.430, -0.170), (0, 0.350, -0.240), (-0.065, 0.260, -0.245), (-0.08, 0.17, -0.215)],
-    ]
-    for ctl in dorso:
-        m = mecha("crina", ctl, 0.085, prox(cm), estilo, achat=0.70)
-        add("corpo", m, 0.008)
-    if estilo == "espinho":  # espinhos na nuca (silhueta sombria)
-        for x in (-0.085, 0.0, 0.085):
-            sp = mecha("espinho", [(x, 0.77, -0.07), (x * 1.3, 0.84, -0.13), (x * 1.8, 0.92, -0.22), (x * 2.4, 0.99, -0.33)],
-                       0.050, prox(cm), "espinho", n=6)
-            add("corpo", sp, 0.008)
-    # cauda (vãos para o tronco)
-    cb = (0.0, 0.205, -0.158)
-    ct = S["cauda"]
-    ci[0] = 0
-    caudas = [
-        ([(0, 0.205, -0.165), (0, 0.15, -0.34), (0, 0.30, -0.50), (0, 0.50, -0.42)], 0.090),
-        ([(0.03, 0.20, -0.165), (0.12, 0.15, -0.32), (0.26, 0.24, -0.44), (0.31, 0.43, -0.36)], 0.078),
-        ([(-0.03, 0.20, -0.165), (-0.12, 0.15, -0.32), (-0.26, 0.24, -0.44), (-0.31, 0.43, -0.36)], 0.078),
-        ([(0.05, 0.18, -0.16), (0.14, 0.08, -0.26), (0.26, 0.08, -0.36), (0.34, 0.22, -0.30)], 0.065),
-        ([(-0.05, 0.18, -0.16), (-0.14, 0.08, -0.26), (-0.26, 0.08, -0.36), (-0.34, 0.22, -0.30)], 0.065),
-    ]
-    for ctl, rm in caudas:
-        m = mecha("cauda", ctl, rm, prox(ct), estilo, n=8, achat=0.75)
-        add("corpo", m, 0.008)
-
-    # ---- decalques de superfície (barriga, bochechas, nariz, boca, marca)
-    barr = decalque("barriga", bvh_t, elipse2d(0, 0.255, 0.085, 0.100, 14), R("claro"), 0.004)
-    add("corpo", barr, 0.0)
-    for s in (1, -1):
-        b = decalque("rubor", bvh_c, elipse2d(0.165 * s, 0.505, 0.040, 0.026, 12), R("rubor"), 0.004)
-        add("corpo", b, 0.0)
-        n = decalque("narina", bvh_c, elipse2d(0.030 * s, 0.525, 0.011, 0.0085, 10), R("nariz"), 0.004)
-        add("corpo", n, 0.0)
-    boca = trilha("boca", bvh_c, [(-0.04, 0.488), (-0.022, 0.470), (0.0, 0.464), (0.022, 0.470), (0.04, 0.488)],
-                  0.0075, R("nariz"), 0.004)
-    add("corpo", boca, 0.0)
-    marca = S.get("marca")
-    if marca == "coracao":
-        mk = decalque("marca", bvh_t, coracao2d(0.0, 0.255, 0.075), R("c1"), 0.006)
-        add("corpo", mk, 0.0)
-    if S.get("estrelas"):
-        for (x, y, rr) in ((-0.07, 0.31, 0.034), (0.075, 0.22, 0.028), (-0.045, 0.18, 0.02), (0.105, 0.335, 0.020)):
-            mk = decalque("estrela_d", bvh_t, estrela2d(x, y, rr, rr * 0.42, 4), R("estrela"), 0.006)
-            add("corpo", mk, 0.0)
-        for (x, y, rr) in ((-0.16, 0.60, 0.022), (0.17, 0.66, 0.018), (-0.10, 0.70, 0.015)):
-            mk = decalque("estrela_c", bvh_c, estrela2d(x, y, rr, rr * 0.42, 4), R("estrela"), 0.005)
-            add("corpo", mk, 0.0)
-    if S.get("bravo"):
-        for s in (1, -1):
-            sb = trilha("sobrancelha", bvh_c, [(0.045 * s, 0.655), (0.095 * s, 0.676), (0.150 * s, 0.712)], 0.026,
-                        R("preto"), 0.005)
-            add("corpo", sb, 0.0)
-
-    # ---- olhos (nós próprios; origem no centro)
-    olhos = []
-    for nome, s in (("olho_e", 1), ("olho_d", -1)):
-        p, n = projetar(bvh_c, 0.108 * s, 0.586, 0.0)
-        n = n.normalized()
-        ez = n
-        ex = Vector((0, 1, 0)).cross(ez).normalized()
-        ey = ez.cross(ex).normalized()
-        ctr = p - n * 0.001
-        partes_o = []
-        o1 = elipsoide("o_iris", ctr, (0.047, 0.066, 0.026), R("olho"), 14, 10, (ex, ey, ez))
-        partes_o.append(o1)
-        if S.get("pupila"):
-            partes_o.append(elipsoide("o_pup", ctr + ez * 0.003, (0.018, 0.047, 0.025), R("pupila"), 12, 8, (ex, ey, ez)))
-        if S.get("cilios"):
-            for dx, dy, ang in ((0.044, 0.056, 0.9), (0.055, 0.024, 0.35)):
-                a0 = ctr + ex * (dx * s) + ey * dy + ez * 0.005
-                d = ex * (s * math.cos(ang)) + ey * math.sin(ang)
-                cil = tubo("cilio", [tuple(a0), tuple(a0 + d * 0.022), tuple(a0 + d * 0.044)],
-                           [0.0095, 0.0080, 0.004], [0.0095, 0.0080, 0.004], segs=6, linhas=[R("preto")] * 2)
-                partes_o.append(cil)
-        partes_o.append(elipsoide("o_b1", ctr + ex * (-0.015) + ey * 0.027 + ez * 0.0185, (0.0175, 0.020, 0.010),
-                                  R("branco"), 10, 7, (ex, ey, ez)))
-        partes_o.append(elipsoide("o_b2", ctr + ex * 0.019 + ey * (-0.029) + ez * 0.0160, (0.0092, 0.010, 0.0065),
-                                  R("branco"), 8, 6, (ex, ey, ez)))
-        for o in partes_o:
-            uv_toon(o, False)
-        olhos.append((nome, juntar(nome, partes_o), ctr, (ex, ey, ez)))
-
-    # ---- acessórios da skin
+    # corpo-base épico (quadrúpede heroico): ver unicornio_epico.py
+    import unicornio_epico as EP
+    ctx = EP.corpo_epico(sys.modules[__name__], S, sk, add, P)
+    olhos = ctx["olhos"]
     c = Ctx()
-    c.add = add; c.R = R; c.bvh_t = bvh_t; c.bvh_c = bvh_c; c.S = S; c.P = P
+    c.add = add; c.R = R; c.bvh_t = ctx["bvh_t"]; c.bvh_c = ctx["bvh_c"]; c.S = S; c.P = P; c.anc = ctx["anc"]
+    # acessórios antigos das outras skins foram modelados para o corpo bípede: são deslocados para as âncoras novas
+    # (a próxima rodada refaz cada um sobre a base nova)
+    antes = {g: len(P[g]) for g in P}
     ACESS[sk](c)
+    if not S.get("armadura"):
+        desloc = {"acess_cabeca": Vector((0.0, 0.215, 0.300)), "acess_mao": Vector((-0.110, 0.120, 0.230)),
+                  "acess_corpo": Vector((0.0, 0.0, 0.0))}
+        for g, dl in desloc.items():
+            for ob, _ in P[g][antes[g]:]:
+                for v in ob.data.vertices:
+                    v.co = V(G(v.co) + dl)
     return P, olhos
 
 
@@ -777,50 +617,8 @@ def ac_classico(c):
 
 
 def ac_sombrio(c):
-    add, R = c.add, c.R
-    # asas de morcego (corpo), afastadas das costas
-    for s in (1, -1):
-        raiz = Vector((0.085 * s, 0.370, -0.205))
-        pontas = [Vector((0.250 * s, 0.700, -0.300)), Vector((0.455 * s, 0.640, -0.330)),
-                  Vector((0.520 * s, 0.440, -0.300)), Vector((0.420 * s, 0.230, -0.270)),
-                  Vector((0.215 * s, 0.170, -0.230))]
-        contorno = [pontas[0]]
-        for a, b in zip(pontas[:-1], pontas[1:]):
-            mid = (a + b) * 0.5
-            mid = mid + (raiz - mid) * 0.20
-            contorno += [mid, b]
-        polis = [[raiz, contorno[i], contorno[i + 1]] for i in range(len(contorno) - 1)]
-        mem = poligonos("asa", polis, [R("asa")] * len(polis))
-        solidify(mem, 0.014); bevel(mem, 0.003); aplicar(mem)
-        add("acess_corpo", mem, 0.009)
-        for pt in pontas[:4]:
-            osso = tubo("osso", [tuple(raiz), tuple(raiz + (pt - raiz) * 0.5 + Vector((0, 0.01, 0.012))), tuple(pt)],
-                        [0.016, 0.013, 0.006], [0.016, 0.013, 0.006], segs=6, linhas=[R("osso")] * 2)
-            add("acess_corpo", osso, 0.006)
-    # fantasminha na mão
-    g0 = Vector((0.350, 0.300, 0.100))
-    gy = [0.0, 0.025, 0.05, 0.075, 0.098, 0.118]
-    gr = [0.044, 0.050, 0.050, 0.046, 0.034, 0.010]
-    gh = tubo("fantasma", [tuple(g0 + Vector((0, y, 0))) for y in gy], gr, [r * 0.9 for r in gr], segs=14,
-              linhas=[R("fantasma")] * 5)
-    # barra ondulada
-    for v in gh.data.vertices:
-        gyy = G(v.co).y - g0.y
-        if gyy < 0.003:
-            a = math.atan2(-v.co.y - g0.z, v.co.x - g0.x)
-            v.co.z += 0.012 * math.cos(a * 3)
-    subdiv(gh, 1); aplicar(gh)
-    add("acess_mao", gh, 0.008)
-    for dx in (-0.016, 0.016):
-        o = elipsoide("fant_olho", (g0.x + dx, g0.y + 0.072, g0.z + 0.044), (0.0068, 0.0105, 0.006), R("preto"), 8, 6)
-        add("acess_mao", o, 0.0)
-    b = elipsoide("fant_boca", (g0.x, g0.y + 0.048, g0.z + 0.046), (0.0085, 0.0095, 0.006), R("preto"), 8, 6)
-    add("acess_mao", b, 0.0)
-    # colar com gema (no peito)
-    p, n = projetar(c.bvh_t, 0.0, 0.318, 0.012)
-    gm = elipsoide("gema", p + n * 0.004, (0.026, 0.034, 0.015), R("brilho"), 8, 6,
-                   (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))))
-    add("acess_corpo", gm, 0.007, ang=40)
+    """Sombrio: tudo (armadura, chifre, chamas) já vem da base épica (S["armadura"], crina_forma="chama")."""
+    return
 
 
 def ac_princesa(c):
@@ -987,12 +785,17 @@ def normalizar_e_montar(sk, P, olhos, saida_glb, verbose=False):
                   sum(ntris(h) for h in contornos[g]))
 
     nos = {}
-    for g, nome in (("corpo", "unicornio_corpo"), ("acess_cabeca", "acess_cabeca"), ("acess_mao", "acess_mao"),
-                    ("acess_corpo", "acess_corpo")):
+    arm = SKINS[sk].get("armadura")
+    # nomes dos nós: o HD-2D classifica o material pelo nome (cristal -> gema, armadura -> metal)
+    nomes = (("corpo", "unicornio_corpo"), ("chifre", "cristal_chifre" if arm else "chifre"),
+             ("acess_cabeca", "armadura_cabeca" if arm else "acess_cabeca"), ("acess_mao", "acess_mao"),
+             ("acess_corpo", "armadura_corpo" if arm else "acess_corpo"))
+    for g, nome in nomes:
         if P[g]:
             nos[nome] = juntar(nome, [o for o, _ in P[g]])
         if contornos[g]:
-            nos["contorno_" + g.replace("corpo", "corpo")] = juntar("contorno_" + g, contornos[g])
+            cn = "corpo" if g == "corpo" else nome
+            nos["contorno_" + cn] = juntar("contorno_" + cn, contornos[g])
     # mandíbula: nó próprio com pivô na dobradiça; o casco é filho dela
     hing = (Vector(HINGE) + off) * esc
     mand = juntar("mandibula", [o for o, _ in P["mandibula"]])

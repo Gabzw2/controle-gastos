@@ -23,7 +23,7 @@ class UserPrefs(context: Context) {
             else prefs.edit().putString(KEY_HOUSEHOLD, value).apply()
         }
 
-    /** Caminho do .glb do mascote escolhido (ex.: "mascotes/pato_detetive.glb"); null = padrão. */
+    /** Identidade da skin do mascote escolhido (ex.: "mascotes/pato_detetive.glb", a chave "arquivo" do catálogo); null = padrão. */
     var mascotFile: String?
         get() = prefs.getString(KEY_MASCOT, null)
         set(value) {
@@ -32,8 +32,8 @@ class UserPrefs(context: Context) {
         }
 
     /**
-     * Aura do mascote serializada como "TIPO:COR" (ex.: "BRILHO:DOURADO"); null = nunca escolhida (padrão
-     * [MascotAura.DEFAULT], BRILHO:Dourado). Vale para qualquer mascote.
+     * Aura do mascote serializada como "TIPO:COR" (ex.: "LUZ:DOURADO"); null = nunca escolhida (padrão
+     * [MascotAura.DEFAULT], LUZ:Dourado). Vale para qualquer mascote.
      */
     var mascotAura: String?
         get() = prefs.getString(KEY_MASCOT_AURA, null)

@@ -1,100 +1,63 @@
 package br.casal.gastos.mascot
 
-import android.content.Context
-import android.provider.Settings
-import android.view.MotionEvent
-import android.view.View
-import android.view.ViewConfiguration
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.google.android.filament.ColorGrading
-import com.google.android.filament.Engine
-import com.google.android.filament.ToneMapper
-import kotlin.math.sqrt
-import io.github.sceneview.Scene
-import io.github.sceneview.collision.HitResult
-import io.github.sceneview.math.Direction
-import io.github.sceneview.math.Position
-import io.github.sceneview.math.Rotation
-import io.github.sceneview.math.Scale
-import io.github.sceneview.math.Transform
-import io.github.sceneview.node.ModelNode
-import io.github.sceneview.node.Node
-import io.github.sceneview.rememberCameraNode
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberMainLightNode
-import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberView
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlin.math.abs
-import kotlin.math.max
-import io.github.sceneview.math.Color as FilamentColor
-
-/** True quando o usuário desligou as animações do sistema (ANIMATOR_DURATION_SCALE == 0). */
-fun isSystemAnimationOff(context: Context): Boolean = runCatching {
-    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-}.getOrDefault(false)
-
-@Composable
-fun rememberReducedMotion(): Boolean {
-    val context = LocalContext.current
-    var reduced by remember { mutableStateOf(isSystemAnimationOff(context)) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reduced = isSystemAnimationOff(context) }
-    return reduced
-}
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * Mascote 3D (SceneView/Filament) com fundo transparente, halo suave e sombra de contato em Compose.
+ * Mascote HD-2D: player nativo em Compose Canvas (sem 3D, sem SceneView). Desenha os quadros do sprite
+ * (assets/mascotes/hd2d/<especie>/<skin>/, contrato em MASCOTES.md) em pixel art 100% nítido (FilterQuality.None, escala
+ * inteira que cabe na área, pés ancorados em peY), sombra de contato, rim tingido pela aura e as 3 camadas da aura.
  *
- * - Modelos com esqueleto (glTF animations "idle", "feliz", "acenar", "triste", "atencao", "andar", gerados por
- *   tools/mascotes/animar_blender.py): toca "idle" em loop e troca com crossfade (Animator do Filament) para "feliz"
- *   no toque, "triste" quando [mood] é SAD e "atencao" de tempos em tempos quando há pendentes ([MascotClipPlayer]).
- * - Modelos sem animações: animação procedural de fallback (respiração com squash & stretch, balanço, pulinhos,
- *   toque com pulo e giro de 360°) em [MascotAnimator].
- * - [controller] (opcional): fala com lip-sync (o balão alimenta `controller.talk`; abre/fecha o nó "mandibula" em X ou
- *   a escala Y do nó "boca", e toca o clipe "falar" se existir), eventos (surpreso, comemorar, bravo, pensar...) e
- *   "testar animação". Sem toque por ~40 s o mascote dorme (clipe "dormir"); toques repetidos o deixam tímido.
- * - Em ambos: piscadas (nós "olho_e"/"olho_d"), arrastar na horizontal gira, com inércia e volta suave.
- * - [mood] muda o temperamento do idle. Troca de [file]: o atual encolhe com giro e o novo aparece com pop.
- * - Respeita "remover animações" do sistema e pausa quando está fora da tela / app em segundo plano.
- * - [aura] (opcional): aura em Compose desenhada atrás do mascote ([MascotAuraLayer]); dá um pulso ao toque/pulo.
- *   [auraPulse] permite disparar o pulso de fora; [compactAura] usa a versão menor (menos partículas).
- *
- * Se o arquivo não existir ou o modelo falhar ao carregar, mostra um emoji.
- * Cuidado: cada MascotView cria um Engine do Filament; use no máximo 1 ou 2 por tela.
+ * - [file]: identidade da skin (a mesma de sempre, guardada nas preferências); a pasta de sprites vem do catálogo, de
+ *   [sprites] (se passada) ou é deduzida do nome. Sem a pasta (ou sprite.json inválido) mostra o emoji.
+ * - [MascotClipPlayer] escolhe o clipe (idle/triste por humor, acenar ao aparecer, feliz no toque, tímido, dormir...) e a
+ *   troca é imediata. [controller] (opcional): eventos, "testar animação" e fala (balão digitando -> clipe "falar").
+ * - Arrastar na horizontal só espelha o mascote para olhar para o lado (sem rotação). Toque: squash & stretch + pulso da aura.
+ * - Troca de [file]: o atual some com pop de saída e o novo entra com pop.
+ * - Respeita "remover animações" do sistema (quadro parado do idle) e pausa fora da tela / app em segundo plano.
+ * - [aura] (opcional): chão, traseira e frente da aura em volta do sprite; [compactAura] usa a versão menor.
  */
 @Composable
 fun MascotView(
@@ -105,9 +68,10 @@ fun MascotView(
     interactive: Boolean = true,
     onTap: (() -> Unit)? = null,
     aura: MascotAura? = null,
-    auraPulse: AuraPulse? = null,
     compactAura: Boolean = false,
     controller: MascotController? = null,
+    /** Pasta de sprites explícita (a do catálogo é usada quando null). */
+    sprites: String? = null,
 ) {
     val context = LocalContext.current
     val reduced = rememberReducedMotion()
@@ -119,7 +83,7 @@ fun MascotView(
         if (file != shown) {
             if (shown != null) {
                 exiting = true
-                delay(if (reduced) 0L else 300L)
+                delay(if (reduced) 120L else 300L)
             }
             shown = file
             exiting = false
@@ -127,23 +91,27 @@ fun MascotView(
     }
 
     val current = shown
-    val available = remember(current) {
-        current != null && try {
-            context.assets.open(current).close()
-            true
-        } catch (e: Exception) {
-            false
+    val dir = remember(current, sprites) {
+        if (current == null) null
+        else if (sprites != null && file == current) sprites
+        else MascotCatalog.spritesFor(MascotCatalog.load(context), current)
+    }
+    val files = remember(context) { AssetSpriteFiles(context.applicationContext.assets) }
+    // sprite.json em segundo plano: null = ainda abrindo; Failed = pasta ausente/inválida (emoji)
+    val sheetState = produceState<SheetState>(SheetState.Loading, dir) {
+        value = SheetState.Loading
+        value = if (dir == null) SheetState.Failed else withContext(Dispatchers.IO) {
+            runCatching { SpriteSheet.open(dir, files) }.getOrNull()?.let { SheetState.Ready(it) } ?: SheetState.Failed
         }
     }
-    var failed by remember(current) { mutableStateOf(false) }
 
-    if (current == null || !available || failed) {
-        MascotFallback(fallbackEmoji, reduced, modifier, aura, mood, auraPulse, compactAura)
-    } else {
-        // key(current): destrói o Engine anterior por completo ao trocar de modelo.
-        key(current) {
+    when (val st = sheetState.value) {
+        SheetState.Failed -> MascotFallback(fallbackEmoji, reduced, modifier)
+        SheetState.Loading -> Box(modifier)
+        // key(sheet): outra skin = cena nova, com todo o estado (quadro, pose, caches, aura) do zero
+        is SheetState.Ready -> key(st.sheet) {
             MascotScene(
-                file = current,
+                sheet = st.sheet,
                 modifier = modifier,
                 mood = mood,
                 interactive = interactive,
@@ -151,25 +119,21 @@ fun MascotView(
                 reducedMotion = reduced,
                 onTap = onTap,
                 aura = aura,
-                auraPulse = auraPulse,
                 compactAura = compactAura,
                 controller = controller,
-                onError = { failed = true },
             )
         }
     }
 }
 
+private sealed interface SheetState {
+    data object Loading : SheetState
+    data object Failed : SheetState
+    class Ready(val sheet: SpriteSheet) : SheetState
+}
+
 @Composable
-private fun MascotFallback(
-    emoji: String,
-    reduced: Boolean,
-    modifier: Modifier,
-    aura: MascotAura?,
-    mood: MascotMood,
-    auraPulse: AuraPulse?,
-    compactAura: Boolean,
-) {
+private fun MascotFallback(emoji: String, reduced: Boolean, modifier: Modifier) {
     val transition = rememberInfiniteTransition(label = "mascotFallback")
     val breath by transition.animateFloat(
         initialValue = 1f,
@@ -178,16 +142,6 @@ private fun MascotFallback(
         label = "breath",
     )
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        if (aura != null) {
-            MascotAuraLayer(
-                aura = aura,
-                modifier = Modifier.fillMaxSize(),
-                mood = mood,
-                pulse = auraPulse,
-                compact = compactAura,
-                reducedMotion = reduced,
-            )
-        }
         Text(
             text = emoji,
             fontSize = 56.sp,
@@ -200,130 +154,18 @@ private fun MascotFallback(
     }
 }
 
-/** Escala o eixo Y local dos nós de olho para piscar (preserva a posição original). */
-private class EyeRig(private val engine: Engine, entities: List<Int>) {
-    private class Eye(val instance: Int, val base: FloatArray, val out: FloatArray)
+/** Clipes carregados logo depois do idle, para a saudação, a fala e o toque não esperarem o disco. */
+private val PREFETCH = listOf(MascotClipNames.WAVE, MascotClipNames.TALK, MascotClipNames.HAPPY)
 
-    private val eyes: List<Eye> = entities.filter { it != 0 }.mapNotNull { entity ->
-        val tm = engine.transformManager
-        if (!tm.hasComponent(entity)) return@mapNotNull null
-        val ti = tm.getInstance(entity)
-        val base = FloatArray(16)
-        tm.getTransform(ti, base)
-        Eye(ti, base, FloatArray(16))
-    }
-    private var last = 1f
-
-    val isEmpty get() = eyes.isEmpty()
-
-    fun apply(scaleY: Float) {
-        if (eyes.isEmpty() || abs(scaleY - last) < 0.004f) return
-        last = scaleY
-        val tm = engine.transformManager
-        for (e in eyes) {
-            System.arraycopy(e.base, 0, e.out, 0, 16)
-            // coluna 1 (índices 4..7) = eixo Y local
-            for (i in 4..7) e.out[i] = e.base[i] * scaleY
-            tm.setTransform(e.instance, e.out)
-        }
-    }
-}
-
-/**
- * Boca do mascote: o nó "mandibula" (bico/focinho, pivô na dobradiça) gira em X; o nó "boca" (slime) escala em Y.
- * Aplica sobre a transformação de repouso do nó, então a origem (pivô) e a posição do modelo ficam como no glb.
- * Os contornos (`contorno_mandibula`/`contorno_boca`) são filhos do nó e acompanham sozinhos.
- */
-private class MouthRig(private val engine: Engine, jaw: Int, mouth: Int) {
-    private class Part(val instance: Int, val rest: FloatArray, val out: FloatArray)
-
-    private fun part(entity: Int): Part? {
-        val tm = engine.transformManager
-        if (entity == 0 || !tm.hasComponent(entity)) return null
-        val ti = tm.getInstance(entity)
-        val rest = FloatArray(16)
-        tm.getTransform(ti, rest)
-        return Part(ti, rest, FloatArray(16))
-    }
-
-    private val jaw = part(jaw)
-    private val mouth = part(mouth)
-    private var last = -1f
-
-    val isEmpty get() = jaw == null && mouth == null
-
-    fun apply(open: Float) {
-        if (isEmpty || abs(open - last) < 0.003f) return
-        last = open
-        val tm = engine.transformManager
-        jaw?.let {
-            MouthMath.rotateX(it.rest, MouthMath.jawAngle(open), it.out)
-            tm.setTransform(it.instance, it.out)
-        }
-        mouth?.let {
-            MouthMath.setScaleY(it.rest, MouthMath.bocaScaleY(open), it.out)
-            tm.setTransform(it.instance, it.out)
-        }
-    }
-}
-
-/** Lê o nó "raiz" do esqueleto: quanto ele sobe (pulo) e achata (squash) para a sombra de contato acompanhar o clipe. */
-private class RootProbe(private val engine: Engine, entity: Int, private val modelScale: Float) {
-    private val inst: Int
-    private val baseY: Float
-    private val baseW: Float
-    private val buf = FloatArray(16)
-    val isEmpty: Boolean
-
-    init {
-        val tm = engine.transformManager
-        if (entity != 0 && tm.hasComponent(entity)) {
-            inst = tm.getInstance(entity)
-            tm.getTransform(inst, buf)
-            baseY = buf[13]
-            baseW = width()
-            isEmpty = false
-        } else {
-            inst = 0; baseY = 0f; baseW = 1f; isEmpty = true
-        }
-    }
-
-    private fun width() = sqrt(buf[0] * buf[0] + buf[1] * buf[1] + buf[2] * buf[2])
-
-    /** Elevação do mascote em unidades do mundo. */
-    fun lift(): Float {
-        if (isEmpty) return 0f
-        engine.transformManager.getTransform(inst, buf)
-        return (buf[13] - baseY) * modelScale
-    }
-
-    /** Largura relativa (squash & stretch) do corpo. */
-    fun widthScale(): Float = if (isEmpty || baseW <= 0f) 1f else (width() / baseW)
-}
-
-private class SceneRig(
-    val pivot: Node,
-    val model: ModelNode,
-    val eyes: EyeRig,
-    val mouth: MouthRig,
-    /** Não nulo quando o modelo tem animações glTF (esqueleto); nulo = animação procedural. */
-    val clips: MascotClipPlayer?,
-    val root: RootProbe,
-    /** Modelo toon (unlit + contorno `contorno_*`): a cor sai exatamente da rampa, sem luz e sem tone mapping. */
-    val toon: Boolean,
-)
-
-private class TouchState {
-    var downX = 0f
-    var downY = 0f
-    var lastX = 0f
-    var dragging = false
-    var cancelled = false
-}
+/** Carrega um clipe fora da thread principal. Falha (inclusive falta de memória) = false; cancelamento é relançado. */
+private suspend fun loadClip(sheet: SpriteSheet, clip: String): Boolean =
+    runCatching { withContext(Dispatchers.IO) { sheet.load(clip) } }
+        .onFailure { if (it is CancellationException) throw it }
+        .getOrDefault(false)
 
 @Composable
 private fun MascotScene(
-    file: String,
+    sheet: SpriteSheet,
     modifier: Modifier,
     mood: MascotMood,
     interactive: Boolean,
@@ -331,291 +173,237 @@ private fun MascotScene(
     reducedMotion: Boolean,
     onTap: (() -> Unit)?,
     aura: MascotAura?,
-    auraPulse: AuraPulse?,
     compactAura: Boolean,
     controller: MascotController?,
-    onError: () -> Unit,
 ) {
     val context = LocalContext.current
-    // A ordem importa: o que é declarado depois é destruído antes (nós antes do Engine).
-    val engine = rememberEngine()
-    // Materiais toon são unlit: a luz não os afeta, mas o SceneView liga o tone mapper FILMIC por padrão, que mudaria as
-    // cores da rampa. Para toon usamos tone mapping linear. Declarado ANTES da View para ser destruído DEPOIS dela.
-    val toonGrading = remember(engine) { ColorGrading.Builder().toneMapper(ToneMapper.Linear()).build(engine) }
-    DisposableEffect(toonGrading) { onDispose { runCatching { engine.destroyColorGrading(toonGrading) } } }
-    val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-    val view = rememberView(engine)
-    // Ambiente (IBL "neutral") é o padrão do SceneView: é criado pelo próprio Scene (isOpaque = false).
-    val cameraNode = rememberCameraNode(engine) {
-        focalLength = MascotStage.FOCAL_MM
-        position = Position(0f, MascotStage.cameraY, MascotStage.cameraZ)
-        lookAt(Position(0f, MascotStage.TARGET_Y, 0f), smooth = false)
-    }
-    val mainLight = rememberMainLightNode(engine) {
-        // luz quente suave vinda da frente, de cima e um pouco da direita (a frente do modelo olha para +Z)
-        color = FilamentColor(1f, 0.93f, 0.82f, 1f)
-        intensity = 105_000f
-        lightDirection = Direction(-0.35f, -0.55f, -1f)
-    }
+    val density = LocalDensity.current
+    val meta = sheet.meta
+    val scope = rememberCoroutineScope()
 
-    // pivô (nos pés: pula, gira, inclina, faz squash & stretch) -> ModelNode (centrado em X/Z, base no pivô)
-    val rig = remember(modelLoader, file) {
-        try {
-            val instance = modelLoader.createModelInstance(file)
-            val model = ModelNode(instance, autoAnimate = false)
-            val ext = model.extents
-            val maxExtent = max(ext.x, max(ext.y, ext.z))
-            val s = if (maxExtent > 0f) MascotStage.MODEL_SIZE / maxExtent else 1f
-            model.scale = Scale(s)
-            val c = model.center
-            model.position = Position(-c.x * s, -(c.y - ext.y / 2f) * s, -c.z * s)
-            val pivot = Node(engine)
-            pivot.position = Position(0f, MascotStage.GROUND_Y, 0f)
-            pivot.addChildNode(model)
-            val asset = model.model
-            val eyes = EyeRig(
-                engine,
-                listOf(asset.getFirstEntityByName("olho_e"), asset.getFirstEntityByName("olho_d")),
-            )
-            val mouth = MouthRig(
-                engine,
-                asset.getFirstEntityByName("mandibula"),
-                asset.getFirstEntityByName("boca"),
-            )
-            // clipes glTF (esqueleto): nome -> (índice, duração). Sem "idle" usamos a animação procedural.
-            val filAnimator = model.animator
-            val clipMap = buildMap {
-                for (i in 0 until filAnimator.animationCount) {
-                    put(filAnimator.getAnimationName(i).orEmpty(), MascotClip(i, filAnimator.getAnimationDuration(i)))
-                }
-            }
-            val player = if (clipMap.containsKey(MascotClipNames.IDLE)) MascotClipPlayer(clipMap) else null
-            val sceneRig = SceneRig(pivot, model, eyes, mouth, player, RootProbe(engine, asset.getFirstEntityByName("raiz"), s),
-                toon = asset.getFirstEntityByName("contorno_corpo") != 0)
-            controller?.let {
-                it.clipNames = clipMap.keys
-                it.hasMouth = !mouth.isEmpty
-                it.loaded = true
-                it.owner = sceneRig
-            }
-            sceneRig
-        } catch (e: Throwable) {
-            null
+    val animator = remember(sheet) { MascotAnimator() }
+    val player = remember(sheet) { MascotClipPlayer(meta.toPlayerClips()) }
+    val cache = remember(sheet) { SpritePainterCache() }
+    val fx = remember(aura != null, compactAura, reducedMotion) {
+        aura?.let { AuraFx(it, compactAura, reducedMotion) }
+    }
+    val pose = remember { MascotPose() }
+    val onTapState = rememberUpdatedState(onTap)
+
+    // estado do desenho (escrito pelo laço de quadros, lido dentro do Canvas): só invalida o desenho, sem recomposição.
+    // O tick só sobe quando algo que se vê mudou (quadro, clipe, pose, passo da aura), não a cada vsync.
+    val tick = remember { mutableIntStateOf(0) }
+    val loadedTick = remember(sheet) { mutableIntStateOf(0) }
+    val draw = remember(sheet) { DrawState(meta.clips.keys.firstOrNull { it == MascotClipNames.IDLE } ?: meta.clips.keys.first()) }
+    // clipes já pedidos (ou em carga): só a thread principal mexe; o pedido é marcado ANTES do launch
+    val requested = remember(sheet) { HashSet<String>() }
+
+    var visible by remember { mutableStateOf(true) }
+    var resumed by remember { mutableStateOf(true) }
+    val area = remember { floatArrayOf(0f, 0f) }
+    val screenHeightPx = context.resources.displayMetrics.heightPixels
+    // pausa quando o app sai da tela (STOP), não num simples PAUSE (diálogo, multi-janela, permissão)
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { resumed = false }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { resumed = true }
+
+    SideEffect {
+        player.mood = mood
+        player.reducedMotion = reducedMotion
+        animator.reducedMotion = reducedMotion
+        animator.flipThreshold = with(density) { 22.dp.toPx() }
+        if (fx != null) {
+            fx.mood = mood
+            if (aura != null) fx.aura = aura
         }
     }
 
-    LaunchedEffect(rig) { if (rig == null) onError() }
-    // modelo fora de cena (troca de skin): o controller volta a "não carregado" e a fala para
-    DisposableEffect(controller, rig) {
+    // controller: clipes disponíveis e dono (a cena antiga não limpa o estado da nova na troca de skin)
+    DisposableEffect(controller, sheet) {
+        controller?.let {
+            it.clipNames = meta.clips.keys
+            it.loaded = true
+            it.owner = sheet
+        }
         onDispose {
-            // só limpa se o controller ainda é desta cena (a cena nova da troca de skin já pode ter assumido)
-            if (controller != null && controller.owner === rig) {
+            if (controller != null && controller.owner === sheet) {
                 controller.owner = null
                 controller.talk.cancel()
-                controller.loaded = false; controller.clipNames = emptySet(); controller.hasMouth = false
+                controller.loaded = false
+                controller.clipNames = emptySet()
             }
         }
     }
 
-    DisposableEffect(rig) {
-        onDispose {
-            runCatching { rig?.model?.destroy() }
-            runCatching { rig?.pivot?.destroy() }
+    fun requestLoad(clip: String) {
+        if (meta.clip(clip) == null || sheet.isLoaded(clip) || sheet.wasRequested(clip)) return
+        if (!requested.add(clip)) return
+        scope.launch {
+            try {
+                if (loadClip(sheet, clip)) loadedTick.intValue++
+            } finally {
+                requested.remove(clip) // falhou: sheet.wasRequested impede insistir; solto pelo LRU: pode voltar
+            }
         }
     }
 
-    val isToon = rig?.toon == true
-    SideEffect { if (isToon && view.colorGrading !== toonGrading) view.colorGrading = toonGrading }
-
-    val childNodes = remember(rig) { rig?.let { listOf(it.pivot) } ?: emptyList() }
-    val animator = remember(rig) { MascotAnimator() }
-    SideEffect {
-        animator.mood = mood
-        animator.reducedMotion = reducedMotion
-        animator.skeletal = rig?.clips != null
-        rig?.clips?.let { it.mood = mood; it.reducedMotion = reducedMotion }
+    // o idle (quadro de repouso) primeiro; depois o que a saudação/fala/toque vão usar
+    LaunchedEffect(sheet) {
+        requested.add(MascotClipNames.IDLE)
+        loadClip(sheet, MascotClipNames.IDLE)
+        requested.remove(MascotClipNames.IDLE)
+        loadedTick.intValue++
+        tick.intValue++
+        for (c in PREFETCH) {
+            if (meta.clip(c) != null) {
+                requested.add(c)
+                loadClip(sheet, c)
+                requested.remove(c)
+                loadedTick.intValue++
+            }
+        }
     }
+
     LaunchedEffect(exiting) { if (exiting) animator.startExit() }
 
-    // visibilidade (rolou para fora da tela?) -> congela a animação
-    var visible by remember { mutableStateOf(true) }
-    val screenHeightPx = context.resources.displayMetrics.heightPixels
-    val frameClock = remember { longArrayOf(0L) }
-    val sceneViewHolder = remember { arrayOfNulls<View>(1) }
+    // laço de quadros: pausado fora da tela / segundo plano. Com "remover animações" ele NÃO para: quando tudo assentou,
+    // o tempo da animação/aura não avança e o laço só vigia (a cada IDLE_POLL_MS) toque, controller, humor e aura.
+    LaunchedEffect(sheet, fx, visible, resumed, reducedMotion, exiting) {
+        if (!visible || !resumed) return@LaunchedEffect
+        var last = 0L
+        var auraAcc = 0f
+        while (true) {
+            val dt: Float
+            if (reducedMotion && !exiting && animator.isSettled) {
+                delay(IDLE_POLL_MS)
+                last = 0L
+                dt = 0f
+            } else {
+                val frameNanos = withFrameNanos { it }
+                dt = if (last == 0L) 0f else (frameNanos - last) / 1_000_000_000f
+                last = frameNanos
+            }
+            var dirty = false
 
-    // sombra de contato: encolhe/clareia quando o mascote pula
-    val shadowLift = remember { mutableFloatStateOf(0f) }
-    val shadowWidth = remember { mutableFloatStateOf(1f) }
-    // pulso da aura (toque e início de pulo) e última elevação vista (para detectar o início do pulo)
-    val pulse = auraPulse ?: remember { AuraPulse() }
-    val lastLift = remember { floatArrayOf(0f) }
-    val haloColor = MaterialTheme.colorScheme.primary
-    val auraOn = aura != null && !aura.isNone
-    val slop = remember { ViewConfiguration.get(context).scaledTouchSlop.toFloat() }
-    val touch = remember { TouchState() }
+            val p = animator.update(dt)
+            if (pose.offsetY != p.offsetY || pose.scaleX != p.scaleX || pose.scaleY != p.scaleY ||
+                pose.flipX != p.flipX || pose.alpha != p.alpha || pose.glow != p.glow
+            ) {
+                pose.offsetY = p.offsetY; pose.scaleX = p.scaleX; pose.scaleY = p.scaleY
+                pose.flipX = p.flipX; pose.alpha = p.alpha; pose.glow = p.glow
+                dirty = true
+            }
 
-    val touchHandler: (MotionEvent, HitResult?) -> Boolean = { e, _ ->
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    touch.downX = e.x; touch.downY = e.y; touch.lastX = e.x
-                    touch.dragging = false; touch.cancelled = false
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = e.x - touch.downX
-                    val dy = e.y - touch.downY
-                    if (!touch.dragging && abs(dx) > slop && abs(dx) > abs(dy)) {
-                        touch.dragging = true
-                        animator.dragBegin()
-                        sceneViewHolder[0]?.parent?.requestDisallowInterceptTouchEvent(true)
-                    } else if (!touch.dragging && abs(dy) > slop * 1.5f) {
-                        touch.cancelled = true // rolagem vertical: não conta como toque
-                    }
-                    if (touch.dragging) {
-                        animator.dragMove((e.x - touch.lastX) * DEG_PER_PX)
-                        touch.lastX = e.x
-                    }
-                }
-                MotionEvent.ACTION_UP -> {
-                    if (touch.dragging) {
-                        animator.dragEnd()
-                    } else if (!touch.cancelled && abs(e.x - touch.downX) <= slop && abs(e.y - touch.downY) <= slop &&
-                        e.eventTime - e.downTime < TAP_TIMEOUT_MS
-                    ) {
-                        animator.tap()
-                        pulse.trigger(1f)
-                        rig?.clips?.tap()
-                        onTap?.invoke()
-                    }
-                    touch.dragging = false
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    if (touch.dragging) animator.dragEnd()
-                    touch.dragging = false
+            if (controller != null) {
+                player.talking = !reducedMotion && controller.talk.isTalking
+                controller.talk.update(dt)
+                controller.drain(player)
+            }
+            val fr = player.update(dt)
+            val clip = meta.clip(fr.curName)
+            if (clip != null) {
+                if (!sheet.isLoaded(clip.name)) requestLoad(clip.name)
+                val frame = clip.frameAt(fr.curTime)
+                // enquanto a tira do clipe novo carrega, segue o último quadro que já estava na tela
+                if (sheet.isLoaded(clip.name) && (draw.clip != clip.name || draw.frame != frame)) {
+                    draw.clip = clip.name
+                    draw.frame = frame
+                    draw.liftArt = clip.liftAt(frame)
+                    sheet.use(clip.name)
+                    dirty = true
                 }
             }
-            true
+
+            if (fx != null) {
+                val g = SpriteLayout.fit(area[0], area[1], meta.cel, meta.peY, meta.alturaPx, sheet.box)
+                val liftPx = draw.liftArt * g.scale + pose.offsetY * g.size
+                if (reducedMotion) {
+                    if (kotlin.math.abs(liftPx - fx.liftPx) >= 1f) fx.update(0f, liftPx)
+                } else {
+                    // a aura anda em passos fixos de 1/20 s (e a elevação acompanha o sprite a cada quadro)
+                    fx.setLift(liftPx)
+                    auraAcc += dt
+                    if (auraAcc >= AURA_STEP_SEC) {
+                        fx.update(auraAcc, liftPx)
+                        auraAcc = 0f
+                    }
+                }
+                if (fx.rev != draw.auraRev) {
+                    draw.auraRev = fx.rev
+                    dirty = true
+                }
+                // pouso: a elevação cruzou o limiar PARA BAIXO
+                val landing = meta.alturaPx * JUMP_LIFT_BODY
+                if (draw.lastLiftArt > landing && draw.liftArt <= landing) fx.pulse(0.6f)
+            }
+            draw.lastLiftArt = draw.liftArt
+            if (dirty) tick.intValue++
+        }
     }
 
     Box(
         modifier = modifier
             .onGloballyPositioned { c ->
                 val b = c.boundsInWindow()
+                area[0] = c.size.width.toFloat()
+                area[1] = c.size.height.toFloat()
                 visible = c.isAttached && b.bottom > 0f && b.top < screenHeightPx && b.width > 0f
             }
-            .drawBehind {
-                // halo suave atrás do mascote (some quando há aura, que traz o próprio halo colorido)
-                if (!auraOn) {
-                    val center = Offset(size.width / 2f, size.height * 0.52f)
-                    val r = minOf(size.width, size.height) * 0.62f
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(haloColor.copy(alpha = 0.20f), haloColor.copy(alpha = 0.07f), Color.Transparent),
-                            center = center,
-                            radius = r,
-                        ),
-                        radius = r,
-                        center = center,
-                    )
-                }
-                // sombra de contato (elipse) no chão
-                val lift = shadowLift.floatValue
-                val k = 1f / (1f + lift * 2.4f)
-                val gx = size.width / 2f
-                val gy = size.height * MascotStage.groundScreenFraction()
-                val unit = minOf(size.width, size.height) / MascotStage.visibleHeight
-                val rad = 0.30f * unit * k * shadowWidth.floatValue
-                if (rad > 1f) {
-                    scale(scaleX = 1f, scaleY = 0.24f, pivot = Offset(gx, gy)) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(Color.Black.copy(alpha = 0.34f * k * k), Color.Transparent),
-                                center = Offset(gx, gy),
-                                radius = rad,
-                            ),
-                            radius = rad,
-                            center = Offset(gx, gy),
-                        )
-                    }
-                }
-            },
-    ) {
-        if (aura != null && rig != null) {
-            // atrás do Scene: o SurfaceView transparente do SceneView fica por cima de tudo que é Compose
-            MascotAuraLayer(
-                aura = aura,
-                modifier = Modifier.fillMaxSize(),
-                mood = mood,
-                pulse = pulse,
-                lift = { shadowLift.floatValue },
-                compact = compactAura,
-                active = visible && !exiting,
-                reducedMotion = reducedMotion,
-            )
-        }
-        if (rig != null) {
-            Scene(
-                modifier = Modifier.fillMaxSize(),
-                engine = engine,
-                modelLoader = modelLoader,
-                environmentLoader = environmentLoader,
-                view = view,
-                isOpaque = false,
-                mainLightNode = mainLight,
-                cameraNode = cameraNode,
-                childNodes = childNodes,
-                cameraManipulator = null,
-                onGestureListener = null,
-                onTouchEvent = if (interactive) touchHandler else null,
-                onViewCreated = { sceneViewHolder[0] = this },
-                onFrame = onFrame@{ frameTimeNanos ->
-                    if (!visible) {
-                        frameClock[0] = 0L
-                        return@onFrame
-                    }
-                    val last = frameClock[0]
-                    frameClock[0] = frameTimeNanos
-                    val dt = if (last == 0L) 0f else (frameTimeNanos - last) / 1_000_000_000f
-                    val pose = animator.update(dt)
-                    rig.pivot.transform = Transform(
-                        position = Position(0f, MascotStage.GROUND_Y + pose.offsetY, 0f),
-                        rotation = Rotation(pose.pitchDeg, pose.yawDeg, pose.rollDeg),
-                        scale = Scale(pose.scaleX, pose.scaleY, pose.scaleZ),
-                    )
-                    var lift = pose.offsetY
-                    var width = pose.scaleX
-                    rig.clips?.let { player ->
-                        // esqueleto: aplica o clipe atual (com crossfade) e atualiza as matrizes dos ossos.
-                        // O onFrame do ModelNode roda antes deste callback, por isso atualizamos aqui também.
-                        val fr = player.update(dt)
-                        val an = rig.model.animator
-                        an.applyAnimation(fr.curIndex, fr.curTime)
-                        if (fr.isCrossFading) an.applyCrossFade(fr.prevIndex, fr.prevTime, fr.alpha)
-                        an.updateBoneMatrices()
-                        lift += rig.root.lift()
-                        width *= rig.root.widthScale()
-                    }
-                    rig.eyes.apply(pose.eyeScaleY)
-                    if (controller != null) {
-                        val open = if (reducedMotion) 0f else controller.talk.update(dt)
-                        rig.mouth.apply(open)
-                        rig.clips?.let { player ->
-                            player.talking = !reducedMotion && controller.talk.isTalking
-                            controller.drain(player)
+            .then(
+                if (interactive) {
+                    Modifier
+                        .pointerInput(animator, fx, player) {
+                            detectTapGestures(onTap = {
+                                animator.tap()
+                                fx?.pulse(1f)
+                                player.tap()
+                                onTapState.value?.invoke()
+                            })
                         }
-                    }
-                    if (lift > AURA_JUMP_LIFT && lastLift[0] <= AURA_JUMP_LIFT) pulse.trigger(0.6f)
-                    lastLift[0] = lift
-                    if (abs(shadowLift.floatValue - lift) > 0.002f) shadowLift.floatValue = lift
-                    if (abs(shadowWidth.floatValue - width) > 0.004f) shadowWidth.floatValue = width
-                },
+                        .pointerInput(animator) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { animator.dragBegin() },
+                                onDragEnd = { animator.dragEnd() },
+                                onDragCancel = { animator.dragEnd() },
+                                onHorizontalDrag = { change, dx ->
+                                    change.consume()
+                                    animator.dragMove(dx)
+                                },
+                            )
+                        }
+                } else Modifier,
+            ),
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            tick.intValue // lê o estado: cada quadro do laço invalida só este desenho
+            loadedTick.intValue
+            drawMascot(
+                sheet = sheet,
+                cache = cache,
+                clip = draw.clip,
+                frame = draw.frame,
+                pose = pose,
+                liftArtPx = draw.liftArt,
+                fx = fx,
             )
         }
     }
 }
 
-private const val DEG_PER_PX = 0.45f
-private const val TAP_TIMEOUT_MS = 350L
+private class DrawState(initial: String) {
+    var clip = initial
+    var frame = 0
+    var liftArt = 0f
+    var lastLiftArt = 0f
 
-/** Elevação (unidades do mundo) a partir da qual contamos um pulo para dar o pulso da aura. */
-private const val AURA_JUMP_LIFT = 0.10f
+    /** Versão da aura que já foi vista pelo laço (para saber se há desenho novo). */
+    var auraRev = -1
+}
+
+/** Elevação (frações da altura do corpo) abaixo da qual o pulo "pousou" e dá o pulso da aura. */
+private const val JUMP_LIFT_BODY = 0.10f
+
+/** Passo da simulação/desenho da aura (20 por segundo). */
+private const val AURA_STEP_SEC = 1f / 20f
+
+/** Intervalo de vigia do laço com "remover animações" quando tudo assentou. */
+private const val IDLE_POLL_MS = 100L
