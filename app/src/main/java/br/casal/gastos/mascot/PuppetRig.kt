@@ -55,15 +55,42 @@ class PuppetPose {
     var eyeWide = 0f
     var eyeGlow = 0f
 
+    // --- ossos do rig (PuppetSkin); rad, positivo = sentido horário na tela. Preenchidos pelo PuppetAnimator. ---
+    /** Respiração do peito: 0.03 = +3% (escala local do osso do peito). */
+    var breath = 0f
+    /** Pescoço e cabeça (positivo = cabeça para baixo, focinho desce) e crina/chifre de trás (atrasado). */
+    var neck = 0f
+    var headAng = 0f
+    var mane = 0f
+    /** Asa de trás (positivo = sobe), ondulação da ponta, asa da frente (positivo = sobe) e recolhimento 0..1. */
+    var wingA = 0f
+    var wingTip = 0f
+    var wingF = 0f
+    var wingFold = 0f
+    /** Segmentos da cauda (local, cada um relativo ao anterior; positivo = ponta sobe). */
+    var tail1 = 0f
+    var tail2 = 0f
+    var tail3 = 0f
+    var tail4 = 0f
+    /** Largura relativa durante a virada (flip limpo) e sentido exibido (+1 direita, -1 esquerda), se o animator comanda. */
+    var turn = 1f
+    var flipDisp = 1f
+    var flipDriven = false
+
     fun reset() {
         lift = 0f; stretch = 0f; lean = 0f; sway = 0f; headDx = 0f; headDy = 0f; headLean = 0f; headStretch = 0f
         belly = 0f; wing = 0f; wingPhase = 0f; eyeClosed = 0f; eyeWide = 0f; eyeGlow = 0f
+        breath = 0f; neck = 0f; headAng = 0f; mane = 0f; wingA = 0f; wingTip = 0f; wingF = 0f; wingFold = 0f
+        tail1 = 0f; tail2 = 0f; tail3 = 0f; tail4 = 0f; turn = 1f
     }
 
     fun set(o: PuppetPose) {
         lift = o.lift; stretch = o.stretch; lean = o.lean; sway = o.sway; headDx = o.headDx; headDy = o.headDy
         headLean = o.headLean; headStretch = o.headStretch; belly = o.belly; wing = o.wing; wingPhase = o.wingPhase
         eyeClosed = o.eyeClosed; eyeWide = o.eyeWide; eyeGlow = o.eyeGlow
+        breath = o.breath; neck = o.neck; headAng = o.headAng; mane = o.mane; wingA = o.wingA; wingTip = o.wingTip
+        wingF = o.wingF; wingFold = o.wingFold; tail1 = o.tail1; tail2 = o.tail2; tail3 = o.tail3; tail4 = o.tail4
+        turn = o.turn; flipDisp = o.flipDisp; flipDriven = o.flipDriven
     }
 
     /** this = a + (b - a) * t. */
@@ -128,10 +155,14 @@ object PuppetLayout {
     }
 }
 
-class PuppetRig(val meta: PuppetMeta) {
+class PuppetRig(val meta: PuppetMeta, val skin: PuppetSkin? = null) {
 
-    /** Vértices: (COLS + 1) x (ROWS + 1). */
-    val vertexCount: Int = (COLS + 1) * (ROWS + 1)
+    /** Resolução da malha: densa com skinning, a antiga (12 x 16, deformação por altura) sem rig. */
+    val cols: Int = if (skin != null) SKIN_COLS else COLS
+    val rows: Int = if (skin != null) SKIN_ROWS else ROWS
+
+    /** Vértices: (cols + 1) x (rows + 1). */
+    val vertexCount: Int = (cols + 1) * (rows + 1)
 
     /** Domínio da malha em px de arte (a caixa com folga; limitado ao quadro). */
     val x0: Float = max(0, meta.caixa.x0 - PAD).toFloat()
@@ -142,19 +173,19 @@ class PuppetRig(val meta: PuppetMeta) {
     /** Coordenadas de textura (px de arte) de cada vértice: x0,y0,x1,y1,... (não mudam). */
     val tex: FloatArray = FloatArray(vertexCount * 2).also { t ->
         var k = 0
-        for (r in 0..ROWS) for (c in 0..COLS) {
-            t[k++] = x0 + (x1 - x0) * c / COLS
-            t[k++] = y0 + (y1 - y0) * r / ROWS
+        for (r in 0..rows) for (c in 0..cols) {
+            t[k++] = x0 + (x1 - x0) * c / cols
+            t[k++] = y0 + (y1 - y0) * r / rows
         }
     }
 
     /** Triângulos (2 por célula). */
-    val indices: IntArray = IntArray(COLS * ROWS * 6).also { ix ->
+    val indices: IntArray = IntArray(cols * rows * 6).also { ix ->
         var k = 0
-        for (r in 0 until ROWS) for (c in 0 until COLS) {
-            val a = r * (COLS + 1) + c
+        for (r in 0 until rows) for (c in 0 until cols) {
+            val a = r * (cols + 1) + c
             val b = a + 1
-            val d = a + (COLS + 1)
+            val d = a + (cols + 1)
             val e = d + 1
             ix[k++] = a; ix[k++] = b; ix[k++] = d
             ix[k++] = b; ix[k++] = e; ix[k++] = d
@@ -165,6 +196,46 @@ class PuppetRig(val meta: PuppetMeta) {
 
     /** Deforma o ponto de arte ([x],[y]) segundo [p]; resultado (px de arte) em out[0], out[1]. */
     fun deform(x: Float, y: Float, p: PuppetPose, out: FloatArray) {
+        if (skin != null) {
+            skin.solve(p, xf)
+            skinPoint(x, y, out)
+            return
+        }
+        deformLegacy(x, y, p, out)
+    }
+
+    private val xf: FloatArray = skin?.newTransforms() ?: FloatArray(0)
+    private val sIdx = IntArray(4)
+    private val sWt = FloatArray(4)
+
+    /** Linear blend skinning de um ponto qualquer com as matrizes já resolvidas em [xf]. */
+    private fun skinPoint(x: Float, y: Float, out: FloatArray) {
+        skin!!.sampleTop4(x, y, sIdx, sWt, 0)
+        lbs(x, y, sIdx, sWt, 0, out)
+    }
+
+    private fun lbs(x: Float, y: Float, idx: IntArray, wt: FloatArray, off: Int, out: FloatArray) {
+        var ox = 0f
+        var oy = 0f
+        for (k in 0 until 4) {
+            val wk = wt[off + k]
+            if (wk <= 0f) continue
+            val o = idx[off + k] * 6
+            ox += wk * (xf[o] * x + xf[o + 1] * y + xf[o + 4])
+            oy += wk * (xf[o + 2] * x + xf[o + 3] * y + xf[o + 5])
+        }
+        out[0] = ox
+        out[1] = oy
+    }
+
+    /** Pesos e ossos (4 por vértice) da malha do corpo e dos olhos, fixos. */
+    private val vIdx = IntArray(if (skin != null) vertexCount * 4 else 0)
+    private val vWt = FloatArray(vIdx.size)
+    init {
+        if (skin != null) for (v in 0 until vertexCount) skin.sampleTop4(tex[v * 2], tex[v * 2 + 1], vIdx, vWt, v * 4)
+    }
+
+    private fun deformLegacy(x: Float, y: Float, p: PuppetPose, out: FloatArray) {
         val m = meta
         val hTot = m.altura.toFloat()
         val hc = m.alturaTronco.toFloat()
@@ -210,6 +281,18 @@ class PuppetRig(val meta: PuppetMeta) {
      */
     fun buildPositions(p: PuppetPose, g: PuppetGeometry, out: FloatArray) {
         val t = tmp
+        if (skin != null) {
+            skin.solve(p, xf)
+            var v = 0
+            var k = 0
+            while (k < out.size) {
+                lbs(tex[k], tex[k + 1], vIdx, vWt, v * 4, t)
+                out[k] = g.screenX(t[0])
+                out[k + 1] = g.screenY(t[1])
+                k += 2; v++
+            }
+            return
+        }
         var k = 0
         while (k < out.size) {
             deform(tex[k], tex[k + 1], p, t)
@@ -271,6 +354,7 @@ class PuppetRig(val meta: PuppetMeta) {
         val cxE = (b[0] + b[2]) / 2f
         val cyE = (b[1] + b[3]) / 2f
         val keep = 1f - squashY.coerceIn(0f, 0.97f)
+        skin?.solve(p, xf)
         var k = 0
         while (k < out.size) {
             var ax = eyeTex[k]
@@ -279,7 +363,7 @@ class PuppetRig(val meta: PuppetMeta) {
             ay = cyE + (ay - cyE) * (1f + grow)
             val base = cyE + (b[3] - cyE) * (1f + grow)
             ay = base - (base - ay) * keep
-            deform(ax, ay, p, t)
+            if (skin != null) skinPoint(ax, ay, t) else deformLegacy(ax, ay, p, t)
             out[k] = g.screenX(t[0])
             out[k + 1] = g.screenY(t[1])
             k += 2
@@ -292,6 +376,8 @@ class PuppetRig(val meta: PuppetMeta) {
     companion object {
         const val COLS = 12
         const val ROWS = 16
+        const val SKIN_COLS = 48
+        const val SKIN_ROWS = 44
         const val PAD = 10
         const val EYE_COLS = 6
         const val EYE_ROWS = 4

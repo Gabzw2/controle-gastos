@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import br.casal.gastos.cenario.LuzCena
+import br.casal.gastos.cenario.drawSombraProjetada
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -36,7 +38,7 @@ import kotlin.math.roundToInt
 
 /** Objetos de desenho de UM puppet (paints, shaders, listas da malha). Reaproveitados a cada quadro. */
 class PuppetPainter(val sprite: PuppetSprite) {
-    val rig = PuppetRig(sprite.meta)
+    val rig = PuppetRig(sprite.meta, sprite.rig)
     val fx = PuppetFxCtx(rig, puppetAccent(sprite.eyeColor))
 
     /** Cache da aura em bitmap e filtros do rim/clarão (os mesmos do player de pixel art). */
@@ -61,6 +63,22 @@ class PuppetPainter(val sprite: PuppetSprite) {
     internal val eyeTexList: List<Offset> = List(rig.eyeVertexCount) { Offset(rig.eyeTex[it * 2], rig.eyeTex[it * 2 + 1]) }
     internal val eyeIdxList: List<Int> = rig.eyeIndices.toList()
     internal val eyeWhites: List<Color> = List(rig.eyeVertexCount) { Color.White }
+
+    /** Tinta multiplicativa da luz do cenário (null = sem cenário). Só o sprite e os olhos; a aura não. */
+    internal var tintFilter: ColorFilter? = null
+    private var tintColor: Color? = null
+
+    internal fun setLuz(luz: LuzCena?) {
+        val c = luz?.tintaMultiplicativa
+        if (c != tintColor) {
+            tintColor = c
+            tintFilter = c?.let { ColorFilter.tint(it, BlendMode.Modulate) }
+            lidFilter = ColorFilter.tint(if (c == null) lidBase else lidBase.mul(c), BlendMode.SrcIn)
+        }
+    }
+    private val lidBase = sprite.lidColor.copy(alpha = 1f)
+    /** Pálpebra na cor da pele, já multiplicada pela tinta da luz (combina com o corpo tingido). */
+    internal var lidFilter: ColorFilter = ColorFilter.tint(lidBase, BlendMode.SrcIn)
 
     /** Falso se drawVertices falhou neste aparelho: cai no desenho sem deformação (drawImage). */
     internal var meshOk = true
@@ -89,11 +107,13 @@ fun DrawScope.drawPuppet(
     cachedAura: Boolean = true,
     /** Posição fixa dentro de um cenário (pés no chão dele); null = encaixa o personagem na área inteira. */
     placement: PuppetPlacement? = null,
+    /** Luz do cenário (null = sem cenário): tinge só o sprite e os olhos, soma o rim do ambiente e projeta sombra no piso. */
+    luz: LuzCena? = null,
 ): PuppetGeometry {
     val meta = painter.sprite.meta
     val g = PuppetLayout.fit(size.width, size.height, meta, placement)
-    g.flip = if (mascotPose.flipX) -1f else 1f
-    g.gsx = mascotPose.scaleX
+    g.flip = if (pose.flipDriven) pose.flipDisp else if (mascotPose.flipX) -1f else 1f
+    g.gsx = mascotPose.scaleX * pose.turn
     g.gsy = mascotPose.scaleY
     g.gdy = -mascotPose.offsetY * meta.tam * g.scale
     val a = mascotPose.alpha.coerceIn(0f, 1f)
@@ -107,6 +127,7 @@ fun DrawScope.drawPuppet(
         if (raster != null) raster.drawGround(this, aura, feet) else drawAuraGround(aura, feet, g.bodyPx, auraPp)
     }
     if (showShadow && a > 0f) drawPuppetShadow(g, pose.lift, mascotPose.scaleX, a)
+    if (luz != null && a > 0f) drawSombraProjetada(feet, g.bodyPx * 0.85f, luz.comAlfa(a))
     if (aura != null) {
         if (raster != null) raster.drawBack(this, aura, feet) else drawAuraBack(aura, feet, g.bodyPx, auraPp)
     }
@@ -121,10 +142,13 @@ fun DrawScope.drawPuppet(
     // 2) corpo, pálpebra/olhos, rim e clarão
     if (a > 0f) {
         painter.rig.buildPositions(pose, g, painter.pos)
+        painter.setLuz(luz)
         drawPuppetBody(painter, g, a)
         drawPuppetEyes(painter, pose, g, a)
         val rimColor = aura?.rimColor?.takeIf { it.alpha > 0f } ?: DefaultRimColor
         drawPuppetRim(painter, rimColor, a)
+        // soma ao rim da aura; 0,7 para os dois contornos juntos não estourarem em cenários claros
+        if (luz != null && luz.corRim.alpha > 0f) drawPuppetRim(painter, luz.corRim, a * 0.7f)
         if (mascotPose.glow > 0.01f) drawPuppetGlow(painter, (mascotPose.glow * a).coerceIn(0f, 1f))
     }
 
@@ -152,6 +176,10 @@ fun DrawScope.drawPuppetShadow(g: PuppetGeometry, liftArt: Float, widthScale: Fl
     }
 }
 
+private fun Color.mul(o: Color) = Color(red * o.red, green * o.green, blue * o.blue, 1f)
+
+private fun LuzCena.comAlfa(a: Float) = if (a >= 1f) this else copy(intensidadeSombra = intensidadeSombra * a)
+
 private fun DrawScope.drawMesh(painter: PuppetPainter, positions: FloatArray, tex: List<Offset>, idx: List<Int>, whites: List<Color>, paint: Paint) {
     val pl = ArrayList<Offset>(positions.size / 2)
     var i = 0
@@ -162,6 +190,7 @@ private fun DrawScope.drawMesh(painter: PuppetPainter, positions: FloatArray, te
 
 private fun DrawScope.drawPuppetBody(painter: PuppetPainter, g: PuppetGeometry, a: Float) {
     painter.body.alpha = a
+    painter.body.colorFilter = painter.tintFilter
     if (painter.meshOk) {
         try {
             drawMesh(painter, painter.pos, painter.texList, painter.idxList, painter.whites, painter.body)
@@ -197,6 +226,8 @@ private fun DrawScope.drawPuppetEyes(painter: PuppetPainter, pose: PuppetPose, g
     val grow = 0.16f * wide
     val vis = 1f - closed
     val o = painter.sprite.meta.olhos ?: return
+    eyesPaint.colorFilter = painter.tintFilter
+    lid.colorFilter = painter.lidFilter
 
     if (closed > 0.02f) {
         // 1) cobre o olho com a cor da pele (máscara dos olhos tingida)...

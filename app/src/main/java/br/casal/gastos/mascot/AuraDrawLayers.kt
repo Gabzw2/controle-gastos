@@ -22,6 +22,7 @@ import kotlin.math.sqrt
  */
 
 internal fun AuraPen.drawBack(sim: AuraSim) {
+    if (tipo == AuraTipo.DRACONICA) return drawBackDraconica(sim)
     halo(sim)
     waves(sim)
     signatureBack(sim)
@@ -31,6 +32,7 @@ internal fun AuraPen.drawBack(sim: AuraSim) {
 }
 
 internal fun AuraPen.drawFront(sim: AuraSim) {
+    if (tipo == AuraTipo.DRACONICA) return drawFrontDraconica()
     signatureFront(sim)
     arcs(sim, front = true)
     bolts(sim, front = true)
@@ -40,11 +42,11 @@ internal fun AuraPen.drawFront(sim: AuraSim) {
 // ----------------------------------------------------------------------------------------------------- fundo
 
 private fun AuraPen.halo(sim: AuraSim) {
-    val breath = 0.5f + 0.5f * sin(t * 2.1f)
+    val breath = organic(0f)
     val boost = 1f + 0.5f * sim.flash + 0.4f * min(1f, sim.pulse)
     val cx = ox
     val cy = Y(0.5f)
-    val r = 0.72f * B
+    val r = 0.72f * B * (1f + 0.06f * (breath - 0.5f))
     if (tipo == AuraTipo.DRACONICA || tipo == AuraTipo.TREVAS) {
         glow(cx, cy, r * 1.2f * sx, r * 1.3f * sy, p(AuraPalette.OUTLINE, 0.7f), plus = false) // energia sombria
         // bancos de névoa sombria que sobem e giram devagar atrás do corpo

@@ -38,6 +38,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.lifecycle.Lifecycle
+import br.casal.gastos.cenario.CENARIO_CICLO_S
+import br.casal.gastos.cenario.LuzCena
+import br.casal.gastos.cenario.luzCena
+import br.casal.gastos.core.cenario.Ambiente
+import br.casal.gastos.core.cenario.PeriodoDia
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +79,9 @@ fun MascotView(
     sprites: String? = null,
     /** Posição do puppet dentro de um cenário (pés no chão dele); null = ocupa a área inteira. */
     placement: PuppetPlacement? = null,
+    /** Cenário atrás do mascote (mesmos valores do MascotBackgroundView): liga a luz do ambiente (tinta, rim, sombra). null = sem luz. */
+    ambiente: Ambiente? = null,
+    periodo: PeriodoDia? = null,
 ) {
     val context = LocalContext.current
     val reduced = rememberReducedMotion()
@@ -133,6 +141,8 @@ fun MascotView(
                 compactAura = compactAura,
                 controller = controller,
                 placement = placement,
+                ambiente = ambiente,
+                periodo = periodo,
             )
         }
         return
@@ -323,6 +333,8 @@ private fun MascotScene(
                 val frameNanos = withFrameNanos { it }
                 dt = if (last == 0L) 0f else (frameNanos - last) / 1_000_000_000f
                 last = frameNanos
+                // mesmo relógio do MascotBackgroundView, para a luz do dragão acompanhar a do cenário
+                draw.luzT = ((frameNanos / 1_000_000_000.0) % CENARIO_CICLO_S).toFloat()
             }
             var dirty = false
 
@@ -468,6 +480,8 @@ private fun MascotPuppetScene(
     compactAura: Boolean,
     controller: MascotController?,
     placement: PuppetPlacement?,
+    ambiente: Ambiente?,
+    periodo: PeriodoDia?,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -501,6 +515,8 @@ private fun MascotPuppetScene(
         animator.flipThreshold = with(density) { 22.dp.toPx() }
         draw.compact = compactAura
         draw.reduced = reducedMotion
+        draw.ambiente = ambiente
+        draw.periodo = periodo
         if (fx != null) {
             fx.mood = mood
             if (aura != null) fx.aura = aura
@@ -559,9 +575,13 @@ private fun MascotPuppetScene(
             }
             val fr = player.update(dt)
             puppet.input.talk = talk
+            puppet.setFlip(pose.flipX)
             puppet.update(dt, fr.curName, fr.curTime)
             draw.talk = talk
             if (reducedMotion && !draw.drawnOnce) { draw.drawnOnce = true; dirty = true }
+            val amb = draw.ambiente
+            val per = draw.periodo
+            draw.luz = if (amb != null && per != null) luzCena(amb, per, draw.luzT, CENARIO_CICLO_S, reducedMotion) else null
 
             if (fx != null) {
                 val g = PuppetLayout.fit(area[0], area[1], meta, placement)
@@ -633,12 +653,17 @@ private fun MascotPuppetScene(
                 reducedMotion = draw.reduced,
                 compact = draw.compact,
                 placement = placement,
+                luz = draw.luz,
             )
         }
     }
 }
 
 private class PuppetDrawState {
+    var ambiente: Ambiente? = null
+    var periodo: PeriodoDia? = null
+    var luzT = 0f
+    var luz: LuzCena? = null
     var talk = -1f
     var compact = false
     var reduced = false

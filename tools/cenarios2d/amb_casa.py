@@ -166,8 +166,7 @@ def meio():
     for _ in range(18):
         x = bx + rng.uniform(-14, 14); y = by - 18 + rng.uniform(-2, 2)
         L.fill(rect(int(x), int(y), int(x) + 1, int(y)), hx("#ffd060" if rng.random() < .5 else "#ff9a30"))
-    L.fill(poly([(bx - 4, by - 20), (bx, by - 32), (bx + 4, by - 20)]), hx("#ff9a30"))
-    L.fill(poly([(bx - 2, by - 20), (bx, by - 27), (bx + 2, by - 20)]), hx("#ffe080"))
+    # a chama do braseiro e desenhada animada pelo app (CenarioVivo.kt)
     L.glow(bx, by - 22, 54, hx("#ff8a30"), 0.6)
     # cristais lateral
     crystal_cluster(L, 14, 262, 1.0, "#2fc8bc", glow=0.9, seed=5)

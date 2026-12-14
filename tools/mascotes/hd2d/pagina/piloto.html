@@ -1,49 +1,154 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>Piloto Dragão Negro: puppet 2.5D + aura + cenário</title>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Piloto Dragão Negro: puppet 2.5D + aura + cenário vivo</title>
 <style>
+*{box-sizing:border-box}
 body{margin:0;font-family:system-ui,sans-serif;background:#14141c;color:#eee}
-h1{font-size:20px;margin:14px 20px 2px}
-p.sub{margin:0 20px 10px;font-size:12px;opacity:.65}
-section{padding:6px 20px 14px}
-h2{font-size:14px;margin:6px 0 8px;letter-spacing:.04em;text-transform:uppercase;opacity:.8}
+header{display:flex;align-items:center;gap:16px;padding:10px 20px 4px}
+h1{font-size:19px;margin:0;flex:1}
+p.sub{margin:0 20px 8px;font-size:12px;opacity:.65}
+h2{font-size:12px;margin:12px 0 6px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
+.bts{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;font-size:13px;color:#dfe6ff;background:#23233a;border:1px solid #3a3a5c;border-radius:999px;padding:6px 14px;cursor:pointer}
+button:hover{background:#2e2e4c}
+button.on{background:#2b6fa8;border-color:#7fd3ff;color:#fff;font-weight:600}
+button.modo.on{background:#6a3fb0;border-color:#c9a6ff}
+button.nao{opacity:.55}
+#palco{display:grid;grid-template-columns:minmax(0,740px) 1fr;gap:22px;padding:0 20px 16px;align-items:start}
+.tela{position:relative;background:#0e0e12;border-radius:10px;overflow:hidden;border:1px solid #2a2a40}
+.tela canvas{width:100%;aspect-ratio:1;display:block}
+#rotulo{position:absolute;left:12px;top:10px;font-size:13px;background:#000a;padding:4px 10px;border-radius:6px}
+#aviso{min-height:20px;margin-top:10px;font-size:13px;color:#ffcf7a}
+#conjunto{padding:0 20px 18px}
 .grade{display:grid;gap:10px}
-#estados .grade{grid-template-columns:repeat(4,1fr)}
-#cenarios .grade{grid-template-columns:repeat(5,1fr)}
-#aura .grade{grid-template-columns:1fr}
+#g-estados{grid-template-columns:repeat(5,1fr)}
+#g-cen{grid-template-columns:repeat(5,1fr)}
 .cel{text-align:center;font-size:12px}
-.cel canvas,.cel img{width:100%;aspect-ratio:1;display:block;background:#0e0e12;border-radius:6px}
+.cel canvas{width:100%;aspect-ratio:1;display:block;background:#0e0e12;border-radius:6px}
 .cel .r{margin-top:4px;opacity:.85}
+.oculto{display:none!important}
 </style></head><body>
-<h1>Piloto Dragão Negro</h1>
-<p class="sub">Código real (puppet de malha + aura dracônica ciano + cenários HD-2D) renderizado a 20 fps, quadros 640x640.</p>
-<section id="estados"><h2>Estados (aura DRACONICA:CIANO)</h2><div class="grade"></div></section>
-<section id="aura"><h2>Aura em 3 camadas (chão, traseira, frente) e luz de contorno em close (dragão 2x)</h2><div class="grade"><div class="cel"><img id="folha" alt="folha da aura"></div></div></section>
-<section id="cenarios"><h2>Cenários (idle, aura dracônica)</h2><div class="grade"></div></section>
+<header><h1>Piloto Dragão Negro · r2</h1>
+<div class="bts"><button class="modo on" data-m="palco">Palco</button><button class="modo" data-m="conjunto">Conjunto</button></div></header>
+<p class="sub">Código real do app (puppet de 13 ossos + aura dracônica + cenário vivo + luz/sombra do cenário no dragão), quadros 640x640 a 20 fps.</p>
+
+<section id="palco">
+  <div class="tela"><canvas id="cv" width="640" height="640"></canvas><div id="rotulo"></div></div>
+  <div>
+    <h2>Cenário</h2><div class="bts" id="b-cen"></div>
+    <h2>Estado</h2><div class="bts" id="b-est"></div>
+    <div id="aviso"></div>
+  </div>
+</section>
+
+<section id="conjunto" class="oculto">
+  <h2>Estados sem cenário (aura dracônica)</h2><div class="grade" id="g-estados"></div>
+  <h2>Cenários (parado e feliz)</h2><div class="grade" id="g-cen"></div>
+</section>
+
 <script>
 const FPS=20;
-const ESTADOS=[["idle","Idle",60],["feliz","Feliz",32],["bravo","Bravo",40],["dormir","Dormir",60]];
-const CENARIOS=[["trabalho","Trabalho · tarde",40],["lazer","Lazer · tarde",40],["casa","Casa · tarde",40],["comer","Comer · tarde",40],["lazer_noite","Lazer · noite",40]];
-const itens=[];let faltam=0;
-function pad(n){return String(n).padStart(3,"0")}
-function montar(sec,lista,pasta){
-  const g=document.querySelector(`#${sec} .grade`);
-  for(const [id,rotulo,n] of lista){
-    const d=document.createElement("div");d.className="cel";
-    const cv=document.createElement("canvas");cv.width=cv.height=640;d.appendChild(cv);
-    const r=document.createElement("div");r.className="r";r.textContent=rotulo;d.appendChild(r);g.appendChild(d);
-    const it={cv,n,imgs:[]};itens.push(it);
-    for(let i=0;i<n;i++){faltam++;const im=new Image();im.onload=im.onerror=()=>{faltam--;if(faltam===0)pronto()};im.src=`piloto/${pasta}/${id}/${pad(i)}.webp`;it.imgs.push(im)}
+const ESTADOS=[["idle","Parado"],["feliz","Feliz"],["acenar","Acenar"],["triste","Triste"],["atencao","Atenção"],["andar","Andar"],["falar","Falar"],["pensar","Pensar"],["surpreso","Surpreso"],["comemorar","Comemorar"],["dormir","Dormir"],["bravo","Bravo"],["timido","Tímido"]];
+const CENARIOS=[["sem","Sem cenário"],["trabalho","Trabalho"],["lazer","Lazer"],["casa","Casa"],["comer","Comer"],["lazer_noite","Lazer noite"]];
+const NOME=Object.fromEntries([...ESTADOS,...CENARIOS]);
+let M={estados:{},cenarios:{}};   // manifest: quantos quadros existem por pasta
+const pad=n=>String(n).padStart(3,"0");
+
+// ---- uma célula = um canvas que toca uma pasta de quadros, com janela de pré-carga (pouca memória) ----
+class Cel{
+  constructor(cv,look){this.cv=cv;this.look=look;this.pasta=null;this.n=0;this.m=new Map();this.ult=-1}
+  set(pasta,n){if(pasta===this.pasta)return;this.pasta=pasta;this.n=n;this.m.clear();this.ult=-1}
+  carrega(i){
+    if(this.m.has(i))return this.m.get(i);
+    const im=new Image(),pasta=this.pasta;im.src=`piloto/${pasta}/${pad(i)}.webp`;
+    const p=im.decode().then(()=>im,()=>null);this.m.set(i,p);return p;
+  }
+  async mostra(t){
+    if(!this.pasta||!this.n)return;
+    const i=Math.max(0,Math.floor(t*FPS))%this.n;
+    const im=await this.carrega(i);
+    for(let k=1;k<=this.look;k++)this.carrega((i+k)%this.n);
+    if(im&&this.pasta){this.cv.getContext("2d").drawImage(im,0,0);this.ult=i}
+    // descarta o que ficou para trás (não está na janela i..i+look, circular)
+    for(const k of [...this.m.keys()]){const d=((k-i)%this.n+this.n)%this.n;if(d>this.look)this.m.delete(k)}
   }
 }
-montar("estados",ESTADOS,"estados");montar("cenarios",CENARIOS,"cenarios");
-faltam++;const f=document.getElementById("folha");f.onload=f.onerror=()=>{faltam--;if(faltam===0)pronto()};f.src="piloto/folha_aura.webp";
-function quadro(t){
-  const i=Math.floor(t*FPS);
-  for(const it of itens){const im=it.imgs[i%it.n];if(!im||!im.complete)continue;it.cv.getContext("2d").drawImage(im,0,0)}
+
+// ---- estado da página ----
+let modoAtual="palco",cenAtual="sem",estAtual="idle",inicio=0,tFixo=0,ocupado=false;
+const palco=new Cel(document.getElementById("cv"),12);
+const grade=[];  // células do conjunto
+
+function resolve(cen,est){
+  // devolve {pasta,n,aviso}: combinação inexistente cai no estado sem cenário
+  if(cen!=="sem"){
+    const id=`${cen}_${est}`;
+    if(M.cenarios[id])return{pasta:`cenarios/${id}`,n:M.cenarios[id],aviso:""};
+    const base=M.estados[est]?{pasta:`estados/${est}`,n:M.estados[est]}:null;
+    return{...(base||{pasta:null,n:0}),aviso:`A combinação ${NOME[cen]} + ${NOME[est]} não foi gerada (só Parado e Feliz têm cenário): mostrando ${NOME[est]} sem cenário.`};
+  }
+  return{pasta:`estados/${est}`,n:M.estados[est]||0,aviso:""};
 }
-window.quadro=quadro;
-function pronto(){
-  window.pronto=true;quadro(0);
-  if(!location.search.includes("captura")){const t0=performance.now();const loop=()=>{quadro((performance.now()-t0)/1000);requestAnimationFrame(loop)};loop()}
+function atualizaBotoes(){
+  document.querySelectorAll("#b-cen button").forEach(b=>b.classList.toggle("on",b.dataset.v===cenAtual));
+  document.querySelectorAll("#b-est button").forEach(b=>{
+    b.classList.toggle("on",b.dataset.v===estAtual);
+    b.classList.toggle("nao",cenAtual!=="sem"&&!M.cenarios[`${cenAtual}_${b.dataset.v}`]);
+  });
+  document.querySelectorAll("button.modo").forEach(b=>b.classList.toggle("on",b.dataset.m===modoAtual));
 }
+async function escolher(cen,est){
+  cenAtual=cen;estAtual=est;
+  const r=resolve(cen,est);
+  palco.set(r.pasta,r.n);inicio=tFixo;  // recomeça o clipe: feliz/acenar etc. tocam do início
+  document.getElementById("aviso").textContent=r.aviso;
+  document.getElementById("rotulo").textContent=`${NOME[cen]} · ${NOME[est]}`;
+  atualizaBotoes();
+  await palco.mostra(0);
+}
+async function modo(m){
+  modoAtual=m;
+  document.getElementById("palco").classList.toggle("oculto",m!=="palco");
+  document.getElementById("conjunto").classList.toggle("oculto",m!=="conjunto");
+  atualizaBotoes();
+  await quadro(tFixo);
+}
+async function quadro(t){
+  tFixo=t;
+  if(modoAtual==="palco")await palco.mostra(t-inicio);
+  else await Promise.all(grade.map(c=>c.mostra(t)));
+}
+window.quadro=quadro;window.escolher=escolher;window.modo=modo;
+
+function monta(){
+  const bc=document.getElementById("b-cen"),be=document.getElementById("b-est");
+  for(const [v,r] of CENARIOS){const b=document.createElement("button");b.textContent=r;b.dataset.v=v;b.onclick=()=>escolher(v,estAtual);bc.appendChild(b)}
+  for(const [v,r] of ESTADOS){const b=document.createElement("button");b.textContent=r;b.dataset.v=v;b.onclick=()=>escolher(cenAtual,v);be.appendChild(b)}
+  document.querySelectorAll("button.modo").forEach(b=>b.onclick=()=>modo(b.dataset.m));
+  const mk=(sec,pasta,rotulo)=>{
+    const g=document.getElementById(sec),d=document.createElement("div");d.className="cel";d.dataset.p=pasta;
+    const cv=document.createElement("canvas");cv.width=cv.height=640;d.appendChild(cv);
+    const r=document.createElement("div");r.className="r";r.textContent=rotulo;d.appendChild(r);g.appendChild(d);
+    const c=new Cel(cv,4);const n=(pasta.startsWith("estados/")?M.estados:M.cenarios)[pasta.split("/")[1]]||0;c.set(pasta,n);grade.push(c);
+  };
+  for(const [v,r] of ESTADOS)mk("g-estados",`estados/${v}`,r);
+  for(const [c,r] of CENARIOS.slice(1))for(const e of ["idle","feliz"]){
+    if(M.cenarios[`${c}_${e}`])mk("g-cen",`cenarios/${c}_${e}`,`${r} · ${NOME[e]}`);
+  }
+}
+
+(async()=>{
+  M=await (await fetch("piloto/manifest.json")).json();
+  monta();
+  await escolher("sem","idle");
+  window.pronto=true;
+  if(!location.search.includes("captura")){
+    // reprodução ao vivo (relógio real); no conjunto só os quadros próximos são carregados
+    const t0=performance.now();
+    const laco=async()=>{
+      if(!ocupado){ocupado=true;try{await quadro((performance.now()-t0)/1000)}finally{ocupado=false}}
+      requestAnimationFrame(laco);
+    };
+    laco();
+  }
+})();
 </script></body></html>

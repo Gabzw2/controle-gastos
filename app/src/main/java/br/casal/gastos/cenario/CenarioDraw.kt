@@ -112,6 +112,7 @@ fun DrawScope.drawCenario(
         )
 
     val luzK = tinta.luzK
+    val vivo = VCtx(tt, ciclo, luzK, reduzido, tinta.multiplica)
     if (!frente) {
         if (camadas == null) {
             drawRect(Brush.verticalGradient(listOf(def.reservaTopo, def.reservaBase)))
@@ -119,6 +120,7 @@ fun DrawScope.drawCenario(
             camada(CenarioGeom.F_BG) { img(camadas.bg) }
         }
         camada(CenarioGeom.F_BG) {
+            vivoFundo(def.ambiente, vivo)
             def.emissores.filter { it.tipo == TipoParticula.NUVEM && !it.frente }.forEach { particulas(it, tt, ciclo, luzK, reduzido) }
             def.luzes.filter { it.tipo == TipoLuz.SOL }.forEachIndexed { i, l -> luz(l, i, tt, ciclo, luzK, reduzido) }
         }
@@ -129,11 +131,13 @@ fun DrawScope.drawCenario(
         camada(CenarioGeom.F_MEIO) {
             def.luzes.filterNot { it.tipo == TipoLuz.SOL }.forEachIndexed { i, l -> luz(l, i + 1, tt, ciclo, luzK, reduzido) }
             def.emissores.filter { !it.frente && it.tipo != TipoParticula.NUVEM }.forEach { particulas(it, tt, ciclo, luzK, reduzido) }
+            vivoMeio(def.ambiente, vivo)
         }
     } else {
         camada(CenarioGeom.F_FRENTE) {
             if (camadas != null) img(camadas.frente)
             def.emissores.filter { it.frente }.forEach { particulas(it, tt, ciclo, luzK, reduzido) }
+            vivoFrente(def.ambiente, vivo)
         }
     }
 }
@@ -157,10 +161,7 @@ private fun DrawScope.luz(l: LuzCenario, idx: Int, t: Float, ciclo: Float, luzK:
         radius = l.raio, center = c, blendMode = BlendMode.Plus,
     )
     if (l.tipo == TipoLuz.CHAMA) {
-        val alt = 6.5f * (0.75f + 0.5f * f)
-        val sway = if (reduzido) 0f else sen(voltas(4f, ciclo) * t / ciclo + h) * 0.8f
-        drawOval(Color(0xFFFF9A30).a(0.9f), Offset(l.x - 2.2f + sway, l.y - alt * 0.55f), Size(4.4f, alt))
-        drawOval(Color(0xFFFFE890), Offset(l.x - 1.1f + sway * 0.6f, l.y - alt * 0.25f), Size(2.2f, alt * 0.6f))
+        chamaViva(VCtx(t, ciclo, luzK, reduzido), l.x, l.y + 1.5f, 6.5f + l.raio * 0.05f, 4.4f, h * 7f, 0.9f)
     }
 }
 
@@ -185,7 +186,7 @@ private fun DrawScope.particulas(e: Emissor, t: Float, ciclo: Float, luzK: Float
                 val r = e.tam * (0.75f + 0.5f * h1)
                 val cor = if (i % 2 == 0) e.cor else e.cor2
                 val seg = RUNAS[i % RUNAS.size]
-                drawCircle(cor.a(a * 0.16f), r * 2.4f, Offset(x, y), blendMode = BlendMode.Plus)
+                puff(x, y, r * 2.4f, cor, a * 0.24f, plus = true)
                 var j = 0
                 while (j < seg.size) {
                     val a0 = Offset(x + seg[j] * r * 0.5f, y + seg[j + 1] * r * 0.5f)
@@ -203,9 +204,9 @@ private fun DrawScope.particulas(e: Emissor, t: Float, ciclo: Float, luzK: Float
                 val a = (tw * tw * tw * e.alfa * noite).coerceIn(0f, 1f)
                 val r = e.tam * (0.6f + 0.8f * h2)
                 if (e.tam >= 2.5f) {
-                    drawCircle(e.cor.a(a * 0.5f), r, Offset(x, y), blendMode = BlendMode.Plus)
+                    puff(x, y, r * 1.9f, e.cor, a * 0.6f, plus = true)
                 } else {
-                    drawCircle(e.cor.a(a * 0.3f), r * 2.6f, Offset(x, y), blendMode = BlendMode.Plus)
+                    puff(x, y, r * 3f, e.cor, a * 0.4f, plus = true)
                     drawCircle(Color.White.a(a), r * 0.6f, Offset(x, y))
                     if (a > 0.55f) {
                         drawLine(e.cor.a(a), Offset(x - r * 2.2f, y), Offset(x + r * 2.2f, y), strokeWidth = 0.5f)
@@ -246,7 +247,7 @@ private fun DrawScope.particulas(e: Emissor, t: Float, ciclo: Float, luzK: Float
                 val a = ((1f - u) * (1f - u) * min(1f, u * 8f) * e.alfa * noite).coerceIn(0f, 1f)
                 val r = e.tam * (0.7f + 0.6f * h2) * (1.1f - 0.6f * u)
                 val cor = mix(e.cor, e.cor2, u)
-                drawCircle(cor.a(a * 0.35f), r * 3f, Offset(x, y), blendMode = BlendMode.Plus)
+                puff(x, y, r * 3.4f, cor, a * 0.45f, plus = true)
                 drawCircle(mix(cor, Color.White, 0.5f).a(a), r, Offset(x, y))
             }
             TipoParticula.VAGALUME -> {
@@ -257,7 +258,7 @@ private fun DrawScope.particulas(e: Emissor, t: Float, ciclo: Float, luzK: Float
                 val pisca = 0.5f + 0.5f * sen(u * 3f + h3)
                 val a = (pisca * pisca * noite).coerceIn(0f, 1f)
                 val cor = if (i % 2 == 0) e.cor else e.cor2
-                drawCircle(cor.a(a * 0.3f), e.tam * 4.5f, Offset(x, y), blendMode = BlendMode.Plus)
+                puff(x, y, e.tam * 5.5f, cor, a * 0.45f, plus = true)
                 drawCircle(mix(cor, Color.White, 0.6f).a(a), e.tam * 0.9f, Offset(x, y))
             }
             TipoParticula.VAPOR -> {

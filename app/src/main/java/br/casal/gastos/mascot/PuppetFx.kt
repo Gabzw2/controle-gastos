@@ -48,7 +48,7 @@ class PuppetFxCtx(val rig: PuppetRig, val accent: Color) {
     internal val path = Path()
     private val tmp = FloatArray(2)
 
-    private val meta get() = rig.meta
+    internal val meta get() = rig.meta
     private val eye: Pair<Float, Float> get() = rig.eyeCenter() ?: (meta.centroX + 0.12f * meta.caixa.width to meta.caixa.y0 + 0.25f * meta.altura)
 
     val u: Float get() = g.scale
@@ -95,10 +95,10 @@ internal object PuppetFx {
     fun DrawScope.back(c: PuppetFxCtx) {
         if (c.reducedMotion) return
         when (c.name) {
-            MascotClipNames.HAPPY -> rays(c, 0.50f, 12, 0.9f)
+            MascotClipNames.HAPPY -> rays(c, 0.50f, 8, 0.75f)
             MascotClipNames.CELEBRATE -> {
-                rays(c, 0.45f, 14, 1.0f)
-                rays(c, 1.20f, 14, 1.1f)
+                rays(c, 0.45f, 9, 0.85f)
+                rays(c, 1.20f, 9, 0.9f)
             }
             MascotClipNames.ANGRY -> { smoke(c); flames(c) } // a fumaça fica ATRÁS: na frente escurecia o rosto
             MascotClipNames.WALK -> dust(c)
@@ -111,10 +111,10 @@ internal object PuppetFx {
     fun DrawScope.front(c: PuppetFxCtx) {
         if (c.reducedMotion) return
         when (c.name) {
-            MascotClipNames.HAPPY -> stars(c, 0.58f, if (c.compact) 7 else 11, 1f, false)
+            MascotClipNames.HAPPY -> stars(c, 0.58f, if (c.compact) 4 else 6, 0.9f, false)
             MascotClipNames.CELEBRATE -> {
-                stars(c, 0.50f, if (c.compact) 9 else 14, 1.15f, true)
-                stars(c, 1.26f, if (c.compact) 10 else 16, 1.25f, true)
+                stars(c, 0.50f, if (c.compact) 4 else 7, 1.0f, true)
+                stars(c, 1.26f, if (c.compact) 5 else 8, 1.05f, true)
             }
             MascotClipNames.SLEEP -> zzz(c)
             MascotClipNames.SURPRISED -> surprised(c)
@@ -209,17 +209,20 @@ internal object PuppetFx {
     // atmosfera do idle
     // ---------------------------------------------------------------------------------------------------------------
 
+    /** Poucas faíscas que sobem da ponta da cauda (o cristal) e acompanham o corpo: nada solto pela tela. */
     private fun DrawScope.motes(c: PuppetFxCtx) {
-        val n = if (c.compact) 5 else 9
+        val n = if (c.compact) 2 else 3
         for (i in 0 until n) {
-            val period = 4.4f + 2.8f * hs(i, 1)
+            val period = 3.6f + 1.8f * hs(i, 1)
             val ph = frac(c.clock / period + hs(i, 2))
-            val ax = c.cx + (hs(i, 3) - 0.5f) * c.w * 0.95f + sin(c.clock * 0.9f + i * 1.7f) * 5f
-            val ay = c.peY - 0.04f * c.h - ph * c.h * 1.02f
-            val a = sin(PI.toFloat() * ph) * 0.65f
-            val r = (1.1f + 1.5f * hs(i, 4)) * c.u
-            val p = c.free(ax, ay)
-            glow(p, r * 4.2f, c.accent, a * 0.45f)
+            val ax = c.meta.caixa.x0 + (0.13f + 0.07f * hs(i, 3)) * c.w
+            val ay = c.meta.caixa.y0 + 0.60f * c.h
+            val p0 = c.at(ax, ay)
+            val rise = ph * 0.26f * c.h * c.u
+            val p = Offset(p0.x + sin(c.clock * 1.3f + i * 2.1f) * 0.02f * c.h * c.u, p0.y - rise)
+            val a = sin(PI.toFloat() * ph) * 0.7f
+            val r = (1.0f + 1.0f * hs(i, 4)) * c.u
+            glow(p, r * 4f, c.accent, a * 0.4f)
             drawCircle(lerp(c.accent, Color.White, 0.6f).copy(alpha = a), r, p, blendMode = BlendMode.Plus)
         }
     }
@@ -257,7 +260,7 @@ internal object PuppetFx {
         val center = c.burst()
         for (i in 0 until n) {
             val ang = (-1.10f + 1.20f * (i + 0.7f * hs(i, 5)) / n) * PI.toFloat()
-            val sp = (0.26f + 0.28f * hs(i, 6)) * c.h * c.u
+            val sp = (0.20f + 0.20f * hs(i, 6)) * c.h * c.u
             val life = 0.70f + 0.30f * hs(i, 9)
             if (tau > life) continue
             val k = 1f - exp(-4.2f * tau)
@@ -271,10 +274,10 @@ internal object PuppetFx {
             glow(Offset(x, y), sz * 2.6f, WARM, 0.3f * a)
         }
         if (confetti) {
-            for (i in 0 until n * 2) {
+            for (i in 0 until n) {
                 val life = 0.8f + 0.25f * hs(i, 13)
                 if (tau > life) continue
-                val ang = (-1.15f + 1.3f * (i + hs(i, 14)) / (n * 2)) * PI.toFloat()
+                val ang = (-1.15f + 1.3f * (i + hs(i, 14)) / n) * PI.toFloat()
                 val sp = (0.22f + 0.40f * hs(i, 15)) * c.h * c.u
                 val k = 1f - exp(-3.5f * tau)
                 val x = center.x + cos(ang) * sp * k

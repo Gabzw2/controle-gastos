@@ -148,6 +148,8 @@ fun MascotScreen(onBack: () -> Unit) {
                             aura = previewAura,
                             controller = controller,
                             placement = CenarioGeom.PUPPET,
+                            ambiente = ambiente,
+                            periodo = periodoDia,
                         )
                         MascotBackgroundView(ambiente, periodoDia, Modifier.matchParentSize(), frente = true, parallax = parallax)
                     }

@@ -70,6 +70,7 @@ object PuppetPaths {
     fun body(species: String, skin: String) = "$ROOT/$species/$skin.png"
     fun rim(species: String, skin: String) = "$ROOT/$species/${skin}_rim.png"
     fun eyes(species: String, skin: String) = "$ROOT/$species/${skin}_olhos.png"
+    fun rig(species: String, skin: String) = "$ROOT/$species/${skin}_rig.json"
 
     /**
      * (espécie, skin) a partir da pasta do player antigo ("mascotes/hd2d/<especie>/<skin>"): os dois últimos segmentos.
@@ -103,6 +104,8 @@ class PuppetSprite(
     val lidColor: Color,
     /** Cor viva dos olhos (brilho, efeitos temáticos). */
     val eyeColor: Color,
+    /** Rig de ossos e pesos (<skin>_rig.json); null = skin sem rig (deformação antiga por altura). */
+    val rig: PuppetSkin? = null,
 ) {
     companion object {
         /** Carrega a skin; null se o json não existe/é inválido ou o PNG principal falha. Bloqueante. */
@@ -115,7 +118,8 @@ class PuppetSprite(
             val eyes = if (meta.olhos != null) files.loadImage(PuppetPaths.eyes(species, skin)) else null
             val (lid, eyeCol) = runCatching { sampleColors(meta, body, eyes) }
                 .getOrDefault(Color(0xFF3A3A48) to Color(0xFF8FE8FF))
-            return PuppetSprite(species, skin, meta, body, rim, eyes, lid, eyeCol)
+            val rig = files.readText(PuppetPaths.rig(species, skin))?.let { PuppetSkin.parse(it) }
+            return PuppetSprite(species, skin, meta, body, rim, eyes, lid, eyeCol, rig)
         }
 
         /**

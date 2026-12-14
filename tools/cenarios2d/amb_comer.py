@@ -45,10 +45,7 @@ def bg():
     L.paint(rect(fx0 - 16, 88, fx1 + 16, 98), hx("#7a6458"), ld=(0, -1), tones=4)
     opening = rect(fx0, 118, fx1, YH) | ell(160, 118, 52, 24)
     L.paint_v(opening, hx("#ff9a30"), hx("#7a1e0c"))
-    # chamas estaticas
-    for k, (fx, fh) in enumerate(((128, 44), (146, 62), (166, 70), (186, 54), (200, 36))):
-        L.fill(poly([(fx - 9, YH - 6), (fx - 2, YH - fh * 0.6), (fx + 1, YH - fh), (fx + 4, YH - fh * 0.6), (fx + 10, YH - 6)]) & opening, hx("#ffb040"))
-        L.fill(poly([(fx - 5, YH - 6), (fx, YH - fh * 0.62), (fx + 5, YH - 6)]) & opening, hx("#ffe080"))
+    # as chamas da lareira sao desenhadas animadas pelo app (CenarioVivo.kt)
     # toras
     L.paint(rrect(120, YH - 12, 200, YH - 2, 4), hx("#4a2e1c"), ld=(0, -1), tones=3)
     L.glow(160, YH - 24, 100, hx("#ff7a20"), 0.55, ry=70)

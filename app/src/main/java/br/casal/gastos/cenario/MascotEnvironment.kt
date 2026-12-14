@@ -149,7 +149,6 @@ object CenarioCatalogo {
             LuzCenario(160f, 268f, 110f, Color(0xFFFFB050), 0.12f, TipoLuz.PULSO),
         ),
         emissores = listOf(
-            Emissor(TipoParticula.NUVEM, 5, -50f, 16f, 370f, 96f, Color(0xFFFFB6A0), Color(0xFFFF9AA8), tam = 1f, periodo = 40f, alfa = 0.34f),
             Emissor(TipoParticula.FAISCA, 16, 62f, 196f, 258f, 282f, Color(0xFFFFC060), Color(0xFFFF8A40), tam = 1.2f, periodo = 4f),
             Emissor(TipoParticula.VENTO, 6, -20f, 90f, 340f, 250f, Color(0xFFFFE0C0), tam = 1f, periodo = 3.2f, frente = true, alfa = 0.5f),
             Emissor(TipoParticula.FOLHA, 6, -10f, 150f, 330f, 270f, Color(0xFFC88038), Color(0xFFA85A2C), tam = 1f, periodo = 7f, frente = true),
@@ -195,9 +194,6 @@ object CenarioCatalogo {
             LuzCenario(270f, 266f, 44f, Color(0xFFFF8A30), 0.5f, TipoLuz.BRASA),
         ),
         emissores = listOf(
-            Emissor(TipoParticula.VAPOR, 6, 38f, 150f, 66f, 222f, Color(0xFFFFF4E4), tam = 1f, periodo = 4.5f, alfa = 0.9f),
-            Emissor(TipoParticula.VAPOR, 7, 256f, 140f, 284f, 226f, Color(0xFFEAFFD8), tam = 1.2f, periodo = 4f, alfa = 0.9f),
-            Emissor(TipoParticula.VAPOR, 3, 8f, 190f, 30f, 236f, Color(0xFFFFF4E4), tam = 0.7f, periodo = 4f, alfa = 0.8f),
             Emissor(TipoParticula.FAISCA, 14, 130f, 80f, 190f, 192f, Color(0xFFFFC060), Color(0xFFFF6A20), tam = 1.1f, periodo = 3.5f),
             Emissor(TipoParticula.BRILHO, 9, 0f, 130f, 320f, 320f, Color(0xFFFFC890), tam = 4f, periodo = 8f, frente = true, alfa = 0.4f),
         ),

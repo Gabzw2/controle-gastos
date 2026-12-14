@@ -90,6 +90,7 @@ private fun AuraPen.starPath(pa: Path, r: Float, n: Int, skip: Int, rot: Float) 
 
 /** Círculo mágico do chão: anéis concêntricos em perspectiva, runas em sentidos opostos, figura interna, ondas. */
 internal fun AuraPen.drawGround(sim: AuraSim) {
+    if (tipo == AuraTipo.DRACONICA) return drawGroundDraconica(sim)
     val tp = tipo
     val lf = 1f / (1f + lift * 1.6f)
     val flash = sim.flash
@@ -101,7 +102,7 @@ internal fun AuraPen.drawGround(sim: AuraSim) {
     val tt = t
     val ra = spinA(tp) * tt
     val rb = spinB(tp) * tt
-    val breath = 0.5f + 0.5f * sin(tt * 2.3f)
+    val breath = organic(2f, 0.9f)
     val boost = (1f + 0.55f * flash + 0.45f * pulse) * lf
     val wLine = max(hair * 1.5f, rr * 0.006f)
     val pa = path

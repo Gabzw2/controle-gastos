@@ -1,0 +1,28 @@
+{
+ "estados": {
+  "acenar": 54,
+  "andar": 80,
+  "atencao": 46,
+  "bravo": 50,
+  "comemorar": 62,
+  "dormir": 100,
+  "falar": 80,
+  "feliz": 42,
+  "idle": 80,
+  "pensar": 80,
+  "surpreso": 38,
+  "timido": 54,
+  "triste": 80
+ },
+ "cenarios": {
+  "casa_feliz": 80,
+  "casa_idle": 80,
+  "comer_feliz": 80,
+  "comer_idle": 80,
+  "lazer_feliz": 80,
+  "lazer_idle": 80,
+  "lazer_noite_idle": 80,
+  "trabalho_feliz": 80,
+  "trabalho_idle": 80
+ }
+}

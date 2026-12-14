@@ -156,13 +156,7 @@ def meio():
     for (px, py, hh, col, fl) in ((24, 126, 70, "#a81e34", 1), (296, 118, 70, "#a81e34", -1)):
         L.paint(rect(px - 1, py - 18, px + 1, py + hh), hx("#4a3220"), ld=(-1, 0), tones=3)
         L.fill(ell(px, py - 19, 3), hx("#e0b050"))
-        # galhardete ondulado
-        pts = [(px, py - 12), (px + fl * 26, py - 8), (px + fl * 36, py - 2), (px + fl * 26, py + 4), (px + fl * 34, py + 14), (px, py + 18)]
-        pen = poly(pts)
-        L.paint(pen, hx(col), ld=(-0.2 * fl, -1), tones=4)
-        L.fill(rect(px + (1 if fl > 0 else -9) * 1, py - 2, px + (9 if fl > 0 else -1), py - 1), hx("#e0b050"))
-        L.fill(poly([(px + fl * 12, py - 7), (px + fl * 20, py), (px + fl * 12, py + 8), (px + fl * 8, py)]), hx("#f0c860"))
-        L.glow(px + fl * 20, py, 22, hx("#ff6a30"), 0.22)
+        # o galhardete ondulado NAO e pintado aqui: o app o desenha ondulando (CenarioVivo.kt: bandeiras)
     # cristais ambar nas rochas
     crystal(L, 62, 202, 26, "#ffb040", glow=0.9, tilt=0.15)
     crystal(L, 74, 208, 16, "#ff7a30", glow=0.6, tilt=0.2)
