@@ -91,6 +91,14 @@ class PuppetPose {
     val footX = FloatArray(4)
     val footY = FloatArray(4)
 
+    // --- perfis novos (bípede, slime, serpente, pulinhos) ---
+    /** Deslocamento horizontal do corpo inteiro (px de arte, + = para a frente) em relação à posição da Locomocao (pulinhos: o corpo só avança no ar). */
+    var shiftX = 0f
+    /** Alargamento da base do slime (+ = espalha no chão ao achatar; - = afina no ar). */
+    var baseSpread = 0f
+    /** Cadeia do corpo da serpente (corpo1..corpo[SEGS]): rad, local, cada um relativo ao anterior. */
+    val seg = FloatArray(SEGS)
+
     fun reset() {
         lift = 0f; stretch = 0f; lean = 0f; sway = 0f; headDx = 0f; headDy = 0f; headLean = 0f; headStretch = 0f
         belly = 0f; wing = 0f; wingPhase = 0f; eyeClosed = 0f; eyeWide = 0f; eyeGlow = 0f
@@ -98,6 +106,8 @@ class PuppetPose {
         tail1 = 0f; tail2 = 0f; tail3 = 0f; tail4 = 0f; turn = 1f
         crouch = 0f; pitch = 0f; tuck = 0f; wingLen = 1f; wingFLen = 1f
         for (i in 0 until 4) { footX[i] = 0f; footY[i] = 0f }
+        shiftX = 0f; baseSpread = 0f
+        for (i in 0 until SEGS) seg[i] = 0f
     }
 
     fun set(o: PuppetPose) {
@@ -109,6 +119,8 @@ class PuppetPose {
         turn = o.turn; flipDisp = o.flipDisp; flipDriven = o.flipDriven
         crouch = o.crouch; pitch = o.pitch; tuck = o.tuck; wingLen = o.wingLen; wingFLen = o.wingFLen
         for (i in 0 until 4) { footX[i] = o.footX[i]; footY[i] = o.footY[i] }
+        shiftX = o.shiftX; baseSpread = o.baseSpread
+        for (i in 0 until SEGS) seg[i] = o.seg[i]
     }
 
     /** this = a + (b - a) * t. */
@@ -125,6 +137,13 @@ class PuppetPose {
         crouch = m(a.crouch, b.crouch, t); pitch = m(a.pitch, b.pitch, t); tuck = m(a.tuck, b.tuck, t)
         wingLen = m(a.wingLen, b.wingLen, t); wingFLen = m(a.wingFLen, b.wingFLen, t)
         for (i in 0 until 4) { footX[i] = m(a.footX[i], b.footX[i], t); footY[i] = m(a.footY[i], b.footY[i], t) }
+        shiftX = m(a.shiftX, b.shiftX, t); baseSpread = m(a.baseSpread, b.baseSpread, t)
+        for (i in 0 until SEGS) seg[i] = m(a.seg[i], b.seg[i], t)
+    }
+
+    companion object {
+        /** Máximo de ossos da cadeia da serpente. */
+        const val SEGS = 8
     }
 
     private fun m(a: Float, b: Float, t: Float) = a + (b - a) * t

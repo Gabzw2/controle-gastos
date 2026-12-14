@@ -1,0 +1,448 @@
+{
+ "versao": 1,
+ "tam": 320,
+ "grade": 4,
+ "base": "torso",
+ "perfil": "sentado",
+ "voa": false,
+ "ossos": [
+  {
+   "nome": "raiz",
+   "pai": null,
+   "pivo": [
+    180,
+    300
+   ]
+  },
+  {
+   "nome": "torso",
+   "pai": "raiz",
+   "pivo": [
+    180,
+    290
+   ]
+  },
+  {
+   "nome": "peito",
+   "pai": "torso",
+   "pivo": [
+    215,
+    240
+   ]
+  },
+  {
+   "nome": "pescoco",
+   "pai": "torso",
+   "pivo": [
+    210,
+    190
+   ]
+  },
+  {
+   "nome": "cabeca",
+   "pai": "pescoco",
+   "pivo": [
+    200,
+    165
+   ]
+  },
+  {
+   "nome": "cauda1",
+   "pai": "torso",
+   "pivo": [
+    90,
+    265
+   ]
+  },
+  {
+   "nome": "cauda2",
+   "pai": "cauda1",
+   "pivo": [
+    48,
+    235
+   ]
+  },
+  {
+   "nome": "cauda3",
+   "pai": "cauda2",
+   "pivo": [
+    32,
+    190
+   ]
+  },
+  {
+   "nome": "cauda4",
+   "pai": "cauda3",
+   "pivo": [
+    42,
+    140
+   ]
+  },
+  {
+   "nome": "coxaTP",
+   "pai": "torso",
+   "pivo": [
+    130,
+    238
+   ]
+  },
+  {
+   "nome": "canelaTP",
+   "pai": "coxaTP",
+   "pivo": [
+    148,
+    272
+   ],
+   "ponta": [
+    158,
+    293
+   ],
+   "dobra": -1
+  },
+  {
+   "nome": "coxaTL",
+   "pai": "torso",
+   "pivo": [
+    160,
+    240
+   ]
+  },
+  {
+   "nome": "canelaTL",
+   "pai": "coxaTL",
+   "pivo": [
+    176,
+    272
+   ],
+   "ponta": [
+    184,
+    293
+   ],
+   "dobra": -1
+  },
+  {
+   "nome": "bracoDP",
+   "pai": "torso",
+   "pivo": [
+    222,
+    235
+   ]
+  },
+  {
+   "nome": "antebracoDP",
+   "pai": "bracoDP",
+   "pivo": [
+    222,
+    265
+   ],
+   "ponta": [
+    226,
+    293
+   ],
+   "dobra": 1
+  },
+  {
+   "nome": "bracoDL",
+   "pai": "torso",
+   "pivo": [
+    256,
+    240
+   ]
+  },
+  {
+   "nome": "antebracoDL",
+   "pai": "bracoDL",
+   "pivo": [
+    256,
+    265
+   ],
+   "ponta": [
+    260,
+    293
+   ],
+   "dobra": 1
+  }
+ ],
+ "regioes": [
+  {
+   "osso": "cauda4",
+   "eixo": [
+    [
+     42,
+     140
+    ],
+    [
+     70,
+     95
+    ]
+   ],
+   "raio": 28,
+   "pena": 6
+  },
+  {
+   "osso": "cauda3",
+   "eixo": [
+    [
+     32,
+     190
+    ],
+    [
+     42,
+     140
+    ]
+   ],
+   "raio": 26,
+   "pena": 6
+  },
+  {
+   "osso": "cauda2",
+   "eixo": [
+    [
+     48,
+     235
+    ],
+    [
+     32,
+     190
+    ]
+   ],
+   "raio": 26,
+   "pena": 6
+  },
+  {
+   "osso": "cauda1",
+   "eixo": [
+    [
+     90,
+     265
+    ],
+    [
+     48,
+     235
+    ]
+   ],
+   "raio": 28,
+   "pena": 6
+  },
+  {
+   "osso": "peito",
+   "poligonos": [
+    [
+     [
+      185,
+      200
+     ],
+     [
+      270,
+      200
+     ],
+     [
+      275,
+      262
+     ],
+     [
+      195,
+      262
+     ]
+    ]
+   ],
+   "pena": 12
+  },
+  {
+   "osso": "pescoco",
+   "poligonos": [
+    [
+     [
+      185,
+      160
+     ],
+     [
+      260,
+      160
+     ],
+     [
+      270,
+      200
+     ],
+     [
+      190,
+      205
+     ]
+    ]
+   ],
+   "pena": 8
+  },
+  {
+   "osso": "cabeca",
+   "poligonos": [
+    [
+     [
+      100,
+      8
+     ],
+     [
+      250,
+      6
+     ],
+     [
+      305,
+      60
+     ],
+     [
+      312,
+      130
+     ],
+     [
+      290,
+      165
+     ],
+     [
+      240,
+      177
+     ],
+     [
+      180,
+      172
+     ],
+     [
+      130,
+      150
+     ],
+     [
+      100,
+      100
+     ]
+    ]
+   ],
+   "pena": 6
+  },
+  {
+   "osso": "bracoDL",
+   "poligonos": [
+    [
+     [
+      242,
+      232
+     ],
+     [
+      270,
+      232
+     ],
+     [
+      270,
+      269
+     ],
+     [
+      242,
+      269
+     ]
+    ]
+   ],
+   "pena": 3,
+   "rampa": [
+    8,
+    20
+   ]
+  },
+  {
+   "osso": "antebracoDL",
+   "poligonos": [
+    [
+     [
+      242,
+      261
+     ],
+     [
+      270,
+      261
+     ],
+     [
+      274,
+      281
+     ],
+     [
+      276,
+      312
+     ],
+     [
+      236,
+      312
+     ],
+     [
+      238,
+      281
+     ]
+    ]
+   ],
+   "pena": 3,
+   "rampa": [
+    5,
+    14
+   ]
+  },
+  {
+   "osso": "bracoDP",
+   "poligonos": [
+    [
+     [
+      204,
+      227
+     ],
+     [
+      240,
+      227
+     ],
+     [
+      240,
+      269
+     ],
+     [
+      204,
+      269
+     ]
+    ]
+   ],
+   "pena": 3,
+   "rampa": [
+    8,
+    20
+   ]
+  },
+  {
+   "osso": "antebracoDP",
+   "poligonos": [
+    [
+     [
+      204,
+      261
+     ],
+     [
+      240,
+      261
+     ],
+     [
+      244,
+      281
+     ],
+     [
+      246,
+      312
+     ],
+     [
+      198,
+      312
+     ],
+     [
+      200,
+      281
+     ]
+    ]
+   ],
+   "pena": 3,
+   "rampa": [
+    5,
+    14
+   ]
+  }
+ ]
+}

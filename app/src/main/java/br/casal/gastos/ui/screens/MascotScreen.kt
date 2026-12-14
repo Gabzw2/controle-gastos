@@ -1,6 +1,15 @@
 package br.casal.gastos.ui.screens
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import br.casal.gastos.mascot.PuppetPaths
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -110,6 +119,8 @@ fun MascotScreen(onBack: () -> Unit) {
 
     val species = catalog.firstOrNull { it.id == speciesId }
     val previewSkin = MascotCatalog.findSkin(catalog, previewFile)
+    // cada skin tem o seu cenário ("<especie>_<skin>"); trocar de skin troca o mundo, o ambiente e a estação continuam
+    val tema = MascotCatalog.temaFor(catalog, previewFile)
 
     Scaffold(
         topBar = {
@@ -142,7 +153,7 @@ fun MascotScreen(onBack: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium)) {
-                        MascotBackgroundView(ambiente, periodoDia, Modifier.matchParentSize(), mundo = mundo, estacao = estacao)
+                        MascotBackgroundView(ambiente, periodoDia, tema, Modifier.matchParentSize(), mundo = mundo, estacao = estacao)
                         MascotView(
                             file = previewFile,
                             fallbackEmoji = MascotCatalog.emojiFor(species?.id),
@@ -152,10 +163,11 @@ fun MascotScreen(onBack: () -> Unit) {
                             controller = controller,
                             ambiente = ambiente,
                             periodo = periodoDia,
+                            tema = tema,
                             mundo = mundo,
                             estacao = estacao,
                         )
-                        MascotBackgroundView(ambiente, periodoDia, Modifier.matchParentSize(), frente = true, mundo = mundo, estacao = estacao)
+                        MascotBackgroundView(ambiente, periodoDia, tema, Modifier.matchParentSize(), frente = true, mundo = mundo, estacao = estacao)
                     }
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -192,7 +204,7 @@ fun MascotScreen(onBack: () -> Unit) {
                         }
                     }
                     Text(
-                        "Toque para animar · Andar e Voar levam o dragão pelo mundo",
+                        "Toque para animar · Andar${if (previewSkin?.voa == true) " e Voar" else ""} levam o mascote pelo mundo",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -317,7 +329,8 @@ private fun AnimationTestSection(controller: MascotController, onSpeak: () -> Un
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            MascotClipNames.ALL_PUPPET.forEach { name ->
+            // só os estados da skin (sem Voar para quem não voa); enquanto carrega, todos desativados
+            MascotClipNames.ALL_PUPPET.filter { !controller.loaded || it in controller.clipNames }.forEach { name ->
                 FilterChip(
                     selected = false,
                     enabled = controller.loaded && name in controller.clipNames,
@@ -337,8 +350,6 @@ private fun SkinCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val hue = ((skin.id.hashCode() and 0x7fffffff) % 360).toFloat()
-    val color = Color.hsv(hue, 0.45f, 0.85f)
     Card(
         modifier = modifier.clickable(onClick = onClick),
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
@@ -348,17 +359,7 @@ private fun SkinCell(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Box(
-                modifier = Modifier.size(48.dp).clip(CircleShape).background(color),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    skin.nome.take(1).uppercase(),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-            }
+            SkinThumb(skin)
             Text(
                 skin.nome,
                 style = MaterialTheme.typography.labelMedium,
@@ -454,6 +455,31 @@ private fun AuraSwatch(cor: AuraCor, selected: Boolean, enabled: Boolean, onClic
                 fontWeight = FontWeight.Bold,
                 color = if (cor == AuraCor.BRANCO || cor == AuraCor.PRATA || cor == AuraCor.AMARELO) Color(0xFF263238) else Color.White,
             )
+        }
+    }
+}
+
+/** Miniatura da skin: o PNG do puppet (mascotes/sprites/<especie>/<skin>.png), decodificado pela metade em segundo plano. */
+@Composable
+private fun SkinThumb(skin: MascotSkin) {
+    val context = LocalContext.current
+    val bmp by produceState<ImageBitmap?>(null, skin.sprites) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val ps = PuppetPaths.speciesAndSkin(skin.sprites) ?: return@runCatching null
+                val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+                context.applicationContext.assets.open(PuppetPaths.body(ps.first, ps.second)).use {
+                    BitmapFactory.decodeStream(it, null, opts)?.asImageBitmap()
+                }
+            }.getOrNull()
+        }
+    }
+    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+        val b = bmp
+        if (b != null) {
+            Image(b, contentDescription = skin.nome, modifier = Modifier.fillMaxSize(), filterQuality = FilterQuality.None)
+        } else {
+            Text(MascotCatalog.emojiFor(PuppetPaths.speciesAndSkin(skin.sprites)?.first), style = MaterialTheme.typography.headlineMedium)
         }
     }
 }

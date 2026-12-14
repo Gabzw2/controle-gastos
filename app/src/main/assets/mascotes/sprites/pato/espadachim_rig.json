@@ -1,0 +1,14 @@
+{"versao":1,"tam":320,"grade":4,"base":"torso","perfil":"bipede","voa":true,"andar":"balanco","ossos":[
+  {"nome":"raiz","pai":null,"pivo":[165,300]},
+  {"nome":"torso","pai":"raiz","pivo":[165,290]},
+  {"nome":"cabeca","pai":"torso","pivo":[175,140]},
+  {"nome":"coxaL","pai":"torso","pivo":[104,258]},
+  {"nome":"canelaL","pai":"coxaL","pivo":[107,272],"ponta":[100,294],"dobra":-1},
+  {"nome":"coxaP","pai":"torso","pivo":[170,258]},
+  {"nome":"canelaP","pai":"coxaP","pivo":[173,272],"ponta":[190,284],"dobra":-1}],
+ "regioes":[
+  {"osso":"cabeca","poligonos":[[[0,0],[320,0],[320,135],[240,138],[180,142],[110,142],[0,135]]],"pena":6,"rampa":[10,36]},
+  {"osso":"coxaL","poligonos":[[[90,252],[118,252],[118,276],[90,276]]],"pena":4,"rampa":[8,22]},
+  {"osso":"canelaL","poligonos":[[[56,272],[143,272],[143,314],[56,314]]],"pena":4,"rampa":[5,14]},
+  {"osso":"coxaP","poligonos":[[[156,252],[184,252],[184,276],[156,276]]],"pena":4,"rampa":[8,22]},
+  {"osso":"canelaP","poligonos":[[[146,272],[231,272],[231,314],[146,314]]],"pena":4,"rampa":[5,14]}]}

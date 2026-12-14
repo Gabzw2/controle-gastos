@@ -36,18 +36,35 @@ class PuppetSkin private constructor(
     private val n: Int,
     /** pesos[osso][celula], celula = r * n + c, centro da célula em ((c+.5)*grid, (r+.5)*grid). */
     private val w: Array<FloatArray>,
+    /** Campos de perfil do json ("perfil", "voa", "andar") e a espécie (para a variante do andar do bípede). */
+    perfilDecl: String? = null,
+    voaDecl: Boolean? = null,
+    estiloDecl: String? = null,
+    especie: String? = null,
+    private val ganho: FloatArray = FloatArray(names.size) { 1f },
+    /** Osso rígido ("rigido": true): sem rampa e sem movimento próprio; acompanha o pai sem dobrar (acessórios). */
+    private val rigido: BooleanArray = BooleanArray(names.size),
+    amplitudeDecl: PuppetAmplitude = PuppetAmplitude.PADRAO,
 ) {
     val boneCount: Int get() = names.size
     fun boneName(i: Int) = names[i]
     fun index(name: String): Int = names.indexOf(name)
     fun pivot(i: Int): Pair<Float, Float> = pivX[i] to pivY[i]
 
-    private val role = IntArray(names.size) { ROLES.indexOf(names[it]) }
+    private val role = IntArray(names.size) { if (rigido[it]) -1 else roleOf(names[it]) }
+    private val hasChest = names.contains("peito")
     private val ang = FloatArray(names.size)
 
-    /** Ossos de cada pata (0 traseira perto, 1 traseira longe, 2 dianteira perto, 3 dianteira longe): coxa/braço e canela/antebraço, ou -1. */
-    private val legUp = IntArray(LEGS) { k -> names.indexOf(LEG_BONES[k * 2]) }
-    private val legLow = IntArray(LEGS) { k -> names.indexOf(LEG_BONES[k * 2 + 1]) }
+    /**
+     * Ossos de cada pata (0 traseira perto, 1 traseira longe, 2 dianteira perto, 3 dianteira longe): coxa/braço e canela/antebraço,
+     * ou -1. Nos bípedes (coxaP/canelaP e coxaL/canelaL) só os slots 0 (perto) e 1 (longe) existem. Pode ter 0, 2 ou 4 patas.
+     */
+    private val legUp = IntArray(LEGS) { k -> legIdx(k, 0) }
+    private val legLow = IntArray(LEGS) { k -> legIdx(k, 1) }
+    private fun legIdx(k: Int, low: Int): Int {
+        val a = names.indexOf(LEG_BONES[k * 2 + low])
+        return if (a >= 0 || k >= 2) a else names.indexOf(LEG_BONES_B[k * 2 + low])
+    }
     private val legLen1 = FloatArray(LEGS)
     private val legLen2 = FloatArray(LEGS)
     private val legRest1 = FloatArray(LEGS) // ângulo de repouso da coxa (hip -> joelho)
@@ -82,6 +99,35 @@ class PuppetSkin private constructor(
 
     /** A skin tem as 4 patas (ossos de coxa/canela com pé definido)? */
     val hasLegs: Boolean get() = legUp[0] >= 0 && legUp[1] >= 0 && legUp[2] >= 0 && legUp[3] >= 0
+
+    /** Quantas patas com IK (0, 2 ou 4) e se a pata [leg] existe. */
+    val legCount: Int get() = (0 until LEGS).count { legUp[it] >= 0 }
+    fun hasLeg(leg: Int): Boolean = leg in 0 until LEGS && legUp[leg] >= 0
+
+    /** Quantos ossos de cadeia (corpo1..N) a skin tem (serpente). */
+    val segCount: Int = (1..PuppetPose.SEGS).count { names.contains("corpo$it") }
+
+    /** Perfil de movimento (campo "perfil" do rig; padrão "quadrupede") e se voa (padrão: tem asaT/asaP). */
+    val perfil: PuppetPerfil
+    val voa: Boolean
+
+    init {
+        val temAsa = names.contains("asaT") || names.contains("asaP")
+        voa = voaDecl ?: temAsa
+        val id = if (perfilDecl in PuppetPerfil.IDS) perfilDecl else PuppetPerfil.QUADRUPEDE_ID
+        val estilo = if (id == PuppetPerfil.BIPEDE_ID) (estiloDecl ?: PuppetPerfil.estiloBipede(especie)) else estiloDecl
+        val k0 = if (legUp[0] >= 0) 0 else -1
+        val rest = if (k0 >= 0) hypot(footX0[0] - pivX[legUp[0]], footY0[0] - pivY[legUp[0]]) else 0f
+        perfil = PuppetPerfil.of(id, estilo, voa, if (k0 >= 0) legLen1[0] + legLen2[0] else 0f, rest, amplitudeDecl)
+    }
+
+    /** Posição de mundo (px de arte) do pé da pata [leg] com as matrizes [xf] já resolvidas por [solve]; out[0]=x, out[1]=y. */
+    fun footWorld(leg: Int, xf: FloatArray, out: FloatArray) {
+        val l = legLow[leg]
+        val o = l * 6
+        out[0] = xf[o] * endX[l] + xf[o + 1] * endY[l] + xf[o + 4]
+        out[1] = xf[o + 2] * endX[l] + xf[o + 3] * endY[l] + xf[o + 5]
+    }
 
     /** Pé de repouso (px de arte) da pata [leg] (0 TP, 1 TL, 2 DP, 3 DL) e comprimentos dos 2 segmentos. */
     fun footRest(leg: Int): Pair<Float, Float> = footX0[leg] to footY0[leg]
@@ -139,12 +185,16 @@ class PuppetSkin private constructor(
             val wy = pc * px + pd * py + pty
             var a = 0f; var sx = 1f; var sy = 1f; var tx = 0f; var ty = 0f
             when (role[i]) {
-                R_RAIZ -> ty = -p.lift + p.crouch
+                R_RAIZ -> { tx = p.shiftX; ty = -p.lift + p.crouch }
                 R_TORSO -> {
                     a = kotlin.math.atan(p.lean) + p.pitch
                     sy = 1f + p.stretch
                     sx = 1f / (1f + p.stretch)
                     tx = p.sway
+                    if (!hasChest) { // sem osso de peito (slime, bípedes simples): a barriga e a respiração escalam o próprio tronco
+                        sx *= 1f + p.breath * 0.9f + p.belly
+                        sy *= 1f + p.breath * 0.55f + p.belly * 0.45f
+                    }
                 }
                 R_PEITO -> {
                     sx = 1f + p.breath * 0.9f + p.belly
@@ -166,10 +216,22 @@ class PuppetSkin private constructor(
                     sx = k * p.wingFLen; sy = k * (1f + (p.wingFLen - 1f) * 0.35f)
                 }
                 R_CAUDA1 -> a = p.tail1
+                R_ASA_P -> {
+                    a = p.wingA
+                    sx = p.wingLen; sy = 1f + (p.wingLen - 1f) * 0.35f
+                }
+                R_ASA_L -> {
+                    a = p.wingF
+                    sx = p.wingFLen; sy = 1f + (p.wingFLen - 1f) * 0.35f
+                }
+                R_BASE -> { sx = 1f + p.baseSpread; sy = 1f - 0.5f * p.baseSpread }
+                R_BRACO_S -> a = p.wingF
                 R_CAUDA2 -> a = p.tail2
                 R_CAUDA3 -> a = p.tail3
                 R_CAUDA4 -> a = p.tail4
-                else -> if (role[i] >= R_LEG0) {
+                else -> if (role[i] >= R_SEG0) {
+                    a = p.seg[role[i] - R_SEG0]
+                } else if (role[i] in R_LEG0 until R_ASA_P) {
                     val k = (role[i] - R_LEG0) / 2
                     if (legUp[k] < 0) { /* sem as patas no rig: nada */ }
                     else if ((role[i] - R_LEG0) % 2 == 0) {
@@ -178,6 +240,7 @@ class PuppetSkin private constructor(
                     } else a = legA2[k]
                 }
             }
+            if (ganho[i] != 1f) { a *= ganho[i]; sx = 1f + (sx - 1f) * ganho[i]; sy = 1f + (sy - 1f) * ganho[i] }
             val wa = pang + a
             val cs = cos(wa); val sn = sin(wa)
             val ma = cs * sx; val mb = -sn * sy; val mc = sn * sx; val md = cs * sy
@@ -227,6 +290,12 @@ class PuppetSkin private constructor(
         private const val TUCK_REAR = 1.05f
         private const val TUCK_FRONT = 0.55f
         private val LEG_BONES = listOf("coxaTP", "canelaTP", "coxaTL", "canelaTL", "bracoDP", "antebracoDP", "bracoDL", "antebracoDL")
+        private val LEG_BONES_B = listOf("coxaP", "canelaP", "coxaL", "canelaL")
+        private const val R_ASA_P = 21
+        private const val R_ASA_L = 22
+        private const val R_BASE = 23
+        private const val R_BRACO_S = 24
+        private const val R_SEG0 = 25
         private const val R_LEG0 = 13
         private const val R_RAIZ = 0
         private const val R_TORSO = 1
@@ -243,9 +312,29 @@ class PuppetSkin private constructor(
         private const val R_CAUDA4 = 12
         private val ROLES = listOf("raiz", "torso", "peito", "pescoco", "cabeca", "crina", "asaT", "asaT2", "asaF", "cauda1", "cauda2", "cauda3", "cauda4") + LEG_BONES
 
+        /** Papel de um osso pelo nome (-1 = osso sem movimento próprio, ex.: acessórios). */
+        private fun roleOf(name: String): Int {
+            val i = ROLES.indexOf(name)
+            if (i >= 0) return i
+            val b = LEG_BONES_B.indexOf(name)
+            if (b >= 0) return R_LEG0 + b
+            when (name) {
+                "asaP" -> return R_ASA_P
+                "asaL" -> return R_ASA_L
+                "base" -> return R_BASE
+                "bracoD" -> return R_BRACO_S
+                "cauda" -> return R_CAUDA1
+            }
+            if (name.startsWith("corpo")) {
+                val n = name.substring(5).toIntOrNull()
+                if (n != null && n in 1..PuppetPose.SEGS) return R_SEG0 + n - 1
+            }
+            return -1
+        }
+
         /** Lê o <skin>_rig.json e calcula os pesos. Null se o json é inválido. */
-        fun parse(json: String): PuppetSkin? = try {
-            build(json)
+        fun parse(json: String, especie: String? = null): PuppetSkin? = try {
+            build(json, especie)
         } catch (e: Exception) {
             null
         }
@@ -253,7 +342,7 @@ class PuppetSkin private constructor(
         private fun num(v: Any?): Float = (v as Number).toFloat()
         private fun pt(v: Any?): Pair<Float, Float> { val l = v as List<*>; return num(l[0]) to num(l[1]) }
 
-        private fun build(json: String): PuppetSkin? {
+        private fun build(json: String, especie: String?): PuppetSkin? {
             val root = MiniJson.parse(json) as? Map<*, *> ?: return null
             val tam = (root["tam"] as? Number)?.toInt() ?: 320
             val grid = (root["grade"] as? Number)?.toInt() ?: 4
@@ -268,6 +357,8 @@ class PuppetSkin private constructor(
             val endX = FloatArray(names.size) { Float.NaN }
             val endY = FloatArray(names.size) { Float.NaN }
             val bend = IntArray(names.size)
+            val ganho = FloatArray(names.size) { 1f }
+            val rigido = BooleanArray(names.size)
             for ((i, b) in bones.withIndex()) {
                 b as Map<*, *>
                 val pn = b["pai"] as? String
@@ -276,6 +367,8 @@ class PuppetSkin private constructor(
                 val (x, y) = pt(b["pivo"])
                 pivX[i] = x; pivY[i] = y
                 if (b["ponta"] != null) { val (ex, ey) = pt(b["ponta"]); endX[i] = ex; endY[i] = ey }
+                ganho[i] = (b["ganho"] as? Number)?.toFloat()?.coerceIn(0f, 2f) ?: 1f
+                rigido[i] = b["rigido"] == true
                 bend[i] = (b["dobra"] as? Number)?.toInt()?.coerceIn(-1, 1) ?: 0
             }
             val base = names.indexOf((root["base"] as? String) ?: "torso").let { if (it < 0) 0 else it }
@@ -312,7 +405,7 @@ class PuppetSkin private constructor(
                 val ramp = rg["rampa"] as? List<*> ?: continue
                 val b = names.indexOf(rg["osso"] as String)
                 val par = parent[b]
-                if (par < 0) continue
+                if (par < 0 || rigido[b]) continue
                 val r0 = num(ramp[0]); val r1 = num(ramp[1])
                 for (r in 0 until n) for (c in 0 until n) {
                     val d = hypot((c + 0.5f) * grid - pivX[b], (r + 0.5f) * grid - pivY[b])
@@ -329,7 +422,12 @@ class PuppetSkin private constructor(
                 if (s < 1e-9f) { w[base][i] = 1f; continue }
                 for (b in names.indices) w[b][i] /= s
             }
-            return PuppetSkin(tam, names, parent, pivX, pivY, endX, endY, bend, grid, n, w)
+            return PuppetSkin(
+                tam, names, parent, pivX, pivY, endX, endY, bend, grid, n, w,
+                perfilDecl = root["perfil"] as? String, voaDecl = root["voa"] as? Boolean,
+                estiloDecl = root["andar"] as? String, especie = especie,
+                ganho = ganho, rigido = rigido, amplitudeDecl = PuppetAmplitude.fromJson(root["amplitude"] as? Map<*, *>),
+            )
         }
 
         private fun smooth01(x: Float): Float { val k = x.coerceIn(0f, 1f); return k * k * (3f - 2f * k) }

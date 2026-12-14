@@ -45,13 +45,35 @@ object PuppetStates {
         else -> 3.2f
     }
 
+    /** Duração do estado [name] para o perfil [p]: o ciclo de andar/voar é do perfil (quem não voa tem o Voar com a duração do andar). */
+    fun duration(name: String, p: PuppetPerfil): Float = when (name) {
+        MascotClipNames.WALK -> p.walkT
+        MascotClipNames.FLY -> if (p.voa) p.flyT else p.walkT
+        else -> duration(name)
+    }
+
     /** Clipes do puppet para o [MascotClipPlayer] (índice estável + duração). */
-    fun playerClips(): Map<String, MascotClip> {
+    fun playerClips(): Map<String, MascotClip> = playerClips(PuppetPerfil.QUADRUPEDE)
+
+    /** Idem para o perfil [p] (durações do andar e do voar do perfil). */
+    fun playerClips(p: PuppetPerfil): Map<String, MascotClip> {
         val out = LinkedHashMap<String, MascotClip>()
         var i = 0
-        for (n in MascotClipNames.ALL_PUPPET) out[n] = MascotClip(i++, duration(n))
+        for (n in MascotClipNames.ALL_PUPPET) out[n] = MascotClip(i++, duration(n, p))
         return out
     }
+
+    /** O estado que realmente toca: sem "voa", o Voar cai em Andar. */
+    fun efetivo(name: String, p: PuppetPerfil): String =
+        if (name == MascotClipNames.FLY && !p.voa) MascotClipNames.WALK else name
+
+    /**
+     * Estados que o seletor deve mostrar para a skin: os 13 de humor + Voar só se a skin voa. Sem rig (null) = o piloto (todos).
+     * Os nomes são os de [MascotClipNames].
+     */
+    fun estadosDisponiveis(skin: PuppetSkin?): List<String> = estadosDisponiveis(skin?.perfil ?: PuppetPerfil.QUADRUPEDE)
+
+    fun estadosDisponiveis(p: PuppetPerfil): List<String> = if (p.voa) MascotClipNames.ALL_PUPPET else MascotClipNames.ALL
 
     /** O estado [name] existe? (os 13 nomes de [MascotClipNames] + Voar). */
     fun isKnown(name: String) = name in MascotClipNames.ALL_PUPPET
@@ -60,13 +82,16 @@ object PuppetStates {
     fun isGait(name: String) = name == MascotClipNames.WALK || name == MascotClipNames.FLY
 
     /** Pose-alvo do estado [name] no instante [t] (s desde o início do estado); preenche [out] por completo. */
-    fun sample(name: String, t: Float, input: PuppetInput, out: PuppetPose) {
+    fun sample(name: String, t: Float, input: PuppetInput, out: PuppetPose) = sample(name, t, input, out, PuppetPerfil.QUADRUPEDE)
+
+    /** Idem para o perfil [p]: andar/voar do perfil e os gestos de humor adaptados ao esqueleto (braços do bípede, curvas da serpente, squash do slime). */
+    fun sample(name: String, t: Float, input: PuppetInput, out: PuppetPose, p: PuppetPerfil) {
         out.reset()
-        when (name) {
+        when (efetivo(name, p)) {
             MascotClipNames.HAPPY -> happy(t, out)
             MascotClipNames.CELEBRATE -> celebrate(t, out)
-            MascotClipNames.WALK -> PuppetGait.walk(t, out)
-            MascotClipNames.FLY -> PuppetGait.fly(t, out)
+            MascotClipNames.WALK -> PuppetGait.walk(t, out, p)
+            MascotClipNames.FLY -> PuppetGait.fly(t, out, p)
             MascotClipNames.WAVE -> wave(t, out)
             MascotClipNames.TALK -> talk(t, input.talk, out)
             MascotClipNames.THINK -> think(t, out)
@@ -77,6 +102,68 @@ object PuppetStates {
             MascotClipNames.SLEEP -> sleep(t, out)
             MascotClipNames.ATTENTION -> attention(t, out)
             else -> idle(t, out)
+        }
+        if (!p.isQuadrupede && !isGait(name)) adapt(name, t, out, p)
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // adaptação dos 13 humores aos outros perfis (usam só os ossos que existirem)
+    // ---------------------------------------------------------------------------------------------------------------
+    private fun adapt(name: String, t: Float, o: PuppetPose, p: PuppetPerfil) {
+        when (p.id) {
+            PuppetPerfil.SLIME_ID -> {
+                o.stretch *= p.stretchGain                          // o slime exagera o squash & stretch
+                o.baseSpread = (-0.8f * o.stretch).coerceIn(-0.10f, 0.45f)
+                o.belly += 0.25f * max(0f, -o.stretch)
+            }
+            PuppetPerfil.BIPEDE_ID -> arms(name, t, o)
+            PuppetPerfil.SERPENTE_ID -> serpent(name, t, o)
+        }
+    }
+
+    /** Asas/braços do bípede (asaP e asaL, + = sobem) em cada humor; a respiração/flutter vêm do [PuppetAnimator]. */
+    private fun arms(name: String, t: Float, o: PuppetPose) {
+        var a = 0f
+        var b = 0f
+        when (name) {
+            MascotClipNames.HAPPY -> { a = 0.85f * bump(t, 0.2f, 1.2f); b = 0.75f * bump(t, 0.22f, 1.22f) }
+            MascotClipNames.CELEBRATE -> {
+                val e = plateau(t, 0.2f, 0.45f, 2.2f, 2.6f)
+                a = e * (1.15f + 0.22f * sin(TAU * 5f * t)); b = e * (1.05f + 0.22f * sin(TAU * 5f * t - 0.7f))
+            }
+            MascotClipNames.WAVE -> {
+                val e = plateau(t, 0f, 0.28f, 1.85f, 2.2f)
+                a = e * (1.30f + 0.30f * sin(TAU * 2.4f * (t - 0.1f))); b = 0.05f * e
+            }
+            MascotClipNames.SURPRISED -> { val e = plateau(t, 0.02f, 0.12f, 0.9f, 1.3f); a = 0.75f * e; b = 0.65f * e }
+            MascotClipNames.ANGRY -> { a = 0.45f + 0.10f * sin(TAU * 7f * t); b = 0.40f + 0.10f * sin(TAU * 7f * t + 1f) }
+            MascotClipNames.SHY -> { val e = plateau(t, 0f, 0.35f, 1.6f, 2.2f); a = 0.35f * e; b = 0.30f * e }
+            MascotClipNames.SAD -> { a = -0.06f; b = -0.06f }
+            MascotClipNames.THINK -> a = 0.8f * plateau(t, 0.3f, 0.8f, 2.2f, 2.8f)
+            MascotClipNames.ATTENTION -> { val e = ramp(t, 0.16f, 0.34f) * (1f - ramp(t, 1.4f, 1.8f)); a = 0.5f * e; b = 0.45f * e }
+            MascotClipNames.TALK -> { val open = syntheticTalkOrPose(t); a = 0.16f * open }
+        }
+        o.wingA += a
+        o.wingF += b
+    }
+
+    private fun syntheticTalkOrPose(t: Float): Float = syntheticTalk(t)
+
+    /** Curvas da cadeia da serpente (rad por segmento) em cada humor; a onda viva vem do [PuppetAnimator]. */
+    private fun serpent(name: String, t: Float, o: PuppetPose) {
+        for (i in 0 until PuppetPose.SEGS) {
+            o.seg[i] = when (name) {
+                MascotClipNames.SLEEP -> 0.34f                      // enrolada
+                MascotClipNames.SAD -> 0.12f
+                MascotClipNames.SHY -> 0.22f * plateau(t, 0f, 0.35f, 1.6f, 2.2f)
+                MascotClipNames.THINK -> 0.16f * sin(i * 1.1f)
+                MascotClipNames.ANGRY -> 0.07f
+                MascotClipNames.SURPRISED -> -0.06f * plateau(t, 0.05f, 0.2f, 0.8f, 1.2f)
+                MascotClipNames.HAPPY, MascotClipNames.CELEBRATE ->
+                    0.16f * sin(TAU * 3f * t - 0.9f * i) * (if (name == MascotClipNames.HAPPY) bump(t, 0.3f, 1.3f) else bump(t, 0.2f, 2.4f))
+                MascotClipNames.WAVE -> 0.14f * sin(TAU * 2.4f * (t - 0.1f) - 0.9f * i) * plateau(t, 0f, 0.28f, 1.85f, 2.2f)
+                else -> 0f
+            }
         }
     }
 
@@ -335,7 +422,7 @@ object PuppetStates {
  *  - virada limpa (flip): achata a largura, espelha no meio e volta, com um pequeno pulo;
  *  - [reducedMotion]: pose do idle parada (sem mola, sem piscar, sem osciladores).
  */
-class PuppetAnimator(private val meta: PuppetMeta, private val seed: Int = 7) {
+class PuppetAnimator(private val meta: PuppetMeta, private val seed: Int = 7, val perfil: PuppetPerfil = PuppetPerfil.QUADRUPEDE) {
     /** Pose final deste quadro (reaproveitada). */
     val pose = PuppetPose()
 
@@ -408,7 +495,7 @@ class PuppetAnimator(private val meta: PuppetMeta, private val seed: Int = 7) {
 
     fun update(dtRaw: Float, name: String, tState: Float) {
         val dt = dtRaw.coerceIn(0f, MAX_DT)
-        val nm = if (reducedMotion) MascotClipNames.IDLE else name
+        val nm = if (reducedMotion) MascotClipNames.IDLE else PuppetStates.efetivo(name, perfil)
         val ts = if (reducedMotion) 0f else tState
         if (!started) {
             started = true
@@ -423,7 +510,7 @@ class PuppetAnimator(private val meta: PuppetMeta, private val seed: Int = 7) {
         stateTime = ts
         if (!reducedMotion) clock += dt
 
-        PuppetStates.sample(state, ts, input, target)
+        PuppetStates.sample(state, ts, input, target, perfil)
         if (blendT < blendDur) {
             blendT += dt
             raw.lerp(prev, target, PuppetRig.smooth01(blendT / blendDur))
@@ -443,6 +530,7 @@ class PuppetAnimator(private val meta: PuppetMeta, private val seed: Int = 7) {
         }
         followThrough(dt)
         secondary(dt)
+        perfil.amp.apply(pose, state)
         turning(dt)
         pose.eyeClosed = max(raw.eyeClosed, blinker.at(clock))
     }
@@ -507,7 +595,7 @@ class PuppetAnimator(private val meta: PuppetMeta, private val seed: Int = 7) {
         // --- respiração: inspira um pouco mais rápido que expira; o peito escala, o tronco sobe de leve ---
         val b = sin(phBreath) + 0.18f * sin(2f * phBreath + 0.6f)
         pose.breath = raw.breath + free * m[1] * b
-        pose.stretch += free * 0.30f * m[1] * b
+        pose.stretch += free * perfil.breathStretch * m[1] * b
 
         // --- molas (substeps) ---
         val steps = ceil(dt / SUBSTEP).toInt().coerceIn(1, 12)
@@ -545,6 +633,8 @@ class PuppetAnimator(private val meta: PuppetMeta, private val seed: Int = 7) {
         pose.tail2 = raw.tail2 + free * 0.60f * ta * sin(phTail - lag) + sp[SP_T2] * 0.6f + dr * 0.3f
         pose.tail3 = raw.tail3 + free * 0.95f * ta * sin(phTail - 2f * lag) + sp[SP_T3] * 0.6f + dr * 0.5f
         pose.tail4 = raw.tail4 + free * 1.25f * ta * sin(phTail - 3f * lag) + sp[SP_T4] * 0.6f + dr * 0.6f
+        // serpente: a cadeia do corpo ondula (a onda viaja da cabeça à cauda); amplitude e ritmo pelo humor
+        for (i in 0 until PuppetPose.SEGS) pose.seg[i] = raw.seg[i] + free * ta * (0.8f + 0.12f * i) * sin(phTail - lag * 1.1f * i) + dr * 0.15f
     }
 
     /** Virada limpa: achata a largura, espelha no meio e volta, com um pequeno pulo e bank. */

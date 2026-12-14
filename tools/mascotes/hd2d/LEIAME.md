@@ -1,3 +1,7 @@
+> **Legado (Fase 2):** o pipeline Blender -> tiras de quadros abaixo foi substituido pelo puppet 2.5D (`app/src/main/assets/mascotes/sprites/<esp>/<skin>*`,
+> ver `tools/mascotes/sprites/LEIAME.md`). Os `.glb` e a pasta `assets/mascotes/hd2d/` foram removidos do app; os scripts ficam so como referencia
+> historica (a entrada glb nao existe mais). A pasta `pagina/` continua: `piloto.html` (Dragao Negro) e `galeria.html` (67 skins, ver `gerar_galeria.py`).
+
 # Mascotes HD-2D (pixel art estilo Octopath Traveler / Final Fantasy Resonance, personagens de RPG de ação)
 
 Pipeline gratuito: Blender como módulo `bpy` (`/tmp/bvenv/bin/python`), Python (numpy, Pillow, scipy), Playwright.

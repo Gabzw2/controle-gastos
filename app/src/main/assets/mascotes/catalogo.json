@@ -9,42 +9,130 @@
           "nome": "Pato",
           "descricao": "Quá! Cada centavo guardado vale uma boa nadada.",
           "personalidade": "fofo",
-          "arquivo": "mascotes/pato_classico.glb"
+          "sprite": "mascotes/sprites/pato/classico",
+          "tema": "pato_classico",
+          "perfil": "bipede",
+          "voa": true
         },
         {
           "id": "detetive",
           "nome": "PatoDetetive",
           "descricao": "Investiga cada centavo sumido da sua carteira.",
           "personalidade": "detetive",
-          "arquivo": "mascotes/pato_detetive.glb"
+          "sprite": "mascotes/sprites/pato/detetive",
+          "tema": "pato_detetive",
+          "perfil": "bipede",
+          "voa": true
         },
         {
           "id": "psicopato",
           "nome": "Psicopato",
           "descricao": "Sorri torto quando você gasta sem planejar. Quá-quá-quá.",
           "personalidade": "sombrio",
-          "arquivo": "mascotes/pato_psicopato.glb"
+          "sprite": "mascotes/sprites/pato/psicopato",
+          "tema": "pato_psicopato",
+          "perfil": "bipede",
+          "voa": true
         },
         {
           "id": "jason",
           "nome": "PatoJason",
           "descricao": "Aparece de surpresa quando a fatura estoura.",
           "personalidade": "sombrio",
-          "arquivo": "mascotes/pato_jason.glb"
+          "sprite": "mascotes/sprites/pato/jason",
+          "tema": "pato_jason",
+          "perfil": "bipede",
+          "voa": true
         },
         {
           "id": "pirata",
           "nome": "Pato Pirata",
           "descricao": "Caça tesouros escondidos no seu orçamento.",
           "personalidade": "pirata",
-          "arquivo": "mascotes/pato_pirata.glb"
+          "sprite": "mascotes/sprites/pato/pirata",
+          "tema": "pato_pirata",
+          "perfil": "bipede",
+          "voa": true
         },
         {
           "id": "ricaco",
           "nome": "Pato Ricaço",
           "descricao": "Cartola na cabeça e saldo no azul, como manda a etiqueta.",
           "personalidade": "nobre",
-          "arquivo": "mascotes/pato_ricaco.glb"
+          "sprite": "mascotes/sprites/pato/ricaco",
+          "tema": "pato_ricaco",
+          "perfil": "bipede",
+          "voa": true
+        },
+        {
+          "id": "chapeu_palha",
+          "nome": "Pato Chapéu de Palha",
+          "descricao": "Zarpa rumo à reserva de emergência e nunca deixa faltar comida na despensa.",
+          "personalidade": "alegre",
+          "sprite": "mascotes/sprites/pato/chapeu_palha",
+          "tema": "pato_chapeu_palha",
+          "perfil": "bipede",
+          "voa": true
+        },
+        {
+          "id": "espadachim",
+          "nome": "Pato Espadachim",
+          "descricao": "Corta gasto supérfluo com um golpe só. Sem desperdício, sem barulho.",
+          "personalidade": "furtivo",
+          "sprite": "mascotes/sprites/pato/espadachim",
+          "tema": "pato_espadachim",
+          "perfil": "bipede",
+          "voa": true
+        },
+        {
+          "id": "punho_fogo",
+          "nome": "Pato Punho de Fogo",
+          "descricao": "Esquenta quando vê taxa escondida e queima a fatura no soco.",
+          "personalidade": "bravo",
+          "sprite": "mascotes/sprites/pato/punho_fogo",
+          "tema": "pato_punho_fogo",
+          "perfil": "bipede",
+          "voa": true
+        },
+        {
+          "id": "aventureiro",
+          "nome": "Pato Aventureiro",
+          "descricao": "Mapa na mão: explora promoções e volta sempre com troco.",
+          "personalidade": "alegre",
+          "sprite": "mascotes/sprites/pato/aventureiro",
+          "tema": "pato_aventureiro",
+          "perfil": "bipede",
+          "voa": true
+        },
+        {
+          "id": "ninja_folha",
+          "nome": "Pato Ninja da Folha",
+          "descricao": "Treina todo dia para fazer o dinheiro render sem ninguém notar.",
+          "personalidade": "furtivo",
+          "sprite": "mascotes/sprites/pato/ninja_folha",
+          "tema": "pato_ninja_folha",
+          "perfil": "bipede",
+          "voa": true
+        },
+        {
+          "id": "cacador",
+          "nome": "Pato Caçador",
+          "descricao": "Caça assinatura esquecida na calada da noite.",
+          "personalidade": "sombrio",
+          "sprite": "mascotes/sprites/pato/cacador",
+          "tema": "pato_cacador",
+          "perfil": "bipede",
+          "voa": true
+        },
+        {
+          "id": "cosmico",
+          "nome": "Pato Cósmico",
+          "descricao": "Flutua entre as estrelas planejando a aposentadoria em órbita.",
+          "personalidade": "sonhador",
+          "sprite": "mascotes/sprites/pato/cosmico",
+          "tema": "pato_cosmico",
+          "perfil": "bipede",
+          "voa": true
         }
       ]
     },
@@ -57,35 +145,60 @@
           "nome": "Pinguim",
           "descricao": "Guarda cada moedinha no gelo para o dia de chuva.",
           "personalidade": "fofo",
-          "arquivo": "mascotes/pinguim_classico.glb"
+          "sprite": "mascotes/sprites/pinguim/classico",
+          "tema": "pinguim_classico",
+          "perfil": "bipede",
+          "voa": false
         },
         {
           "id": "imperador",
           "nome": "Pinguim Imperador",
           "descricao": "Reina sobre o orçamento com coroa de ouro e pulso firme.",
           "personalidade": "nobre",
-          "arquivo": "mascotes/pinguim_imperador.glb"
+          "sprite": "mascotes/sprites/pinguim/imperador",
+          "tema": "pinguim_imperador",
+          "perfil": "bipede",
+          "voa": false
         },
         {
           "id": "surfista",
           "nome": "Pinguim Surfista",
           "descricao": "Pega onda, mas nunca deixa o saldo afundar.",
           "personalidade": "descolado",
-          "arquivo": "mascotes/pinguim_surfista.glb"
+          "sprite": "mascotes/sprites/pinguim/surfista",
+          "tema": "pinguim_surfista",
+          "perfil": "bipede",
+          "voa": false
         },
         {
           "id": "nerd",
           "nome": "Pinguim Nerd",
           "descricao": "Calcula juros compostos até no sono.",
           "personalidade": "nerd",
-          "arquivo": "mascotes/pinguim_nerd.glb"
+          "sprite": "mascotes/sprites/pinguim/nerd",
+          "tema": "pinguim_nerd",
+          "perfil": "bipede",
+          "voa": false
         },
         {
           "id": "natal",
           "nome": "Pinguim Noel",
           "descricao": "Lembra que presente bom cabe no orçamento.",
           "personalidade": "festivo",
-          "arquivo": "mascotes/pinguim_natal.glb"
+          "sprite": "mascotes/sprites/pinguim/natal",
+          "tema": "pinguim_natal",
+          "perfil": "bipede",
+          "voa": false
+        },
+        {
+          "id": "cosmico",
+          "nome": "Pinguim Cósmico",
+          "descricao": "Desliza num iceberg orbital e mantém a reserva em gravidade zero.",
+          "personalidade": "sonhador",
+          "sprite": "mascotes/sprites/pinguim/cosmico",
+          "tema": "pinguim_cosmico",
+          "perfil": "bipede",
+          "voa": false
         }
       ]
     },
@@ -98,49 +211,100 @@
           "nome": "Dragão Verde",
           "descricao": "Cospe fogo só em quem esquece de anotar o gasto.",
           "personalidade": "fofo",
-          "arquivo": "mascotes/dragao_classico.glb"
+          "sprite": "mascotes/sprites/dragao/classico",
+          "tema": "dragao_classico",
+          "perfil": "quadrupede",
+          "voa": true
         },
         {
           "id": "fogo",
           "nome": "Dragão de Fogo",
           "descricao": "Queima a fatura inteira antes que ela queime você.",
           "personalidade": "bravo",
-          "arquivo": "mascotes/dragao_fogo.glb"
+          "sprite": "mascotes/sprites/dragao/fogo",
+          "tema": "dragao_fogo",
+          "perfil": "quadrupede",
+          "voa": true
         },
         {
           "id": "gelo",
           "nome": "Dragão de Gelo",
           "descricao": "Mantém a calma e congela gastos supérfluos.",
           "personalidade": "calmo",
-          "arquivo": "mascotes/dragao_gelo.glb"
+          "sprite": "mascotes/sprites/dragao/gelo",
+          "tema": "dragao_gelo",
+          "perfil": "quadrupede",
+          "voa": true
         },
         {
           "id": "tesouro",
           "nome": "Dragão do Tesouro",
           "descricao": "Guardião do cofre: cada moeda tem dono.",
           "personalidade": "nobre",
-          "arquivo": "mascotes/dragao_tesouro.glb"
+          "sprite": "mascotes/sprites/dragao/tesouro",
+          "tema": "dragao_tesouro",
+          "perfil": "quadrupede",
+          "voa": true
         },
         {
           "id": "sombrio",
           "nome": "Dragão Sombrio",
           "descricao": "Vigia suas dívidas na escuridão.",
           "personalidade": "sombrio",
-          "arquivo": "mascotes/dragao_sombrio.glb"
+          "sprite": "mascotes/sprites/dragao/sombrio",
+          "tema": "dragao_sombrio",
+          "perfil": "quadrupede",
+          "voa": true
         },
         {
           "id": "negro",
           "nome": "Dragão Negro",
           "descricao": "Dorme em cima do cofre e só acorda pra cortar gasto.",
           "personalidade": "sombrio",
-          "arquivo": "mascotes/dragao_negro.glb"
+          "sprite": "mascotes/sprites/dragao/negro",
+          "tema": "dragao_negro",
+          "perfil": "quadrupede",
+          "voa": true
         },
         {
-          "id": "vermelho",
-          "nome": "Dragão Vermelho",
-          "descricao": "Torra a fatura antes que ela torre você.",
-          "personalidade": "bravo",
-          "arquivo": "mascotes/dragao_vermelho.glb"
+          "id": "cosmico",
+          "nome": "Dragão Cósmico",
+          "descricao": "Observa os planetas e projeta o seu patrimônio a anos-luz de distância.",
+          "personalidade": "sonhador",
+          "sprite": "mascotes/sprites/dragao/cosmico",
+          "tema": "dragao_cosmico",
+          "perfil": "quadrupede",
+          "voa": true
+        },
+        {
+          "id": "safira",
+          "nome": "Dragão Safira",
+          "descricao": "Mora num palácio entre as nuvens e só aceita investimento de primeira linha.",
+          "personalidade": "nobre",
+          "sprite": "mascotes/sprites/dragao/safira",
+          "tema": "dragao_safira",
+          "perfil": "quadrupede",
+          "voa": true
+        },
+        {
+          "id": "celestial",
+          "nome": "Dragão Celestial",
+          "descricao": "Serpente das nuvens: paira acima das contas e enxerga o ano inteiro.",
+          "personalidade": "calmo",
+          "sprite": "mascotes/sprites/dragao/celestial",
+          "tema": "dragao_celestial",
+          "perfil": "serpente",
+          "voa": true
+        },
+        {
+          "id": "bambu",
+          "nome": "Dragoa do Bambu",
+          "descricao": "Cresce devagar como o bambu: poupança firme, sem pressa e sem susto.",
+          "personalidade": "calmo",
+          "sprite": "mascotes/sprites/dragao/bambu",
+          "tema": "dragao_bambu",
+          "perfil": "sentado",
+          "voa": true
         }
       ]
     },
@@ -153,35 +317,90 @@
           "nome": "Slime Verde",
           "descricao": "Fofo e molenga: gruda em cada centavo que você economiza.",
           "personalidade": "fofo",
-          "arquivo": "mascotes/slime_classico.glb"
+          "sprite": "mascotes/sprites/slime/classico",
+          "tema": "slime_classico",
+          "perfil": "slime",
+          "voa": false
         },
         {
           "id": "azul",
           "nome": "Slime Azul",
           "descricao": "Tímido, mas fica vermelho (azul?) toda vez que a fatura chega.",
           "personalidade": "timido",
-          "arquivo": "mascotes/slime_azul.glb"
+          "sprite": "mascotes/sprites/slime/azul",
+          "tema": "slime_azul",
+          "perfil": "slime",
+          "voa": false
         },
         {
           "id": "rei",
           "nome": "Rei Slime",
           "descricao": "Reina sobre o orçamento e decreta: sem gasto supérfluo neste reino!",
           "personalidade": "nobre",
-          "arquivo": "mascotes/slime_rei.glb"
+          "sprite": "mascotes/sprites/slime/rei",
+          "tema": "slime_rei",
+          "perfil": "slime",
+          "voa": false
         },
         {
           "id": "metal",
           "nome": "Slime de Metal",
           "descricao": "Raro e veloz: some com a sua grana antes de você piscar... ou será que ele investe?",
           "personalidade": "convencido",
-          "arquivo": "mascotes/slime_metal.glb"
+          "sprite": "mascotes/sprites/slime/metal",
+          "tema": "slime_metal",
+          "perfil": "slime",
+          "voa": false
         },
         {
           "id": "moedas",
           "nome": "Slime Cofrinho",
           "descricao": "Poupador nato: engole moedinhas e só devolve com juros.",
           "personalidade": "poupador",
-          "arquivo": "mascotes/slime_moedas.glb"
+          "sprite": "mascotes/sprites/slime/moedas",
+          "tema": "slime_moedas",
+          "perfil": "slime",
+          "voa": false
+        },
+        {
+          "id": "cosmico",
+          "nome": "Slime Galáxia",
+          "descricao": "Mora numa poça de galáxia e transforma trocado em constelação.",
+          "personalidade": "sonhador",
+          "sprite": "mascotes/sprites/slime/cosmico",
+          "tema": "slime_cosmico",
+          "perfil": "slime",
+          "voa": false
+        },
+        {
+          "id": "trovao",
+          "nome": "Slime Trovão",
+          "descricao": "Dá choque na hora de passar o cartão sem pensar.",
+          "personalidade": "bravo",
+          "sprite": "mascotes/sprites/slime/trovao",
+          "tema": "slime_trovao",
+          "perfil": "slime",
+          "voa": false
+        },
+        {
+          "id": "vampiro",
+          "nome": "Slime Vampiro",
+          "descricao": "Suga juros abusivos antes que eles sugem você.",
+          "personalidade": "sombrio",
+          "sprite": "mascotes/sprites/slime/vampiro",
+          "tema": "slime_vampiro",
+          "perfil": "slime",
+          "voa": false
+        },
+        {
+          "id": "doce",
+          "nome": "Slime Doce",
+          "descricao": "Adora doce, mas só compra quando cabe na meta do mês.",
+          "personalidade": "fofo",
+          "sprite": "mascotes/sprites/slime/doce",
+          "tema": "slime_doce",
+          "perfil": "slime",
+          "voa": false
         }
       ]
     },
@@ -194,35 +413,50 @@
           "nome": "Unicórnio Arco-íris",
           "descricao": "Cada centavo poupado vira um arco-íris.",
           "personalidade": "fofo",
-          "arquivo": "mascotes/unicornio_classico.glb"
+          "sprite": "mascotes/sprites/unicornio/classico",
+          "tema": "unicornio_classico",
+          "perfil": "quadrupede",
+          "voa": false
         },
         {
           "id": "sombrio",
           "nome": "Unicórnio Sombrio",
           "descricao": "Assombra as suas compras por impulso.",
           "personalidade": "sombrio",
-          "arquivo": "mascotes/unicornio_sombrio.glb"
+          "sprite": "mascotes/sprites/unicornio/sombrio",
+          "tema": "unicornio_sombrio",
+          "perfil": "quadrupede",
+          "voa": false
         },
         {
           "id": "princesa",
           "nome": "Unicórnio Princesa",
           "descricao": "Realeza que sabe o preço de cada joia.",
           "personalidade": "nobre",
-          "arquivo": "mascotes/unicornio_princesa.glb"
+          "sprite": "mascotes/sprites/unicornio/princesa",
+          "tema": "unicornio_princesa",
+          "perfil": "quadrupede",
+          "voa": false
         },
         {
           "id": "cosmico",
           "nome": "Unicórnio Cósmico",
           "descricao": "Sonha com uma reserva de emergência estelar.",
           "personalidade": "sonhador",
-          "arquivo": "mascotes/unicornio_cosmico.glb"
+          "sprite": "mascotes/sprites/unicornio/cosmico",
+          "tema": "unicornio_cosmico",
+          "perfil": "quadrupede",
+          "voa": false
         },
         {
           "id": "dourado",
           "nome": "Unicórnio de Ouro",
           "descricao": "Raro, rico e investindo em cristais.",
           "personalidade": "rico",
-          "arquivo": "mascotes/unicornio_dourado.glb"
+          "sprite": "mascotes/sprites/unicornio/dourado",
+          "tema": "unicornio_dourado",
+          "perfil": "quadrupede",
+          "voa": false
         }
       ]
     },
@@ -235,35 +469,90 @@
           "nome": "Gato Laranja",
           "descricao": "Cochila em cima do cofrinho e só acorda pra economizar.",
           "personalidade": "fofo",
-          "arquivo": "mascotes/gato_classico.glb"
+          "sprite": "mascotes/sprites/gato/classico",
+          "tema": "gato_classico",
+          "perfil": "sentado",
+          "voa": false
         },
         {
           "id": "ninja",
           "nome": "Gato Ninja",
           "descricao": "Some com os gastos supérfluos sem fazer barulho.",
           "personalidade": "furtivo",
-          "arquivo": "mascotes/gato_ninja.glb"
+          "sprite": "mascotes/sprites/gato/ninja",
+          "tema": "gato_ninja",
+          "perfil": "sentado",
+          "voa": false
         },
         {
           "id": "mago",
           "nome": "Gato Mago",
           "descricao": "Transforma sobras do mês em investimento, num passe de mágica.",
-          "personalidade": "sábio",
-          "arquivo": "mascotes/gato_mago.glb"
+          "personalidade": "sabio",
+          "sprite": "mascotes/sprites/gato/mago",
+          "tema": "gato_mago",
+          "perfil": "sentado",
+          "voa": false
         },
         {
           "id": "sorte",
           "nome": "Gato da Sorte",
           "descricao": "Acena pra cada moeda que entra na conta.",
           "personalidade": "sortudo",
-          "arquivo": "mascotes/gato_sorte.glb"
+          "sprite": "mascotes/sprites/gato/sorte",
+          "tema": "gato_sorte",
+          "perfil": "sentado",
+          "voa": false
         },
         {
           "id": "pirata",
           "nome": "Gato Pirata",
           "descricao": "Caça tesouros e promoções pelos sete mares do mercado.",
           "personalidade": "pirata",
-          "arquivo": "mascotes/gato_pirata.glb"
+          "sprite": "mascotes/sprites/gato/pirata",
+          "tema": "gato_pirata",
+          "perfil": "sentado",
+          "voa": false
+        },
+        {
+          "id": "corvo",
+          "nome": "Gato Corvo",
+          "descricao": "Observa de longe os gastos a prazo e avisa com um miado sinistro.",
+          "personalidade": "sombrio",
+          "sprite": "mascotes/sprites/gato/corvo",
+          "tema": "gato_corvo",
+          "perfil": "sentado",
+          "voa": false
+        },
+        {
+          "id": "vendado",
+          "nome": "Gato Vendado",
+          "descricao": "Nem precisa olhar o extrato: já sabe onde o dinheiro vazou.",
+          "personalidade": "convencido",
+          "sprite": "mascotes/sprites/gato/vendado",
+          "tema": "gato_vendado",
+          "perfil": "sentado",
+          "voa": false
+        },
+        {
+          "id": "ghoul",
+          "nome": "Gato Ghoul",
+          "descricao": "Frequenta cafeteria à meia-noite, mas só pede o café da promoção.",
+          "personalidade": "sombrio",
+          "sprite": "mascotes/sprites/gato/ghoul",
+          "tema": "gato_ghoul",
+          "perfil": "sentado",
+          "voa": false
+        },
+        {
+          "id": "cosmico",
+          "nome": "Gato Cósmico",
+          "descricao": "Caminha pelos telhados da lua contando as estrelas do seu saldo.",
+          "personalidade": "sonhador",
+          "sprite": "mascotes/sprites/gato/cosmico",
+          "tema": "gato_cosmico",
+          "perfil": "sentado",
+          "voa": false
         }
       ]
     },
@@ -276,35 +565,80 @@
           "nome": "Vira-lata Caramelo",
           "descricao": "Patrimônio nacional: leal, fofo e sempre de olho no troquinho.",
           "personalidade": "fofo",
-          "arquivo": "mascotes/cachorro_caramelo.glb"
+          "sprite": "mascotes/sprites/cachorro/caramelo",
+          "tema": "cachorro_caramelo",
+          "perfil": "sentado",
+          "voa": false
         },
         {
           "id": "policial",
           "nome": "Cão Fiscal",
           "descricao": "Fiscaliza cada gasto e farejou aquele delivery escondido.",
           "personalidade": "detetive",
-          "arquivo": "mascotes/cachorro_policial.glb"
+          "sprite": "mascotes/sprites/cachorro/policial",
+          "tema": "cachorro_policial",
+          "perfil": "sentado",
+          "voa": false
         },
         {
           "id": "chef",
           "nome": "Cão Chef",
           "descricao": "Cozinha em casa e economiza com gosto.",
           "personalidade": "alegre",
-          "arquivo": "mascotes/cachorro_chef.glb"
+          "sprite": "mascotes/sprites/cachorro/chef",
+          "tema": "cachorro_chef",
+          "perfil": "sentado",
+          "voa": false
         },
         {
           "id": "astronauta",
           "nome": "Cão Astronauta",
           "descricao": "Sonha alto: a meta de economia é a Lua.",
           "personalidade": "sonhador",
-          "arquivo": "mascotes/cachorro_astronauta.glb"
+          "sprite": "mascotes/sprites/cachorro/astronauta",
+          "tema": "cachorro_astronauta",
+          "perfil": "sentado",
+          "voa": false
         },
         {
           "id": "dalmata",
           "nome": "Dálmata Investidor",
           "descricao": "Gravata, maleta e juros compostos: nobre até no latido.",
           "personalidade": "nobre",
-          "arquivo": "mascotes/cachorro_dalmata.glb"
+          "sprite": "mascotes/sprites/cachorro/dalmata",
+          "tema": "cachorro_dalmata",
+          "perfil": "sentado",
+          "voa": false
+        },
+        {
+          "id": "copiador",
+          "nome": "Cão Copiador",
+          "descricao": "Copia o jeito de quem poupa bem e repete até virar hábito.",
+          "personalidade": "furtivo",
+          "sprite": "mascotes/sprites/cachorro/copiador",
+          "tema": "cachorro_copiador",
+          "perfil": "sentado",
+          "voa": false
+        },
+        {
+          "id": "javali",
+          "nome": "Cão Javali",
+          "descricao": "Investe de cabeça baixa e não desvia da meta nem na montanha.",
+          "personalidade": "bravo",
+          "sprite": "mascotes/sprites/cachorro/javali",
+          "tema": "cachorro_javali",
+          "perfil": "sentado",
+          "voa": false
+        },
+        {
+          "id": "cosmico",
+          "nome": "Cão Cósmico",
+          "descricao": "Passeia na lua e guarda cada poeira estelar no cofrinho.",
+          "personalidade": "sonhador",
+          "sprite": "mascotes/sprites/cachorro/cosmico",
+          "tema": "cachorro_cosmico",
+          "perfil": "sentado",
+          "voa": false
         }
       ]
     },
@@ -317,35 +651,76 @@
           "nome": "Coruja Sábia",
           "descricao": "Sabe que o segredo é guardar antes de gastar.",
           "personalidade": "fofo",
-          "arquivo": "mascotes/coruja_classico.glb"
+          "sprite": "mascotes/sprites/coruja/classico",
+          "tema": "coruja_classico",
+          "perfil": "bipede",
+          "voa": true
         },
         {
           "id": "contadora",
           "nome": "Coruja Contadora",
           "descricao": "Fecha o balanço até no sono. Nenhum centavo escapa.",
           "personalidade": "nerd",
-          "arquivo": "mascotes/coruja_contadora.glb"
+          "sprite": "mascotes/sprites/coruja/contadora",
+          "tema": "coruja_contadora",
+          "perfil": "bipede",
+          "voa": true
         },
         {
           "id": "noturna",
           "nome": "Coruja da Noite",
           "descricao": "Calma de madrugada: pensa duas vezes antes de comprar.",
           "personalidade": "calmo",
-          "arquivo": "mascotes/coruja_noturna.glb"
+          "sprite": "mascotes/sprites/coruja/noturna",
+          "tema": "coruja_noturna",
+          "perfil": "bipede",
+          "voa": true
         },
         {
           "id": "feiticeira",
           "nome": "Coruja Feiticeira",
           "descricao": "Faz o dinheiro render com um toque de mágica.",
           "personalidade": "mistico",
-          "arquivo": "mascotes/coruja_feiticeira.glb"
+          "sprite": "mascotes/sprites/coruja/feiticeira",
+          "tema": "coruja_feiticeira",
+          "perfil": "bipede",
+          "voa": true
         },
         {
           "id": "neve",
           "nome": "Coruja das Neves",
           "descricao": "Mantém o orçamento fresquinho e a reserva geladinha.",
           "personalidade": "fofo",
-          "arquivo": "mascotes/coruja_neve.glb"
+          "sprite": "mascotes/sprites/coruja/neve",
+          "tema": "coruja_neve",
+          "perfil": "bipede",
+          "voa": true
+        },
+        {
+          "id": "cosmica",
+          "nome": "Coruja Cósmica",
+          "descricao": "Pousa na árvore-mundo e lê o futuro das suas finanças nas estrelas.",
+          "personalidade": "sonhador",
+          "sprite": "mascotes/sprites/coruja/cosmica",
+          "tema": "coruja_cosmica",
+          "perfil": "bipede",
+          "voa": true
+        }
+      ]
+    },
+    {
+      "id": "raposa",
+      "nome": "Raposa",
+      "skins": [
+        {
+          "id": "nove_caudas",
+          "nome": "Raposa de Nove Caudas",
+          "descricao": "Cada cauda guarda uma reserva: nove jeitos de o dinheiro render.",
+          "personalidade": "mistico",
+          "sprite": "mascotes/sprites/raposa/nove_caudas",
+          "tema": "raposa_nove_caudas",
+          "perfil": "quadrupede",
+          "voa": false
         }
       ]
     }

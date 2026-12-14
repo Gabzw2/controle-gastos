@@ -113,11 +113,16 @@ internal fun DrawScope.puff(x: Float, y: Float, r: Float, c: Color, alfa: Float,
  * Chama viva: 3 línguas sobrepostas (laranja, amarela, núcleo claro) que tremem de forma orgânica, mais brilho aditivo.
  * [h] altura em repouso, [w] largura da base, [k] força.
  */
-internal fun DrawScope.chamaViva(c: VCtx, x: Float, y: Float, h: Float, w: Float, seed: Float, k: Float = 1f) {
+internal fun DrawScope.chamaViva(c: VCtx, x: Float, y: Float, h: Float, w: Float, seed: Float, k: Float = 1f, cor: Color? = null, miolo: Color? = null) {
     val f = if (c.reduzido) 0.9f else 0.72f + 0.5f * c.org(seed * 3.1f, 3.2f)
     val sway = if (c.reduzido) 0f else (c.osc(1.7f, seed) * 0.18f + c.osc(3.9f, seed * 2.7f) * 0.08f) * w
     val hh = h * f
-    puff(x, y - hh * 0.45f, max(h, w) * 1.9f, Color(0xFFFF8A30), 0.30f * k * min(1.3f, c.luzK), plus = true)
+    // cor == null: fogo laranja do piloto; com cor/miolo: a mesma chama tingida (fogo azul, roxo, verde, de gelo...)
+    val fora = cor ?: Color(0xFFFF6A1C)
+    val meio = if (cor == null) Color(0xFFFFB030) else mixC(cor, miolo ?: Color.White, 0.5f)
+    val meio2 = if (cor == null) Color(0xFFFFE070) else mixC(cor, miolo ?: Color.White, 0.8f)
+    val nuc = if (cor == null) Color(0xFFFFF4C0) else mixC(miolo ?: Color.White, Color.White, 0.7f)
+    puff(x, y - hh * 0.45f, max(h, w) * 1.9f, cor ?: Color(0xFFFF8A30), 0.30f * k * min(1.3f, c.luzK), plus = true)
     fun lingua(ww: Float, alt: Float, sw: Float, c0: Color, c1: Color, c2: Color) {
         val p = Path()
         p.moveTo(x - ww * 0.5f, y)
@@ -126,9 +131,9 @@ internal fun DrawScope.chamaViva(c: VCtx, x: Float, y: Float, h: Float, w: Float
         p.close()
         drawPath(p, Brush.verticalGradient(0f to c2, 0.45f to c1, 1f to c0, startY = y - alt, endY = y))
     }
-    lingua(w, hh, sway, Color(0xFFFF6A1C).a(0.95f * k), Color(0xFFFFA030).a(0.85f * k), Color(0xFFFFB040).a(0f))
-    lingua(w * 0.62f, hh * 0.72f, sway * 0.75f, Color(0xFFFFB030).a(0.95f * k), Color(0xFFFFE070).a(0.9f * k), Color(0xFFFFF0A0).a(0f))
-    lingua(w * 0.3f, hh * 0.42f, sway * 0.5f, Color(0xFFFFF4C0).a(0.95f * k), Color(0xFFFFFFE0).a(0.85f * k), Color(0xFFFFFFFF).a(0f))
+    lingua(w, hh, sway, fora.a(0.95f * k), (if (cor == null) Color(0xFFFFA030) else meio).a(0.85f * k), (if (cor == null) Color(0xFFFFB040) else meio).a(0f))
+    lingua(w * 0.62f, hh * 0.72f, sway * 0.75f, meio.a(0.95f * k), meio2.a(0.9f * k), (if (cor == null) Color(0xFFFFF0A0) else meio2).a(0f))
+    lingua(w * 0.3f, hh * 0.42f, sway * 0.5f, nuc.a(0.95f * k), (if (cor == null) Color(0xFFFFFFE0) else Color.White).a(0.85f * k), Color(0xFFFFFFFF).a(0f))
 }
 
 /**
@@ -150,6 +155,23 @@ internal fun DrawScope.coluna(
 }
 
 // ----------------------------------------------------------------------------------------------------- ganchos
+
+/** Ganchos por TEMA: o piloto ([TEMA_PADRAO]) usa o código dedicado abaixo; os outros, os [Vivo] genéricos do [CenarioDef]. */
+internal fun DrawScope.vivoLonge(def: CenarioDef, c: VCtx, v: FloatArray) {
+    if (def.tema == TEMA_PADRAO) vivoLonge(def.ambiente, c, v) else vivosGenericos(def, Plano.LONGE, c, v)
+}
+
+internal fun DrawScope.vivoFundo(def: CenarioDef, c: VCtx, v: FloatArray) {
+    if (def.tema == TEMA_PADRAO) vivoFundo(def.ambiente, c, v) else vivosGenericos(def, Plano.FUNDO, c, v)
+}
+
+internal fun DrawScope.vivoMeio(def: CenarioDef, c: VCtx, v: FloatArray) {
+    if (def.tema == TEMA_PADRAO) vivoMeio(def.ambiente, c, v) else vivosGenericos(def, Plano.MEIO, c, v)
+}
+
+internal fun DrawScope.vivoFrente(def: CenarioDef, c: VCtx) {
+    if (def.tema == TEMA_PADRAO) vivoFrente(def.ambiente, c) else vivosGenericos(def, null, c, null)
+}
 
 internal fun DrawScope.vivoLonge(amb: Ambiente, c: VCtx, v: FloatArray) {
     when (amb) {

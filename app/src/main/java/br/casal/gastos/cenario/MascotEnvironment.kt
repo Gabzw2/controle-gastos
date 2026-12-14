@@ -6,13 +6,15 @@ import br.casal.gastos.core.cenario.PeriodoDia
 import br.casal.gastos.mascot.PuppetPlacement
 
 /*
- * Dados dos MUNDOS HD-2D do tema Dragão Negro (sem Android: roda no harness JVM).
+ * Dados dos MUNDOS HD-2D por TEMA (sem Android: roda no harness JVM). Tema = "<especie>_<skin>" ([temaDe]); o piloto é
+ * "dragao_negro" (escrito à mão aqui); os demais vêm de CenarioTemas.kt, GERADO por tools/cenarios2d/gerar_kotlin.py a partir
+ * de tools/cenarios2d/meta/<tema>.json (luzes, fontes de luz, emissores e elementos vivos de cada ambiente).
  *
- * Cada ambiente é um mundo de [Mundo.LARGURA] x [Mundo.ALTURA] px de arte, em 5 camadas PNG (assets/cenarios2d/dragao/<amb>/):
+ * Cada ambiente é um mundo de [Mundo.LARGURA] x [Mundo.ALTURA] px de arte, em 5 camadas WebP (assets/cenarios2d/<tema>/<amb>/):
  * longe (512 px de largura, fator 0.25), fundo (768, 0.6), chao (1024, 1.0), meio (1024, 1.0), frente (1280, 1.35); todas com
  * altura 448. A câmera ([CameraCena]) mostra uma janela de [Mundo.JANELA] x [Mundo.JANELA] px; a camada de fator f é
  * desenhada deslocada de -camera.x * f na horizontal (longe também sobe 0.5 * camera.y; as outras, 1.0 * camera.y).
- * Os mesmos números das luzes/emissores estão em tools/cenarios2d/amb_*.py (posição dos props na arte).
+ * Os números das luzes/emissores do piloto estão em tools/cenarios2d/amb_*.py; os dos outros temas, nos temas/<tema>.py.
  * Ordem de desenho: longe -> [estação: fundo] -> fundo -> chao -> meio -> [mascote] -> [estação: frente] -> frente.
  */
 
@@ -40,7 +42,7 @@ object Mundo {
 object CenarioGeom {
     const val ARTE = Mundo.JANELA
 
-    /** Largura (px) de cada camada PNG (a altura é sempre [Mundo.ALTURA]). */
+    /** Largura (px) de cada camada WebP (a altura é sempre [Mundo.ALTURA]). */
     const val W_LONGE = 512
     const val W_FUNDO = 768
     const val W_CHAO = 1024
@@ -76,7 +78,8 @@ object CenarioGeom {
 
 enum class Plano(val fator: Float) { LONGE(CenarioGeom.F_LONGE), FUNDO(CenarioGeom.F_FUNDO), MEIO(CenarioGeom.F_MEIO) }
 
-enum class TipoLuz { CHAMA, PULSO, BRASA, SOL }
+/** CHAMA_COR = como CHAMA, mas a língua de fogo usa a [LuzCenario.cor] (fogo azul, roxo, verde...). */
+enum class TipoLuz { CHAMA, PULSO, BRASA, SOL, CHAMA_COR }
 
 /** Luz fixa do cenário (coordenadas da CAMADA [plano]): brilho aditivo (e chama desenhada, se [tipo] = CHAMA) que pulsa/oscila. */
 data class LuzCenario(
@@ -132,23 +135,68 @@ data class FonteLuz(
     fun xMundo(camX: Float): Float = x + (1f - plano.fator) * camX
 }
 
+/**
+ * Elemento VIVO desenhado em código (ver CenarioVivoGenerico.kt), por tema. Coordenadas na camada de [plano]
+ * (ou em px da JANELA 0..320 se [frente]). Significado de [a]/[b] por tipo:
+ *  CHAMA: a = altura, b = largura (cor = fora, cor2 = miolo) | COLUNA: sobe de (x,y): a = altura, b = deriva (px), n bolhas
+ *  CRISTAL (brilhos em estrela), ESTRELAS (pontos que piscam), NEVE (cai), SOBE (sobe: cinzas, bolhas, pólen): região x..x+a, y..y+b, n
+ *  COMETA: risca de (x,y) a (x+a, y+b) a cada [periodo] s | NUVENS: bancos na faixa y..y+b, a = largura média, n nuvens
+ *  PASSAROS: n aves na faixa y..y+b, a = tamanho | FEIXE: luz que desce de (x,y) por b px abrindo a px, n poeiras.
+ */
+enum class TipoVivo { CHAMA, COLUNA, CRISTAL, ESTRELAS, COMETA, NUVENS, PASSAROS, FEIXE, NEVE, SOBE }
+
+data class Vivo(
+    val tipo: TipoVivo,
+    val plano: Plano,
+    val x: Float,
+    val y: Float,
+    val a: Float,
+    val b: Float,
+    val cor: Color,
+    val cor2: Color = cor,
+    val n: Int = 1,
+    val alfa: Float = 1f,
+    val seed: Int = 1,
+    val periodo: Float = 6f,
+    /** true = coordenadas da JANELA (por cima do mascote), ignora [plano]. */
+    val frente: Boolean = false,
+    /** true = mistura aditiva (brilho) em vez de fumaça opaca. */
+    val plus: Boolean = false,
+)
+
+/** Tema padrão = o piloto. */
+const val TEMA_PADRAO = "dragao_negro"
+
+/** Id do tema de uma skin: "<especie>_<skin>" (ex.: dragao + fogo = "dragao_fogo"). */
+fun temaDe(especie: String, skin: String): String = "${especie}_$skin"
+
 data class CenarioDef(
     val ambiente: Ambiente,
-    /** Pasta em assets com longe/fundo/chao/meio/frente.png. */
+    /** Pasta em assets com longe/fundo/chao/meio/frente.webp (ou .png). */
     val pasta: String,
-    /** Cor de reserva (céu, chão) quando o PNG não carregou. */
+    /** Cor de reserva (céu, chão) quando o WebP não carregou. */
     val reservaTopo: Color,
     val reservaBase: Color,
     val luzes: List<LuzCenario>,
     val emissores: List<Emissor>,
     val fontes: List<FonteLuz>,
+    /** Tema ("<especie>_<skin>") a que este cenário pertence. */
+    val tema: String = TEMA_PADRAO,
+    /** Elementos vivos genéricos do tema (o piloto usa ganchos próprios em CenarioVivo.kt e deixa vazio). */
+    val vivos: List<Vivo> = emptyList(),
+    /** Cor da luz principal do ambiente (para o rim/tinta do mascote) e cor da sombra projetada. */
+    val corLuz: Color = Color.White,
+    val corSombra: Color = Color(0xFF101830),
+    /** Cores dominantes do tema (para UI/miniaturas). */
+    val paleta: List<Color> = emptyList(),
 )
 
 /** Tom aplicado por período do dia (as artes são as mesmas): multiplica as camadas e reforça as luzes. */
 data class TintaPeriodo(val multiplica: Color, val luzK: Float)
 
 object CenarioCatalogo {
-    private const val RAIZ = "cenarios2d/dragao"
+    private const val RAIZ = "cenarios2d"
+    private const val PASTA_NEGRO = "$RAIZ/$TEMA_PADRAO"
 
     fun tinta(p: PeriodoDia): TintaPeriodo = when (p) {
         PeriodoDia.MANHA -> TintaPeriodo(Color(0xFFFFF4E0), 0.8f)
@@ -156,7 +204,22 @@ object CenarioCatalogo {
         PeriodoDia.NOITE -> TintaPeriodo(Color(0xFF7F90D6), 1.55f)
     }
 
-    fun def(a: Ambiente): CenarioDef = when (a) {
+    /** Atalho da API antiga: o cenário do tema "dragao_negro". */
+    fun def(a: Ambiente): CenarioDef = negro(a)
+
+    /** Cenário do [tema] no [ambiente]; tema sem dados (ainda não gerado) cai no "dragao_negro". */
+    fun def(tema: String, a: Ambiente): CenarioDef = if (tema == TEMA_PADRAO) negro(a) else CenarioTemas.def(tema, a) ?: negro(a)
+
+    /** true se o tema tem cenário próprio (o piloto ou um gerado). */
+    fun temaDisponivel(tema: String): Boolean = tema == TEMA_PADRAO || tema in CenarioTemas.ids
+
+    /** O próprio [tema] se existir; senão [TEMA_PADRAO]. */
+    fun resolverTema(tema: String): String = if (temaDisponivel(tema)) tema else TEMA_PADRAO
+
+    /** Todos os temas com cenário próprio. */
+    fun temas(): List<String> = listOf(TEMA_PADRAO) + CenarioTemas.ids.sorted()
+
+    private fun negro(a: Ambiente): CenarioDef = when (a) {
         Ambiente.TRABALHO -> TRABALHO
         Ambiente.LAZER -> LAZER
         Ambiente.CASA -> CASA
@@ -172,7 +235,7 @@ object CenarioCatalogo {
     // fundo: 4 baias de 192 px (janela em x0+120..184, arandela em x0+107, lustres em 96 e 480); meio: props (x do mundo)
     private val TRABALHO = CenarioDef(
         ambiente = Ambiente.TRABALHO,
-        pasta = "$RAIZ/trabalho",
+        pasta = "$PASTA_NEGRO/trabalho",
         reservaTopo = Color(0xFF10152E),
         reservaBase = Color(0xFF2C3158),
         luzes = buildList {
@@ -207,7 +270,7 @@ object CenarioCatalogo {
     // longe: sol em (300, 292); meio: braseiros 560/740, cristais ambar, monolito 668, ruína, mastros 70/954/512
     private val LAZER = CenarioDef(
         ambiente = Ambiente.LAZER,
-        pasta = "$RAIZ/lazer",
+        pasta = "$PASTA_NEGRO/lazer",
         reservaTopo = Color(0xFF44287A),
         reservaBase = Color(0xFFFFB060),
         luzes = listOf(
@@ -239,7 +302,7 @@ object CenarioCatalogo {
     // fundo: cristais (60/250/540/735, y~290); meio: braseiro 700, baús 190/910, cristais 30/400/975, tripé 469, poções 610..666
     private val CASA = CenarioDef(
         ambiente = Ambiente.CASA,
-        pasta = "$RAIZ/casa",
+        pasta = "$PASTA_NEGRO/casa",
         reservaTopo = Color(0xFF14222A),
         reservaBase = Color(0xFF38565A),
         luzes = buildList {
@@ -270,7 +333,7 @@ object CenarioCatalogo {
     // fundo: lareira em x=380 (boca 290..470, y 150..300), tochas 30/200/560/740 (y 176); meio: mesa 120..760 (velas), caldeirão 880
     private val COMER = CenarioDef(
         ambiente = Ambiente.COMER,
-        pasta = "$RAIZ/comer",
+        pasta = "$PASTA_NEGRO/comer",
         reservaTopo = Color(0xFF1C120E),
         reservaBase = Color(0xFF7A4C2A),
         luzes = buildList {

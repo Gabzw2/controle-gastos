@@ -250,14 +250,55 @@ data class MascotAura(val tipo: AuraTipo, val cor: AuraCor) {
         /** Aura dracônica padrão do Dragão Negro. */
         val DRACONICA_CIANO = MascotAura(AuraTipo.DRACONICA, AuraCor.CIANO)
 
-        /**
-         * Aura padrão de cada skin: dragao/negro (também "dragão") ganha DRACONICA:CIANO; o resto, o [DEFAULT].
-         * Sem diferenciar maiúsculas/espaços; null -> [DEFAULT].
-         */
+        private fun A(t: AuraTipo, c: AuraCor) = MascotAura(t, c)
+
+        /** Aura padrão de cada skin ("<especie>/<skin>"), coerente com o tema dela. Dragão Negro = DRACONICA:CIANO. */
+        val PADROES: Map<String, MascotAura> = mapOf(
+            "dragao/negro" to DRACONICA_CIANO,
+            "dragao/cosmico" to A(AuraTipo.COSMICO, AuraCor.ROXO), "dragao/tesouro" to A(AuraTipo.LUZ, AuraCor.DOURADO),
+            "dragao/sombrio" to A(AuraTipo.TREVAS, AuraCor.ROXO), "dragao/classico" to A(AuraTipo.VENTO, AuraCor.VERDE),
+            "dragao/safira" to A(AuraTipo.LUZ, AuraCor.AZUL), "dragao/fogo" to A(AuraTipo.FOGO, AuraCor.LARANJA),
+            "dragao/gelo" to A(AuraTipo.GELO, AuraCor.CIANO), "dragao/celestial" to A(AuraTipo.LUZ, AuraCor.BRANCO),
+            "dragao/bambu" to A(AuraTipo.VENTO, AuraCor.ROSA),
+            "slime/cosmico" to A(AuraTipo.COSMICO, AuraCor.AZUL), "slime/azul" to A(AuraTipo.GELO, AuraCor.AZUL),
+            "slime/classico" to A(AuraTipo.VENTO, AuraCor.VERDE), "slime/rei" to A(AuraTipo.LUZ, AuraCor.DOURADO),
+            "slime/metal" to A(AuraTipo.TROVAO, AuraCor.PRATA), "slime/moedas" to A(AuraTipo.LUZ, AuraCor.AMARELO),
+            "slime/trovao" to A(AuraTipo.TROVAO, AuraCor.AMARELO), "slime/vampiro" to A(AuraTipo.TREVAS, AuraCor.VERMELHO),
+            "slime/doce" to A(AuraTipo.LUZ, AuraCor.ROSA),
+            "pato/cosmico" to A(AuraTipo.COSMICO, AuraCor.CIANO), "pato/classico" to A(AuraTipo.LUZ, AuraCor.AMARELO),
+            "pato/detetive" to A(AuraTipo.LUZ, AuraCor.PRATA), "pato/psicopato" to A(AuraTipo.TREVAS, AuraCor.VERDE),
+            "pato/jason" to A(AuraTipo.TREVAS, AuraCor.VERMELHO), "pato/pirata" to A(AuraTipo.VENTO, AuraCor.AZUL),
+            "pato/ricaco" to A(AuraTipo.LUZ, AuraCor.DOURADO), "pato/chapeu_palha" to A(AuraTipo.VENTO, AuraCor.AMARELO),
+            "pato/espadachim" to A(AuraTipo.TROVAO, AuraCor.BRANCO), "pato/punho_fogo" to A(AuraTipo.FOGO, AuraCor.VERMELHO),
+            "pato/aventureiro" to A(AuraTipo.VENTO, AuraCor.LARANJA), "pato/ninja_folha" to A(AuraTipo.VENTO, AuraCor.VERDE),
+            "pato/cacador" to A(AuraTipo.VENTO, AuraCor.ROXO),
+            "pinguim/cosmico" to A(AuraTipo.COSMICO, AuraCor.CIANO), "pinguim/classico" to A(AuraTipo.GELO, AuraCor.AZUL),
+            "pinguim/imperador" to A(AuraTipo.LUZ, AuraCor.DOURADO), "pinguim/surfista" to A(AuraTipo.VENTO, AuraCor.CIANO),
+            "pinguim/nerd" to A(AuraTipo.TROVAO, AuraCor.CIANO), "pinguim/natal" to A(AuraTipo.LUZ, AuraCor.VERMELHO),
+            "unicornio/classico" to A(AuraTipo.LUZ, AuraCor.ARCO_IRIS), "unicornio/sombrio" to A(AuraTipo.TREVAS, AuraCor.ROXO),
+            "unicornio/princesa" to A(AuraTipo.LUZ, AuraCor.ROSA), "unicornio/cosmico" to A(AuraTipo.COSMICO, AuraCor.ROSA),
+            "unicornio/dourado" to A(AuraTipo.LUZ, AuraCor.DOURADO),
+            "gato/cosmico" to A(AuraTipo.COSMICO, AuraCor.ROXO), "gato/classico" to A(AuraTipo.LUZ, AuraCor.LARANJA),
+            "gato/ninja" to A(AuraTipo.VENTO, AuraCor.PRETO), "gato/mago" to A(AuraTipo.COSMICO, AuraCor.AZUL),
+            "gato/sorte" to A(AuraTipo.LUZ, AuraCor.DOURADO), "gato/pirata" to A(AuraTipo.VENTO, AuraCor.VERMELHO),
+            "gato/corvo" to A(AuraTipo.TREVAS, AuraCor.VERMELHO), "gato/vendado" to A(AuraTipo.COSMICO, AuraCor.BRANCO),
+            "gato/ghoul" to A(AuraTipo.TREVAS, AuraCor.ROXO),
+            "cachorro/cosmico" to A(AuraTipo.COSMICO, AuraCor.AZUL), "cachorro/astronauta" to A(AuraTipo.COSMICO, AuraCor.CIANO),
+            "cachorro/caramelo" to A(AuraTipo.LUZ, AuraCor.LARANJA), "cachorro/policial" to A(AuraTipo.TROVAO, AuraCor.AZUL),
+            "cachorro/chef" to A(AuraTipo.FOGO, AuraCor.LARANJA), "cachorro/dalmata" to A(AuraTipo.LUZ, AuraCor.PRATA),
+            "cachorro/copiador" to A(AuraTipo.VENTO, AuraCor.VERMELHO), "cachorro/javali" to A(AuraTipo.VENTO, AuraCor.LARANJA),
+            "coruja/cosmica" to A(AuraTipo.COSMICO, AuraCor.ROXO), "coruja/classico" to A(AuraTipo.VENTO, AuraCor.AMARELO),
+            "coruja/contadora" to A(AuraTipo.LUZ, AuraCor.VERDE), "coruja/noturna" to A(AuraTipo.COSMICO, AuraCor.AZUL),
+            "coruja/feiticeira" to A(AuraTipo.TREVAS, AuraCor.ROXO), "coruja/neve" to A(AuraTipo.GELO, AuraCor.BRANCO),
+            "raposa/nove_caudas" to A(AuraTipo.FOGO, AuraCor.LARANJA),
+        )
+
+        /** Aura padrão de [especie]/[skin] (sem diferenciar maiúsculas/acentos/espaços); skin desconhecida ou null -> [DEFAULT]. */
         fun padraoPara(especie: String?, skin: String?): MascotAura {
-            val e = especie?.trim()?.lowercase()?.replace('ã', 'a')
-            val k = skin?.trim()?.lowercase()
-            return if (e == "dragao" && k == "negro") DRACONICA_CIANO else DEFAULT
+            fun n(x: String?) = x?.trim()?.lowercase()?.replace('ã', 'a')?.replace('ô', 'o')?.replace('ó', 'o')?.replace('í', 'i')?.replace('é', 'e')?.replace('ç', 'c')
+            val e = n(especie) ?: return DEFAULT
+            val k = n(skin) ?: return DEFAULT
+            return PADROES["$e/$k"] ?: DEFAULT
         }
 
         /**

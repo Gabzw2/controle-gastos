@@ -3,7 +3,7 @@ package br.casal.gastos.mascot
 import kotlin.math.floor
 
 /*
- * Metadados dos sprites HD-2D (contrato: assets/mascotes/hd2d/<especie>/<skin>/sprite.json) e a matemática de tempo ->
+ * Metadados dos sprites HD-2D (contrato: (legado) mascotes/sprites/<especie>/<skin>/sprite.json) e a matemática de tempo ->
  * quadro. Lógica PURA (sem Android e sem Compose), testada na JVM em SpriteMetaTest.
  */
 

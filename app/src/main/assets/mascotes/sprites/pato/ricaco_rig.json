@@ -1,0 +1,19 @@
+{"versao":1,"tam":320,"grade":4,"base":"torso","perfil":"bipede","voa":true,"andar":"balanco","amplitude":{"asa":0.45,"aceno":0.7},
+  "ossos":[
+  {"nome":"raiz","pai":null,"pivo":[165,300]},
+  {"nome":"torso","pai":"raiz","pivo":[165,290]},
+  {"nome":"cabeca","pai":"torso","pivo":[180,148]},
+  {"nome":"asaL","pai":"torso","pivo":[115,190]},
+  {"nome":"cauda1","pai":"torso","pivo":[100,235]},
+  {"nome":"coxaL","pai":"torso","pivo":[129,258]},
+  {"nome":"canelaL","pai":"coxaL","pivo":[132,272],"ponta":[121,294],"dobra":-1},
+  {"nome":"coxaP","pai":"torso","pivo":[184,258]},
+  {"nome":"canelaP","pai":"coxaP","pivo":[187,272],"ponta":[202,286],"dobra":-1}],
+ "regioes":[
+  {"osso":"cabeca","poligonos":[[[40,0],[300,0],[300,130],[240,150],[180,152],[110,152],[40,130]]],"pena":6,"rampa":[10,36]},
+  {"osso":"asaL","poligonos":[[[78,180],[125,180],[130,235],[85,240]]],"pena":5,"rampa":[8,34]},
+  {"osso":"cauda1","poligonos":[[[35,175],[90,175],[112,215],[112,258],[50,255],[35,215]]],"pena":6,"rampa":[8,30]},
+  {"osso":"coxaL","poligonos":[[[115,252],[143,252],[143,276],[115,276]]],"pena":4,"rampa":[8,22]},
+  {"osso":"canelaL","poligonos":[[[80,272],[162,272],[162,314],[80,314]]],"pena":4,"rampa":[5,14]},
+  {"osso":"coxaP","poligonos":[[[170,252],[198,252],[198,276],[170,276]]],"pena":4,"rampa":[8,22]},
+  {"osso":"canelaP","poligonos":[[[161,272],[243,272],[243,314],[161,314]]],"pena":4,"rampa":[5,14]}]}

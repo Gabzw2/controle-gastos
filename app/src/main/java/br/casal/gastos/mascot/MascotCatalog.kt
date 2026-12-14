@@ -6,12 +6,17 @@ import org.json.JSONObject
 data class MascotSkin(
     val id: String,
     val nome: String,
-    /** Identidade da skin (guardada nas preferências); era o caminho do .glb, hoje só a chave estável. */
+    /** Chave estável da skin ("<especie>_<skin>"), guardada nas preferências (aceita ainda a identidade antiga, ver [MascotPaths.chave]). */
     val arquivo: String,
     val descricao: String,
     val personalidade: String,
-    /** Pasta dos sprites HD-2D ("mascotes/hd2d/<especie>/<skin>"): tiras <clipe>.png, <clipe>_rim.png e sprite.json. */
+    /** Pasta/prefixo do puppet ("mascotes/sprites/<especie>/<skin>"): <skin>.png, _rim, _olhos, .json e _rig.json ficam em <especie>/. */
     val sprites: String,
+    /** Tema do cenário ("<especie>_<skin>"; ver [br.casal.gastos.cenario.temaDe]). */
+    val tema: String = "",
+    /** Perfil de movimento declarado no rig (informativo; o motor lê o do rig) e se a skin voa. */
+    val perfil: String = "quadrupede",
+    val voa: Boolean = false,
 )
 
 data class MascotSpecies(
@@ -21,9 +26,9 @@ data class MascotSpecies(
 )
 
 /**
- * Lê assets/mascotes/catalogo.json (contrato em MASCOTES.md). Por skin: "id", "nome", "descricao", "personalidade",
- * "sprites" (pasta dos sprites; se faltar vira "mascotes/hd2d/<especie>/<id>") e "arquivo" (identidade antiga das
- * preferências; se faltar vira "mascotes/<especie>_<id>.glb").
+ * Lê assets/mascotes/catalogo.json. Por skin: "id", "nome", "descricao", "personalidade", "sprite" (prefixo do puppet; se
+ * faltar vira "mascotes/sprites/<especie>/<id>"), "tema" (cenário; se faltar vira "<especie>_<id>"), "perfil" e "voa".
+ * A chave guardada nas preferências é "<especie>_<id>".
  */
 object MascotCatalog {
     private const val CATALOG_PATH = "mascotes/catalogo.json"
@@ -59,8 +64,8 @@ object MascotCatalog {
                     val speciesId = e.optString("id")
                     val skinId = s.optString("id")
                     if (skinId.isBlank()) continue
-                    val arquivo = s.optString("arquivo").ifBlank { MascotPaths.defaultFile(speciesId, skinId) }
-                    val sprites = s.optString("sprites").trim('/').ifBlank { MascotPaths.defaultSpritesDir(speciesId, skinId) }
+                    val arquivo = MascotPaths.chave(speciesId, skinId)
+                    val sprites = s.optString("sprite").trim('/').ifBlank { MascotPaths.defaultSpritesDir(speciesId, skinId) }
                     skins += MascotSkin(
                         id = skinId,
                         nome = s.optString("nome", skinId),
@@ -68,6 +73,9 @@ object MascotCatalog {
                         descricao = s.optString("descricao"),
                         personalidade = s.optString("personalidade"),
                         sprites = sprites,
+                        tema = s.optString("tema").ifBlank { arquivo },
+                        perfil = s.optString("perfil", "quadrupede"),
+                        voa = s.optBoolean("voa", false),
                     )
                 }
             }
@@ -85,15 +93,20 @@ object MascotCatalog {
     fun defaultSkin(catalog: List<MascotSpecies>): MascotSkin? =
         (catalog.firstOrNull { it.id == "pato" } ?: catalog.firstOrNull())?.skins?.firstOrNull()
 
+    /** A skin pela chave (ou pela identidade antiga das preferências); null se não existe mais. */
     fun findSkin(catalog: List<MascotSpecies>, file: String?): MascotSkin? {
-        if (file == null) return null
-        return catalog.asSequence().flatMap { it.skins.asSequence() }.firstOrNull { it.arquivo == file }
+        val k = MascotPaths.chave(file) ?: return null
+        return catalog.asSequence().flatMap { it.skins.asSequence() }.firstOrNull { it.arquivo == k }
     }
 
     fun findSpecies(catalog: List<MascotSpecies>, file: String?): MascotSpecies? {
-        if (file == null) return null
-        return catalog.firstOrNull { sp -> sp.skins.any { it.arquivo == file } }
+        val k = MascotPaths.chave(file) ?: return null
+        return catalog.firstOrNull { sp -> sp.skins.any { it.arquivo == k } }
     }
+
+    /** Tema do cenário da skin [file] (preferência antiga ou chave); skin desconhecida = piloto. */
+    fun temaFor(catalog: List<MascotSpecies>, file: String?): String =
+        findSkin(catalog, file)?.tema ?: br.casal.gastos.cenario.TEMA_PADRAO
 
     /** Skin escolhida (se ainda existir no catálogo) ou a padrão. */
     fun resolve(catalog: List<MascotSpecies>, file: String?): MascotSkin? =
@@ -135,7 +148,7 @@ object MascotCatalog {
         else -> "🐾"
     }
 
-    /** Deduz o id da espécie pelo nome do arquivo ("mascotes/pato_detetive.glb" -> "pato"). */
+    /** Deduz o id da espécie pela chave ("pato_detetive" -> "pato"). */
     fun speciesIdFromFile(file: String?): String? =
-        file?.substringAfterLast('/')?.substringBefore('_')?.takeIf { it.isNotBlank() }
+        MascotPaths.chave(file)?.substringBefore('_')?.takeIf { it.isNotBlank() }
 }

@@ -29,6 +29,8 @@ import br.casal.gastos.mascot.rememberReducedMotion
 fun MascotBackgroundView(
     ambiente: Ambiente,
     periodo: PeriodoDia,
+    /** Tema da skin ativa ("<especie>_<skin>"); sem cenário próprio cai no piloto. */
+    tema: String = TEMA_PADRAO,
     modifier: Modifier = Modifier,
     frente: Boolean = false,
     mundo: MundoCena? = null,
@@ -37,8 +39,8 @@ fun MascotBackgroundView(
     reduzirMovimento: Boolean = rememberReducedMotion(),
 ) {
     val context = LocalContext.current
-    val camadas by produceState<CenarioCamadas?>(initialValue = null, ambiente) {
-        value = CenarioAssets.carregar(context, ambiente)
+    val camadas by produceState<CenarioCamadas?>(initialValue = null, tema, ambiente) {
+        value = CenarioAssets.carregar(context, tema, ambiente)
     }
     var t by remember { mutableFloatStateOf(0f) }
     val cameraParada = remember { CameraCena() }
@@ -58,7 +60,7 @@ fun MascotBackgroundView(
             }
         }
     }
-    val def = CenarioCatalogo.def(ambiente)
+    val def = CenarioCatalogo.def(tema, ambiente)
     Canvas(modifier.clipToBounds()) {
         mundo?.rev // o mascote avisa a cada quadro: câmera e dragão andam juntos
         revFade

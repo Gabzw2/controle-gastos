@@ -4,7 +4,7 @@ import kotlin.random.Random
 
 /*
  * Lógica PURA (sem Android / Compose) que escolhe qual clipe do sprite HD-2D tocar a cada quadro. Cada skin traz as 13
- * tiras de quadros (assets/mascotes/hd2d/<especie>/<skin>/<clipe>.png, contrato em MASCOTES.md); o SpriteDraw desenha o
+ * tiras de quadros ((legado) mascotes/sprites/<especie>/<skin>/<clipe>.png, contrato em MASCOTES.md); o SpriteDraw desenha o
  * quadro do clipe escolhido aqui. A troca de clipe é imediata (nada de crossfade: pixel art não se mistura).
  */
 

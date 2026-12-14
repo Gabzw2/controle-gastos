@@ -135,14 +135,14 @@ fun DrawScope.drawMundo(
             plano(CenarioGeom.F_LONGE) { img(camadas.longe) }
         }
         plano(CenarioGeom.F_LONGE) {
-            vivoLonge(def.ambiente, vivo, vis(CenarioGeom.F_LONGE))
+            vivoLonge(def, vivo, vis(CenarioGeom.F_LONGE))
             def.luzes.filter { it.plano == Plano.LONGE }.forEachIndexed { i, l -> luz(l, i, tt, ciclo, luzK, reduzido) }
         }
         if (ganchoFundo != null) janela { ganchoFundo() }
         if (camadas != null) plano(CenarioGeom.F_FUNDO) { img(camadas.fundo) }
         plano(CenarioGeom.F_FUNDO) {
             val v = vis(CenarioGeom.F_FUNDO)
-            vivoFundo(def.ambiente, vivo, v)
+            vivoFundo(def, vivo, v)
             def.luzes.filter { it.plano == Plano.FUNDO }.forEachIndexed { i, l -> if (l.x in v[0]..v[1]) luz(l, i + 40, tt, ciclo, luzK, reduzido) }
             def.emissores.filter { !it.frente && it.plano == Plano.FUNDO }.forEach { particulas(it, tt, ciclo, luzK, reduzido, v) }
         }
@@ -154,7 +154,7 @@ fun DrawScope.drawMundo(
             val v = vis(CenarioGeom.F_MEIO)
             def.luzes.filter { it.plano == Plano.MEIO }.forEachIndexed { i, l -> if (l.x + l.raio >= v[0] && l.x - l.raio <= v[1]) luz(l, i + 80, tt, ciclo, luzK, reduzido) }
             def.emissores.filter { !it.frente && it.plano == Plano.MEIO }.forEach { particulas(it, tt, ciclo, luzK, reduzido, v) }
-            vivoMeio(def.ambiente, vivo, v)
+            vivoMeio(def, vivo, v)
         }
         estacoes?.meio(this, def.ambiente, camera, tt, ciclo, reduzido, periodo)
     } else {
@@ -165,7 +165,7 @@ fun DrawScope.drawMundo(
             val v = vis(CenarioGeom.F_MEIO)
             def.emissores.filter { it.frente }.forEach { particulas(it, tt, ciclo, luzK, reduzido, v) }
         }
-        janela { vivoFrente(def.ambiente, vivo) }
+        janela { vivoFrente(def, vivo) }
     }
 }
 
@@ -173,7 +173,7 @@ fun DrawScope.drawMundo(
 private fun DrawScope.luz(l: LuzCenario, idx: Int, t: Float, ciclo: Float, luzK: Float, reduzido: Boolean) {
     val h = hash(idx, 7) + hash((l.x * 10f).toInt(), 3)
     val f = if (reduzido) 0.85f else when (l.tipo) {
-        TipoLuz.CHAMA -> 0.78f + 0.14f * sen(voltas(6.5f, ciclo) * t / ciclo + h) + 0.08f * sen(voltas(11f, ciclo) * t / ciclo + h * 2.3f)
+        TipoLuz.CHAMA, TipoLuz.CHAMA_COR -> 0.78f + 0.14f * sen(voltas(6.5f, ciclo) * t / ciclo + h) + 0.08f * sen(voltas(11f, ciclo) * t / ciclo + h * 2.3f)
         TipoLuz.PULSO -> 0.8f + 0.2f * sen(voltas(0.35f, ciclo) * t / ciclo + h)
         TipoLuz.BRASA -> 0.74f + 0.16f * sen(voltas(2.3f, ciclo) * t / ciclo + h) + 0.1f * sen(voltas(5.9f, ciclo) * t / ciclo + h * 3.1f)
         TipoLuz.SOL -> 0.93f + 0.07f * sen(voltas(0.15f, ciclo) * t / ciclo + h)
@@ -189,6 +189,8 @@ private fun DrawScope.luz(l: LuzCenario, idx: Int, t: Float, ciclo: Float, luzK:
     )
     if (l.tipo == TipoLuz.CHAMA) {
         chamaViva(VCtx(t, ciclo, luzK, reduzido), l.x, l.y + 1.5f, 6.5f + l.raio * 0.05f, 4.4f, h * 7f, 0.9f)
+    } else if (l.tipo == TipoLuz.CHAMA_COR) {
+        chamaViva(VCtx(t, ciclo, luzK, reduzido), l.x, l.y + 1.5f, 6.5f + l.raio * 0.05f, 4.4f, h * 7f, 0.9f, cor = l.cor, miolo = Color.White)
     }
 }
 

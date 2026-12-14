@@ -568,13 +568,17 @@ internal object PuppetFx {
      * estado, não o relógio livre). Fica parada no mundo, então anda para trás em relação ao corpo na velocidade do chão.
      */
     private fun DrawScope.dust(c: PuppetFxCtx) {
-        val half = PuppetGait.WALK_T / 2f
+        val pf = c.rig.skin?.perfil ?: PuppetPerfil.QUADRUPEDE
+        if (pf.id == PuppetPerfil.SERPENTE_ID) return
+        if (pf.isHop) { hopDust(c, pf); return }
+        val half = pf.walkT / 2f
         val k = floor(c.t / half).toInt()
         val tau = c.t - k * half
         val s = tau / 0.55f
         if (s !in 0f..1f) return
-        val rest = if (k % 2 == 0) c.rig.skin?.footRest(0) else c.rig.skin?.footRest(2)
-        val fx0 = (rest?.first ?: (c.cx + 0.1f * c.w)) + PuppetGait.STRIDE * 0.5f - PuppetGait.walkSpeed() * tau
+        val slot = if (pf.id == PuppetPerfil.BIPEDE_ID) k % 2 else if (k % 2 == 0) 0 else 2
+        val rest = c.rig.skin?.takeIf { it.hasLeg(slot) }?.footRest(slot)
+        val fx0 = (rest?.first ?: (c.cx + 0.1f * c.w)) + pf.stride * 0.5f - pf.walkSpeed * tau
         val p = c.free(fx0, c.peY - 0.012f * c.h - 0.04f * c.h * s)
         val r = (0.018f + 0.030f * s) * c.h * c.u
         drawCircle(Color(0xFFD9CFC6).copy(alpha = 0.5f * (1f - s)), r, p)
@@ -582,17 +586,50 @@ internal object PuppetFx {
     }
 
     /**
+     * Pulinhos (sentado, coruja, slime): poeira no pouso (o slime deixa uma poça do tom dele e um fio que seca). O pouso
+     * fica PARADO no mundo, então anda para trás em relação ao corpo na velocidade média; periódico no ciclo.
+     */
+    private fun DrawScope.hopDust(c: PuppetFxCtx, pf: PuppetPerfil) {
+        val th = pf.walkT / pf.hops
+        val k = floor(c.t / th).toInt()
+        val ul = pf.hopPre + pf.hopAir
+        val slime = pf.id == PuppetPerfil.SLIME_ID
+        val reach = if (slime) 0.9f else 0.55f
+        // o pouso deste pulo e o do anterior (a poça ainda está secando)
+        for (j in 0..1) {
+            val tau = c.t - (k - j) * th - ul * th
+            val s = tau / reach
+            if (s !in 0f..1f) continue
+            val x = c.cx + pf.stride * (1f - ul) - pf.walkSpeed * tau
+            val p = c.free(x, c.peY - 0.006f * c.h)
+            val a = (1f - s)
+            if (slime) {
+                val col = c.accent
+                val rw = (0.050f + 0.045f * min(1f, s * 4f)) * c.h * c.u
+                drawOval(col.copy(alpha = 0.30f * a), Offset(p.x - rw, p.y - rw * 0.22f), Size(rw * 2f, rw * 0.44f))
+                drawOval(Color.White.copy(alpha = 0.22f * a), Offset(p.x - rw * 0.55f, p.y - rw * 0.16f), Size(rw * 0.9f, rw * 0.18f))
+            } else {
+                val r = (0.014f + 0.026f * s) * c.h * c.u
+                val q = Offset(p.x, p.y - 0.03f * c.h * c.u * s)
+                drawCircle(Color(0xFFD9CFC6).copy(alpha = 0.45f * a), r, q)
+                drawCircle(Color(0xFFD9CFC6).copy(alpha = 0.30f * a), r * 0.7f, Offset(q.x - c.front * r * 0.9f, q.y - r * 0.2f))
+            }
+        }
+    }
+
+    /**
      * Rastros de vento do voo, ATRÁS do corpo (nunca cruzam o rosto): fios finos que passam para trás na velocidade do
      * cenário, em alturas e comprimentos variados; periódicos no ciclo do voo (a distância do ciclo é múltipla do período).
      */
     private fun DrawScope.windStreaks(c: PuppetFxCtx) {
-        val period = PuppetGait.flyTravel()
+        val pf = c.rig.skin?.perfil ?: PuppetPerfil.QUADRUPEDE
+        val period = pf.flyTravel
         val n = if (c.compact) 4 else 7
         for (i in 0 until n) {
             val y = c.peY - (0.10f + 0.80f * hs(i, 41)) * c.h
             val len = (0.16f + 0.20f * hs(i, 42)) * c.w
             val x0 = hs(i, 43) * period
-            val pos = ((x0 - PuppetGait.FLY_SPEED * c.t) % period + period) % period   // 0..period, anda para trás
+            val pos = ((x0 - pf.flySpeed * c.t) % period + period) % period   // 0..period, anda para trás
             val ax = c.cx + c.w * 0.75f - pos                                           // 1:1 com o cenário, da frente para trás
             val a = 0.16f * sin(PI.toFloat() * (pos / period))
             val p0 = c.free(ax, y)

@@ -2,6 +2,7 @@ package br.casal.gastos.cenario
 
 import br.casal.gastos.mascot.MascotClipNames
 import br.casal.gastos.mascot.PuppetGait
+import br.casal.gastos.mascot.PuppetPerfil
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -18,13 +19,19 @@ import kotlin.math.floor
  * VOAR: avança em x a [VOO_VEL] e sobe/desce em arco (planeio) entre [ALT_VOO_MIN] e [altVooMax]; decola e pousa suave.
  * Outros estados: fica onde está (a altitude desce a 0).
  */
-class Locomocao(x0: Float = Mundo.X_CENTRO, esquerda0: Boolean = false) {
+class Locomocao(x0: Float = Mundo.X_CENTRO, esquerda0: Boolean = false, perfil0: PuppetPerfil = PuppetPerfil.QUADRUPEDE) {
+    /**
+     * Perfil de movimento da skin: a velocidade do andar é a do perfil ([PuppetPerfil.walkSpeed], em px de arte), o voo usa a
+     * elevação do perfil e a serpente fica sempre flutuando a [PuppetPerfil.hoverAlt] (altitude de mundo).
+     */
+    var perfil: PuppetPerfil = perfil0
+
     /** x dos pés no mundo. */
     var x: Float = x0.coerceIn(Mundo.X_MIN, Mundo.X_MAX)
         private set
 
     /** Elevação do dragão sobre o chão (px de MUNDO), SEM contar a elevação do ciclo de voo da pose. */
-    var altitude = 0f
+    var altitude = perfil0.hoverAlt
         private set
 
     /** Olhando para a esquerda (e andando para a esquerda, se estiver em movimento). */
@@ -57,7 +64,7 @@ class Locomocao(x0: Float = Mundo.X_CENTRO, esquerda0: Boolean = false) {
         velX = 0f
         emMovimento = false
         if (!reduzido && (estado == MascotClipNames.WALK || estado == MascotClipNames.FLY)) {
-            val vel = (if (estado == MascotClipNames.WALK) velAndar() else VOO_VEL) * fator.coerceIn(0f, 1f)
+            val vel = (if (estado == MascotClipNames.WALK) velAndar(perfil) else VOO_VEL) * fator.coerceIn(0f, 1f)
             val da = dAnim.coerceIn(0f, 0.2f)
             // pontas: encosta, vira e segue no sentido oposto (o resto do passo vai para o lado novo)
             var passo = vel * da
@@ -75,10 +82,11 @@ class Locomocao(x0: Float = Mundo.X_CENTRO, esquerda0: Boolean = false) {
             if (estado == MascotClipNames.FLY) tVoo += da
         }
         // altitude: perfil de planeio em voo; volta ao chão com suavização nos outros estados
-        val alvoAlt = if (!reduzido && estado == MascotClipNames.FLY) altitudeVoo(tVoo) else 0f
+        val alvoAlt = if (!reduzido && estado == MascotClipNames.FLY) altitudeVoo(tVoo, perfil) else perfil.hoverAlt
         val k = 1f - exp(-(if (alvoAlt > altitude) 2.2f else 3.2f) * d)
         altitude += (alvoAlt - altitude) * k
         if (altitude < 0.01f && alvoAlt == 0f) altitude = 0f
+        else if (alvoAlt > 0f && estado != MascotClipNames.FLY && kotlin.math.abs(altitude - alvoAlt) < 0.01f) altitude = alvoAlt
         return virou
     }
 
@@ -91,6 +99,7 @@ class Locomocao(x0: Float = Mundo.X_CENTRO, esquerda0: Boolean = false) {
     companion object {
         /** Velocidade do corpo no andar (px de mundo/s) = velocidade do pé de apoio. */
         fun velAndar(): Float = PuppetGait.walkSpeed() * CenarioGeom.ESCALA_SPRITE
+        fun velAndar(p: PuppetPerfil): Float = p.walkSpeed * CenarioGeom.ESCALA_SPRITE
 
         /** Velocidade horizontal do voo (px de mundo/s): ida e volta na faixa andável = 16 s = 2 arcos de [VOO_ARCO_S] (percurso periódico). */
         const val VOO_VEL = 104f
@@ -105,11 +114,17 @@ class Locomocao(x0: Float = Mundo.X_CENTRO, esquerda0: Boolean = false) {
         val altVooMax: Float
             get() = Mundo.Y_CHAO - Mundo.Y_VOO_MIN - PuppetGait.FLY_LIFT_MAX * CenarioGeom.ESCALA_SPRITE
 
+        /** Altitude máxima do arco para o perfil [p] (pés com a elevação máxima do ciclo de voo do perfil chegam a Y_VOO_MIN). */
+        fun altVooMax(p: PuppetPerfil): Float = Mundo.Y_CHAO - Mundo.Y_VOO_MIN - p.flyLiftMax * CenarioGeom.ESCALA_SPRITE
+
         /** Altitude alvo do arco de voo em [t] s desde a decolagem (começa e termina no meio; sobe de início). */
-        fun altitudeVoo(t: Float): Float {
+        fun altitudeVoo(t: Float): Float = altitudeVoo(t, PuppetPerfil.QUADRUPEDE)
+
+        fun altitudeVoo(t: Float, p: PuppetPerfil): Float {
             val u = t / VOO_ARCO_S
             val s = 0.5f - 0.5f * cos(2f * PI.toFloat() * u)
-            return ALT_VOO_MIN + (altVooMax - ALT_VOO_MIN) * s
+            val minimo = maxOf(ALT_VOO_MIN, p.hoverAlt)
+            return minimo + (maxOf(altVooMax(p), minimo) - minimo) * s
         }
 
         /**

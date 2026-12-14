@@ -125,9 +125,11 @@ fun luzCena(
     ambiente: Ambiente, periodo: PeriodoDia, t: Float, ciclo: Float = CENARIO_CICLO_S, reduzido: Boolean = false,
     /** Onde o dragão está no mundo: com isto a luz varia com as fontes do ambiente (janela, sol, braseiro, lareira, tochas). */
     pos: PosicaoNoMundo? = null,
+    /** Tema da skin ("<especie>_<skin>"): as fontes de luz vêm do cenário dele. Desconhecido = piloto. */
+    tema: String = TEMA_PADRAO,
 ): LuzCena {
     val base = luzCenaBase(ambiente, periodo, t, ciclo, reduzido)
-    return if (pos == null) base else luzCenaNoMundo(base, ambiente, periodo, t, ciclo, reduzido, pos)
+    return if (pos == null) base else luzCenaNoMundo(base, ambiente, periodo, t, ciclo, reduzido, pos, tema)
 }
 
 /** Posição do dragão para a luz: [x] dos pés no mundo, [altitude] (px de mundo, 0 = no chão) e [camX] (câmera, para as fontes das camadas lentas). */
@@ -228,8 +230,8 @@ private fun suave(x: Float): Float { val k = x.coerceIn(0f, 1f); return k * k * 
  * comprimento (fonte rasante = sombra longa; fonte atrás = curta). Longe de qualquer fonte volta ao perfil do ambiente.
  * Voar afasta o dragão das fontes do chão (e o sol, mais alto, perde menos).
  */
-private fun luzCenaNoMundo(base: LuzCena, ambiente: Ambiente, periodo: PeriodoDia, t: Float, ciclo: Float, reduzido: Boolean, pos: PosicaoNoMundo): LuzCena {
-    val def = CenarioCatalogo.def(ambiente)
+private fun luzCenaNoMundo(base: LuzCena, ambiente: Ambiente, periodo: PeriodoDia, t: Float, ciclo: Float, reduzido: Boolean, pos: PosicaoNoMundo, tema: String): LuzCena {
+    val def = CenarioCatalogo.def(tema, ambiente)
     val ctx = VCtx(if (reduzido) ciclo * 0.37f else t, ciclo, CenarioCatalogo.tinta(periodo).luzK, reduzido)
     val noite = periodo == PeriodoDia.NOITE
     val solarK = LuzCenaCatalogo.solarPeriodo(periodo)

@@ -1,0 +1,422 @@
+{
+ "tema": "coruja_neve",
+ "ambientes": {
+  "trabalho": {
+   "luzes": [
+    {
+     "x": 190.0,
+     "y": 318.0,
+     "raio": 46.800000000000004,
+     "cor": "#58D8FF",
+     "forca": 0.3,
+     "tipo": "PULSO",
+     "plano": "MEIO"
+    },
+    {
+     "x": 900.0,
+     "y": 338.0,
+     "raio": 34.0,
+     "cor": "#9AD8FF",
+     "forca": 0.55,
+     "tipo": "CHAMA",
+     "plano": "MEIO"
+    }
+   ],
+   "fontes": [
+    {
+     "x": 190.0,
+     "y": 318.0,
+     "cor": "#58D8FF",
+     "forca": 0.33,
+     "raio": 257.40000000000003,
+     "prof": 30.0,
+     "tremor": 0.15,
+     "solar": false,
+     "plano": "MEIO"
+    },
+    {
+     "x": 900.0,
+     "y": 338.0,
+     "cor": "#9AD8FF",
+     "forca": 0.5225,
+     "raio": 221.0,
+     "prof": 20.0,
+     "tremor": 0.8,
+     "solar": false,
+     "plano": "MEIO"
+    }
+   ],
+   "emissores": [
+    {
+     "tipo": "BRASA",
+     "n": 8,
+     "x0": 880,
+     "y0": 320,
+     "x1": 930,
+     "y1": 360,
+     "cor": "#FFB060",
+     "cor2": "#FF6A1C",
+     "tam": 1.2,
+     "periodo": 4,
+     "frente": false,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    }
+   ],
+   "vivos": [
+    {
+     "tipo": "NEVE",
+     "plano": "FUNDO",
+     "x": 400,
+     "y": 60,
+     "a": 340,
+     "b": 220,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "n": 26,
+     "alfa": 0.7,
+     "seed": 3,
+     "periodo": 8,
+     "frente": false,
+     "plus": false
+    },
+    {
+     "tipo": "NUVENS",
+     "plano": "LONGE",
+     "x": 0,
+     "y": 60,
+     "a": 512,
+     "b": 100,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "n": 2,
+     "alfa": 0.6,
+     "seed": 4,
+     "periodo": 60,
+     "frente": false,
+     "plus": false
+    }
+   ],
+   "reserva": [
+    "#08121E",
+    "#2A4A6A"
+   ],
+   "luz": {
+    "cor": "#FFD890",
+    "sombra": "#1A1008"
+   }
+  },
+  "lazer": {
+   "luzes": [],
+   "fontes": [],
+   "emissores": [
+    {
+     "tipo": "VENTO",
+     "n": 14,
+     "x0": 0,
+     "y0": 200,
+     "x1": 1024,
+     "y1": 380,
+     "cor": "#E8F4FF",
+     "cor2": "#E8F4FF",
+     "tam": 1.4,
+     "periodo": 8,
+     "frente": true,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    },
+    {
+     "tipo": "BRILHO",
+     "n": 18,
+     "x0": 0,
+     "y0": 300,
+     "x1": 1024,
+     "y1": 390,
+     "cor": "#9AD8FF",
+     "cor2": "#9AD8FF",
+     "tam": 1.3,
+     "periodo": 6,
+     "frente": false,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    }
+   ],
+   "vivos": [
+    {
+     "tipo": "ESTRELAS",
+     "plano": "LONGE",
+     "x": 0,
+     "y": 0,
+     "a": 512,
+     "b": 300,
+     "cor": "#DFE8FF",
+     "cor2": "#DFE8FF",
+     "n": 28,
+     "alfa": 0.9,
+     "seed": 5,
+     "periodo": 6.0,
+     "frente": false,
+     "plus": false
+    },
+    {
+     "tipo": "NEVE",
+     "plano": "LONGE",
+     "x": 0,
+     "y": 0,
+     "a": 512,
+     "b": 420,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "n": 34,
+     "alfa": 0.8,
+     "seed": 6,
+     "periodo": 9,
+     "frente": false,
+     "plus": false
+    },
+    {
+     "tipo": "COMETA",
+     "plano": "LONGE",
+     "x": 220,
+     "y": 30,
+     "a": 220,
+     "b": 80,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "n": 1,
+     "alfa": 0.9,
+     "seed": 3,
+     "periodo": 14,
+     "frente": false,
+     "plus": false
+    }
+   ],
+   "reserva": [
+    "#08121E",
+    "#2A4A6A"
+   ],
+   "luz": {
+    "cor": "#9AD8FF",
+    "sombra": "#08121E"
+   }
+  },
+  "casa": {
+   "luzes": [
+    {
+     "x": 470.0,
+     "y": 336.0,
+     "raio": 34.0,
+     "cor": "#9AD8FF",
+     "forca": 0.55,
+     "tipo": "CHAMA",
+     "plano": "MEIO"
+    }
+   ],
+   "fontes": [
+    {
+     "x": 470.0,
+     "y": 336.0,
+     "cor": "#9AD8FF",
+     "forca": 0.5225,
+     "raio": 221.0,
+     "prof": 20.0,
+     "tremor": 0.8,
+     "solar": false,
+     "plano": "MEIO"
+    }
+   ],
+   "emissores": [
+    {
+     "tipo": "BRASA",
+     "n": 10,
+     "x0": 450,
+     "y0": 330,
+     "x1": 500,
+     "y1": 365,
+     "cor": "#FFB060",
+     "cor2": "#FF6A1C",
+     "tam": 1.2,
+     "periodo": 4,
+     "frente": false,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    }
+   ],
+   "vivos": [
+    {
+     "tipo": "CHAMA",
+     "plano": "MEIO",
+     "x": 458,
+     "y": 336,
+     "a": 24,
+     "b": 28,
+     "cor": "#FFB060",
+     "cor2": "#FF6A1C",
+     "n": 1,
+     "alfa": 0.9,
+     "seed": 3,
+     "periodo": 6.0,
+     "frente": false,
+     "plus": false
+    },
+    {
+     "tipo": "ESTRELAS",
+     "plano": "FUNDO",
+     "x": 490,
+     "y": 80,
+     "a": 140,
+     "b": 140,
+     "cor": "#DFE8FF",
+     "cor2": "#DFE8FF",
+     "n": 10,
+     "alfa": 0.9,
+     "seed": 4,
+     "periodo": 6.0,
+     "frente": false,
+     "plus": false
+    }
+   ],
+   "reserva": [
+    "#08121E",
+    "#2A4A6A"
+   ],
+   "luz": {
+    "cor": "#FFC080",
+    "sombra": "#1A2A40"
+   }
+  },
+  "comer": {
+   "luzes": [
+    {
+     "x": 656.8,
+     "y": 303.0,
+     "raio": 60.0,
+     "cor": "#FFCF70",
+     "forca": 0.45,
+     "tipo": "PULSO",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 440.0,
+     "y": 368.0,
+     "raio": 56.0,
+     "cor": "#FFB060",
+     "forca": 0.8,
+     "tipo": "BRASA",
+     "plano": "MEIO"
+    }
+   ],
+   "fontes": [
+    {
+     "x": 656.8,
+     "y": 303.0,
+     "cor": "#FFCF70",
+     "forca": 0.49500000000000005,
+     "raio": 330.0,
+     "prof": 40.0,
+     "tremor": 0.3,
+     "solar": false,
+     "plano": "FUNDO"
+    },
+    {
+     "x": 440.0,
+     "y": 368.0,
+     "cor": "#FFB060",
+     "forca": 0.9,
+     "raio": 392.0,
+     "prof": 15.0,
+     "tremor": 0.9,
+     "solar": false,
+     "plano": "MEIO"
+    }
+   ],
+   "emissores": [
+    {
+     "tipo": "BRASA",
+     "n": 14,
+     "x0": 410,
+     "y0": 300,
+     "x1": 480,
+     "y1": 370,
+     "cor": "#FFB060",
+     "cor2": "#FF6A1C",
+     "tam": 1.3,
+     "periodo": 4,
+     "frente": false,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    },
+    {
+     "tipo": "FAISCA",
+     "n": 10,
+     "x0": 410,
+     "y0": 280,
+     "x1": 480,
+     "y1": 360,
+     "cor": "#FFD890",
+     "cor2": "#FF8A30",
+     "tam": 1.1,
+     "periodo": 3,
+     "frente": false,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    }
+   ],
+   "vivos": [
+    {
+     "tipo": "NEVE",
+     "plano": "LONGE",
+     "x": 0,
+     "y": 0,
+     "a": 512,
+     "b": 420,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "n": 30,
+     "alfa": 0.8,
+     "seed": 8,
+     "periodo": 9,
+     "frente": false,
+     "plus": false
+    },
+    {
+     "tipo": "ESTRELAS",
+     "plano": "LONGE",
+     "x": 0,
+     "y": 0,
+     "a": 512,
+     "b": 300,
+     "cor": "#DFE8FF",
+     "cor2": "#DFE8FF",
+     "n": 26,
+     "alfa": 0.9,
+     "seed": 9,
+     "periodo": 6.0,
+     "frente": false,
+     "plus": false
+    }
+   ],
+   "reserva": [
+    "#08121E",
+    "#2A4A6A"
+   ],
+   "luz": {
+    "cor": "#FFB878",
+    "sombra": "#08121E"
+   }
+  }
+ },
+ "nome": "Coruja das Neves",
+ "paleta": [
+  "#6A7A8A",
+  "#C8D8E8",
+  "#E8F0FA",
+  "#6A4A32",
+  "#A8B8C8",
+  "#E8C060",
+  "#FFD890",
+  "#9AD8FF",
+  "#2A5A8A",
+  "#C8D8EC"
+ ]
+}

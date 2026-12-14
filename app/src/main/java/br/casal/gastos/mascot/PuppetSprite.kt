@@ -73,7 +73,7 @@ object PuppetPaths {
     fun rig(species: String, skin: String) = "$ROOT/$species/${skin}_rig.json"
 
     /**
-     * (espécie, skin) a partir da pasta do player antigo ("mascotes/hd2d/<especie>/<skin>"): os dois últimos segmentos.
+     * (espécie, skin) a partir da pasta ("mascotes/sprites/<especie>/<skin>"): os dois últimos segmentos.
      * Null se não houver dois segmentos.
      */
     fun speciesAndSkin(dir: String?): Pair<String, String>? {
@@ -118,7 +118,7 @@ class PuppetSprite(
             val eyes = if (meta.olhos != null) files.loadImage(PuppetPaths.eyes(species, skin)) else null
             val (lid, eyeCol) = runCatching { sampleColors(meta, body, eyes) }
                 .getOrDefault(Color(0xFF3A3A48) to Color(0xFF8FE8FF))
-            val rig = files.readText(PuppetPaths.rig(species, skin))?.let { PuppetSkin.parse(it) }
+            val rig = files.readText(PuppetPaths.rig(species, skin))?.let { PuppetSkin.parse(it, species) }
             return PuppetSprite(species, skin, meta, body, rim, eyes, lid, eyeCol, rig)
         }
 

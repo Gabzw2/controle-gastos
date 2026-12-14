@@ -23,7 +23,7 @@ class UserPrefs(context: Context) {
             else prefs.edit().putString(KEY_HOUSEHOLD, value).apply()
         }
 
-    /** Identidade da skin do mascote escolhido (ex.: "mascotes/pato_detetive.glb", a chave "arquivo" do catálogo); null = padrão. */
+    /** Chave da skin do mascote escolhido (ex.: "pato_detetive" = "<especie>_<skin>"; valores antigos como "mascotes/pato_detetive.<ext>" ainda são entendidos); skin inexistente ou null = padrão. */
     var mascotFile: String?
         get() = prefs.getString(KEY_MASCOT, null)
         set(value) {

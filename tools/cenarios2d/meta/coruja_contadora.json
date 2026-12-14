@@ -1,0 +1,377 @@
+{
+ "tema": "coruja_contadora",
+ "ambientes": {
+  "trabalho": {
+   "luzes": [
+    {
+     "x": 740.0,
+     "y": 312.0,
+     "raio": 52.0,
+     "cor": "#58D8FF",
+     "forca": 0.3,
+     "tipo": "PULSO",
+     "plano": "MEIO"
+    }
+   ],
+   "fontes": [
+    {
+     "x": 740.0,
+     "y": 312.0,
+     "cor": "#58D8FF",
+     "forca": 0.33,
+     "raio": 286.0,
+     "prof": 30.0,
+     "tremor": 0.15,
+     "solar": false,
+     "plano": "MEIO"
+    }
+   ],
+   "emissores": [
+    {
+     "tipo": "BRILHO",
+     "n": 16,
+     "x0": 0,
+     "y0": 60,
+     "x1": 1024,
+     "y1": 370,
+     "cor": "#CFE8FF",
+     "cor2": "#CFE8FF",
+     "tam": 1.2,
+     "periodo": 7,
+     "frente": false,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    }
+   ],
+   "vivos": [
+    {
+     "tipo": "NUVENS",
+     "plano": "LONGE",
+     "x": 0,
+     "y": 60,
+     "a": 512,
+     "b": 100,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "n": 2,
+     "alfa": 0.6,
+     "seed": 4,
+     "periodo": 60,
+     "frente": false,
+     "plus": false
+    }
+   ],
+   "reserva": [
+    "#0C1620",
+    "#2A3A4A"
+   ],
+   "luz": {
+    "cor": "#CFE8FF",
+    "sombra": "#0C1620"
+   }
+  },
+  "lazer": {
+   "luzes": [
+    {
+     "x": 578.0,
+     "y": 234.0,
+     "raio": 80.0,
+     "cor": "#FFD890",
+     "forca": 0.5,
+     "tipo": "PULSO",
+     "plano": "MEIO"
+    }
+   ],
+   "fontes": [
+    {
+     "x": 578.0,
+     "y": 234.0,
+     "cor": "#FFD890",
+     "forca": 0.55,
+     "raio": 440.0,
+     "prof": 50.0,
+     "tremor": 0.15,
+     "solar": false,
+     "plano": "MEIO"
+    }
+   ],
+   "emissores": [
+    {
+     "tipo": "VAPOR",
+     "n": 6,
+     "x0": 150,
+     "y0": 300,
+     "x1": 360,
+     "y1": 340,
+     "cor": "#FFF0D8",
+     "cor2": "#FFF0D8",
+     "tam": 1.6,
+     "periodo": 5,
+     "frente": false,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    },
+    {
+     "tipo": "VAGALUME",
+     "n": 8,
+     "x0": 24,
+     "y0": 200,
+     "x1": 1000,
+     "y1": 390,
+     "cor": "#FFE8A0",
+     "cor2": "#FFB060",
+     "tam": 1.3,
+     "periodo": 12,
+     "frente": false,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    }
+   ],
+   "vivos": [
+    {
+     "tipo": "PASSAROS",
+     "plano": "LONGE",
+     "x": 0,
+     "y": 80,
+     "a": 3.0,
+     "b": 100,
+     "cor": "#2A2A3A",
+     "cor2": "#2A2A3A",
+     "n": 4,
+     "alfa": 1.0,
+     "seed": 5,
+     "periodo": 6.0,
+     "frente": false,
+     "plus": false
+    },
+    {
+     "tipo": "NUVENS",
+     "plano": "LONGE",
+     "x": 0,
+     "y": 60,
+     "a": 512,
+     "b": 100,
+     "cor": "#F8C8A0",
+     "cor2": "#F8C8A0",
+     "n": 2,
+     "alfa": 0.5,
+     "seed": 5,
+     "periodo": 50,
+     "frente": false,
+     "plus": false
+    }
+   ],
+   "reserva": [
+    "#0C1620",
+    "#2A3A4A"
+   ],
+   "luz": {
+    "cor": "#FFB878",
+    "sombra": "#2A2040"
+   }
+  },
+  "casa": {
+   "luzes": [
+    {
+     "x": 130.0,
+     "y": 334.0,
+     "raio": 84.0,
+     "cor": "#FFD890",
+     "forca": 0.45,
+     "tipo": "PULSO",
+     "plano": "MEIO"
+    },
+    {
+     "x": 590.0,
+     "y": 316.0,
+     "raio": 44.2,
+     "cor": "#58D8FF",
+     "forca": 0.3,
+     "tipo": "PULSO",
+     "plano": "MEIO"
+    }
+   ],
+   "fontes": [
+    {
+     "x": 130.0,
+     "y": 334.0,
+     "cor": "#FFD890",
+     "forca": 0.49500000000000005,
+     "raio": 462.0,
+     "prof": 40.0,
+     "tremor": 0.1,
+     "solar": false,
+     "plano": "MEIO"
+    },
+    {
+     "x": 590.0,
+     "y": 316.0,
+     "cor": "#58D8FF",
+     "forca": 0.33,
+     "raio": 243.10000000000002,
+     "prof": 30.0,
+     "tremor": 0.15,
+     "solar": false,
+     "plano": "MEIO"
+    }
+   ],
+   "emissores": [
+    {
+     "tipo": "BRILHO",
+     "n": 14,
+     "x0": 0,
+     "y0": 60,
+     "x1": 1024,
+     "y1": 370,
+     "cor": "#FFF0D0",
+     "cor2": "#FFF0D0",
+     "tam": 1.2,
+     "periodo": 7,
+     "frente": false,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    }
+   ],
+   "vivos": [
+    {
+     "tipo": "FEIXE",
+     "plano": "FUNDO",
+     "x": 440,
+     "y": 40,
+     "a": 200,
+     "b": 300,
+     "cor": "#FFF0C0",
+     "cor2": "#FFF0C0",
+     "n": 1,
+     "alfa": 0.2,
+     "seed": 3,
+     "periodo": 6.0,
+     "frente": false,
+     "plus": false
+    },
+    {
+     "tipo": "NUVENS",
+     "plano": "LONGE",
+     "x": 0,
+     "y": 60,
+     "a": 512,
+     "b": 100,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "n": 2,
+     "alfa": 0.6,
+     "seed": 6,
+     "periodo": 60,
+     "frente": false,
+     "plus": false
+    }
+   ],
+   "reserva": [
+    "#0C1620",
+    "#2A3A4A"
+   ],
+   "luz": {
+    "cor": "#FFF0D0",
+    "sombra": "#1A2030"
+   }
+  },
+  "comer": {
+   "luzes": [
+    {
+     "x": 86.0,
+     "y": 316.0,
+     "raio": 84.0,
+     "cor": "#BFE8FF",
+     "forca": 0.3,
+     "tipo": "PULSO",
+     "plano": "MEIO"
+    }
+   ],
+   "fontes": [
+    {
+     "x": 86.0,
+     "y": 316.0,
+     "cor": "#BFE8FF",
+     "forca": 0.33,
+     "raio": 462.0,
+     "prof": 40.0,
+     "tremor": 0.2,
+     "solar": false,
+     "plano": "MEIO"
+    }
+   ],
+   "emissores": [
+    {
+     "tipo": "VAPOR",
+     "n": 6,
+     "x0": 290,
+     "y0": 300,
+     "x1": 400,
+     "y1": 340,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "tam": 1.5,
+     "periodo": 5,
+     "frente": false,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    }
+   ],
+   "vivos": [
+    {
+     "tipo": "COLUNA",
+     "plano": "MEIO",
+     "x": 360,
+     "y": 330,
+     "a": 40,
+     "b": 8,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "n": 3,
+     "alfa": 0.14,
+     "seed": 7,
+     "periodo": 5,
+     "frente": false,
+     "plus": false
+    },
+    {
+     "tipo": "NUVENS",
+     "plano": "LONGE",
+     "x": 0,
+     "y": 60,
+     "a": 512,
+     "b": 100,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "n": 2,
+     "alfa": 0.6,
+     "seed": 8,
+     "periodo": 60,
+     "frente": false,
+     "plus": false
+    }
+   ],
+   "reserva": [
+    "#0C1620",
+    "#2A3A4A"
+   ],
+   "luz": {
+    "cor": "#E8F4FF",
+    "sombra": "#102018"
+   }
+  }
+ },
+ "nome": "Coruja Contadora",
+ "paleta": [
+  "#5A6A7A",
+  "#9AAABB",
+  "#6A7A88",
+  "#6A5038",
+  "#AAB4C0",
+  "#D8B858",
+  "#CFE8FF",
+  "#FFE8A0",
+  "#2A4A6A",
+  "#1A2A3A"
+ ]
+}

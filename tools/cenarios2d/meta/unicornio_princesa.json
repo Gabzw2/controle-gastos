@@ -1,0 +1,625 @@
+{
+ "tema": "unicornio_princesa",
+ "ambientes": {
+  "trabalho": {
+   "luzes": [
+    {
+     "x": 172.0,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 184.0,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 196.0,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 208.0,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 562.0,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 574.0,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 586.0,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 598.0,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 800.0,
+     "y": 326.0,
+     "raio": 40.0,
+     "cor": "#FFF0D0",
+     "forca": 0.3,
+     "tipo": "PULSO",
+     "plano": "MEIO"
+    },
+    {
+     "x": 260.0,
+     "y": 326.0,
+     "raio": 48.0,
+     "cor": "#FF90C0",
+     "forca": 0.55,
+     "tipo": "PULSO",
+     "plano": "MEIO"
+    },
+    {
+     "x": 970.0,
+     "y": 320.0,
+     "raio": 44.0,
+     "cor": "#FF90C0",
+     "forca": 0.7,
+     "tipo": "PULSO",
+     "plano": "MEIO"
+    }
+   ],
+   "fontes": [
+    {
+     "x": 800.0,
+     "y": 326.0,
+     "cor": "#FFF0D0",
+     "forca": 0.24,
+     "raio": 220.0,
+     "prof": 30.0,
+     "tremor": 0.3,
+     "solar": false,
+     "plano": "MEIO"
+    },
+    {
+     "x": 260.0,
+     "y": 326.0,
+     "cor": "#FF90C0",
+     "forca": 0.6050000000000001,
+     "raio": 264.0,
+     "prof": 30.0,
+     "tremor": 0.3,
+     "solar": false,
+     "plano": "MEIO"
+    },
+    {
+     "x": 970.0,
+     "y": 320.0,
+     "cor": "#FF90C0",
+     "forca": 0.77,
+     "raio": 242.0,
+     "prof": 30.0,
+     "tremor": 0.3,
+     "solar": false,
+     "plano": "MEIO"
+    }
+   ],
+   "emissores": [
+    {
+     "tipo": "BRILHO",
+     "n": 24,
+     "x0": 0,
+     "y0": 60,
+     "x1": 1024,
+     "y1": 380,
+     "cor": "#FFF0D0",
+     "cor2": "#FFD0E8",
+     "tam": 1.5,
+     "periodo": 6,
+     "frente": false,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    }
+   ],
+   "vivos": [
+    {
+     "tipo": "FEIXE",
+     "plano": "FUNDO",
+     "x": 60,
+     "y": 60,
+     "a": 100,
+     "b": 280,
+     "cor": "#FFF0C0",
+     "cor2": "#FFF0C0",
+     "n": 1,
+     "alfa": 0.18,
+     "seed": 2,
+     "periodo": 6.0,
+     "frente": false,
+     "plus": false
+    },
+    {
+     "tipo": "FEIXE",
+     "plano": "FUNDO",
+     "x": 560,
+     "y": 60,
+     "a": 100,
+     "b": 280,
+     "cor": "#FFF0C0",
+     "cor2": "#FFF0C0",
+     "n": 1,
+     "alfa": 0.18,
+     "seed": 3,
+     "periodo": 6.0,
+     "frente": false,
+     "plus": false
+    }
+   ],
+   "reserva": [
+    "#A8A0F0",
+    "#F8E0E8"
+   ],
+   "luz": {
+    "cor": "#FFF0D0",
+    "sombra": "#8A2A5A"
+   }
+  },
+  "lazer": {
+   "luzes": [
+    {
+     "x": 380.0,
+     "y": 40.0,
+     "raio": 160.0,
+     "cor": "#FFF0D0",
+     "forca": 0.15,
+     "tipo": "PULSO",
+     "plano": "MEIO"
+    },
+    {
+     "x": 560.0,
+     "y": 246.0,
+     "raio": 60.0,
+     "cor": "#FFF0B0",
+     "forca": 0.45,
+     "tipo": "PULSO",
+     "plano": "MEIO"
+    }
+   ],
+   "fontes": [
+    {
+     "x": 380.0,
+     "y": 40.0,
+     "cor": "#FFF0D0",
+     "forca": 0.5,
+     "raio": 900.0,
+     "prof": 80.0,
+     "tremor": 0.03,
+     "solar": true,
+     "plano": "MEIO"
+    },
+    {
+     "x": 560.0,
+     "y": 246.0,
+     "cor": "#FFF0B0",
+     "forca": 0.405,
+     "raio": 330.0,
+     "prof": 40.0,
+     "tremor": 0.2,
+     "solar": false,
+     "plano": "MEIO"
+    }
+   ],
+   "emissores": [
+    {
+     "tipo": "BRILHO",
+     "n": 36,
+     "x0": 0,
+     "y0": 60,
+     "x1": 1024,
+     "y1": 380,
+     "cor": "#FFF0D0",
+     "cor2": "#FFD0E8",
+     "tam": 1.5,
+     "periodo": 6,
+     "frente": false,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    },
+    {
+     "tipo": "FOLHA",
+     "n": 12,
+     "x0": 0,
+     "y0": 0,
+     "x1": 1024,
+     "y1": 220,
+     "cor": "#FF8AB8",
+     "cor2": "#FFB8D4",
+     "tam": 2.0,
+     "periodo": 10,
+     "frente": true,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    },
+    {
+     "tipo": "VAGALUME",
+     "n": 10,
+     "x0": 24,
+     "y0": 160,
+     "x1": 1000,
+     "y1": 390,
+     "cor": "#FFF0A0",
+     "cor2": "#FF9AC8",
+     "tam": 1.5,
+     "periodo": 11,
+     "frente": true,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    }
+   ],
+   "vivos": [
+    {
+     "tipo": "NUVENS",
+     "plano": "LONGE",
+     "x": 0,
+     "y": 50,
+     "a": 512,
+     "b": 100,
+     "cor": "#FFF0F8",
+     "cor2": "#FFF0F8",
+     "n": 4,
+     "alfa": 0.8,
+     "seed": 3,
+     "periodo": 40,
+     "frente": false,
+     "plus": false
+    },
+    {
+     "tipo": "PASSAROS",
+     "plano": "LONGE",
+     "x": 0,
+     "y": 70,
+     "a": 3.0,
+     "b": 100,
+     "cor": "#8A4A8A",
+     "cor2": "#8A4A8A",
+     "n": 4,
+     "alfa": 1.0,
+     "seed": 4,
+     "periodo": 6.0,
+     "frente": false,
+     "plus": false
+    },
+    {
+     "tipo": "SOBE",
+     "plano": "MEIO",
+     "x": 760,
+     "y": 290,
+     "a": 80,
+     "b": 70,
+     "cor": "#BFE4FF",
+     "cor2": "#BFE4FF",
+     "n": 8,
+     "alfa": 0.6,
+     "seed": 5,
+     "periodo": 6.0,
+     "frente": false,
+     "plus": true
+    }
+   ],
+   "reserva": [
+    "#A8A0F0",
+    "#F8E0E8"
+   ],
+   "luz": {
+    "cor": "#FFF0D0",
+    "sombra": "#8A2A5A"
+   }
+  },
+  "casa": {
+   "luzes": [
+    {
+     "x": 363.5,
+     "y": 37.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 374.5,
+     "y": 37.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 385.5,
+     "y": 37.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 396.5,
+     "y": 37.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    }
+   ],
+   "fontes": [],
+   "emissores": [
+    {
+     "tipo": "BRILHO",
+     "n": 24,
+     "x0": 0,
+     "y0": 60,
+     "x1": 1024,
+     "y1": 380,
+     "cor": "#FFF0D0",
+     "cor2": "#FFD0E8",
+     "tam": 1.5,
+     "periodo": 6,
+     "frente": false,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    }
+   ],
+   "vivos": [
+    {
+     "tipo": "FEIXE",
+     "plano": "FUNDO",
+     "x": 290,
+     "y": 60,
+     "a": 110,
+     "b": 280,
+     "cor": "#FFF0C0",
+     "cor2": "#FFF0C0",
+     "n": 1,
+     "alfa": 0.18,
+     "seed": 4,
+     "periodo": 6.0,
+     "frente": false,
+     "plus": false
+    }
+   ],
+   "reserva": [
+    "#A8A0F0",
+    "#F8E0E8"
+   ],
+   "luz": {
+    "cor": "#FFF0D0",
+    "sombra": "#8A2A5A"
+   }
+  },
+  "comer": {
+   "luzes": [
+    {
+     "x": 167.6,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 178.8,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 190.0,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 201.2,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 212.4,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 547.6,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 558.8,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 570.0,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 581.2,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 592.4,
+     "y": 47.0,
+     "raio": 20.0,
+     "cor": "#FFF0B0",
+     "forca": 0.3,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 340.0,
+     "y": 320.0,
+     "raio": 44.0,
+     "cor": "#FF90C0",
+     "forca": 0.7,
+     "tipo": "PULSO",
+     "plano": "MEIO"
+    }
+   ],
+   "fontes": [
+    {
+     "x": 340.0,
+     "y": 320.0,
+     "cor": "#FF90C0",
+     "forca": 0.77,
+     "raio": 242.0,
+     "prof": 30.0,
+     "tremor": 0.3,
+     "solar": false,
+     "plano": "MEIO"
+    }
+   ],
+   "emissores": [
+    {
+     "tipo": "BRILHO",
+     "n": 24,
+     "x0": 0,
+     "y0": 60,
+     "x1": 1024,
+     "y1": 380,
+     "cor": "#FFF0D0",
+     "cor2": "#FFD0E8",
+     "tam": 1.5,
+     "periodo": 6,
+     "frente": false,
+     "alfa": 1.0,
+     "plano": "MEIO"
+    }
+   ],
+   "vivos": [
+    {
+     "tipo": "COLUNA",
+     "plano": "MEIO",
+     "x": 760,
+     "y": 330,
+     "a": 50,
+     "b": 12,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "n": 3,
+     "alfa": 0.15,
+     "seed": 3,
+     "periodo": 5,
+     "frente": false,
+     "plus": false
+    },
+    {
+     "tipo": "FEIXE",
+     "plano": "FUNDO",
+     "x": 320,
+     "y": 60,
+     "a": 110,
+     "b": 280,
+     "cor": "#FFF0C0",
+     "cor2": "#FFF0C0",
+     "n": 1,
+     "alfa": 0.16,
+     "seed": 5,
+     "periodo": 6.0,
+     "frente": false,
+     "plus": false
+    }
+   ],
+   "reserva": [
+    "#A8A0F0",
+    "#F8E0E8"
+   ],
+   "luz": {
+    "cor": "#FFF0D0",
+    "sombra": "#8A2A5A"
+   }
+  }
+ },
+ "nome": "Unicórnio Princesa",
+ "paleta": [
+  "#E8A8C8",
+  "#E8A0C0",
+  "#F0C0D8",
+  "#C8788A",
+  "#E8D0A0",
+  "#F0C860",
+  "#FFF0D0",
+  "#E8A8D0",
+  "#E84A8A",
+  "#F8D8E8"
+ ]
+}

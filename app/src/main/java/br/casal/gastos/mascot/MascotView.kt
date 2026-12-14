@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.lifecycle.Lifecycle
 import br.casal.gastos.cenario.CENARIO_CICLO_S
 import br.casal.gastos.cenario.LuzCena
+import br.casal.gastos.cenario.TEMA_PADRAO
 import br.casal.gastos.cenario.CenarioGeom
 import br.casal.gastos.cenario.Locomocao
 import br.casal.gastos.cenario.Mundo
@@ -57,8 +58,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Mascote HD-2D: player nativo em Compose Canvas (sem 3D, sem SceneView). Desenha os quadros do sprite
- * (assets/mascotes/hd2d/<especie>/<skin>/, contrato em MASCOTES.md) em pixel art 100% nítido (FilterQuality.None, escala
+ * Mascote HD-2D: puppet nativo em Compose Canvas (sem 3D). Desenha os quadros do sprite
+ * (legado; hoje o motor usa o puppet em assets/mascotes/sprites/<especie>/<skin>.png) em pixel art 100% nítido (FilterQuality.None, escala
  * inteira que cabe na área, pés ancorados em peY), sombra de contato, rim tingido pela aura e as 3 camadas da aura.
  *
  * - [file]: identidade da skin (a mesma de sempre, guardada nas preferências); a pasta de sprites vem do catálogo, de
@@ -88,6 +89,8 @@ fun MascotView(
     /** Cenário atrás do mascote (mesmos valores do MascotBackgroundView): liga a luz do ambiente (tinta, rim, sombra). null = sem luz. */
     ambiente: Ambiente? = null,
     periodo: PeriodoDia? = null,
+    /** Tema do cenário da skin (as fontes de luz vêm dele); o mesmo passado ao MascotBackgroundView. */
+    tema: String = TEMA_PADRAO,
     /** Mundo compartilhado com o MascotBackgroundView: o dragão anda/voa por ele e a câmera o segue (usa ambiente/periodo para a luz). */
     mundo: MundoCena? = null,
     /** Estação efetiva (já resolvida: nunca "Automático"): ajusta levemente a tinta e o rim do dragão. */
@@ -153,6 +156,7 @@ fun MascotView(
                 placement = placement,
                 ambiente = ambiente,
                 periodo = periodo,
+                tema = tema,
                 mundo = mundo,
                 estacao = estacao,
             )
@@ -494,17 +498,20 @@ private fun MascotPuppetScene(
     placement: PuppetPlacement?,
     ambiente: Ambiente?,
     periodo: PeriodoDia?,
+    tema: String,
     mundo: MundoCena?,
     estacao: Estacao,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val meta = sprite.meta
-    val clips = remember(sprite) { PuppetStates.playerClips() }
+    // perfil de movimento do rig (quadrupede, sentado, bipede, slime, serpente) e se voa; sem rig = o piloto
+    val perfil = remember(sprite) { sprite.rig?.perfil ?: PuppetPerfil.QUADRUPEDE }
+    val clips = remember(sprite) { PuppetStates.playerClips(perfil) }
 
     val animator = remember(sprite) { MascotAnimator() }
     val player = remember(sprite) { MascotClipPlayer(clips) }
-    val puppet = remember(sprite) { PuppetAnimator(meta) }
+    val puppet = remember(sprite) { PuppetAnimator(meta, perfil = perfil) }
     val painter = remember(sprite) { PuppetPainter(sprite) }
     val fx = remember(aura != null, compactAura, reducedMotion) {
         aura?.let { AuraFx(it, compactAura, reducedMotion) }
@@ -531,6 +538,7 @@ private fun MascotPuppetScene(
         draw.reduced = reducedMotion
         draw.ambiente = ambiente
         draw.periodo = periodo
+        draw.tema = tema
         draw.estacao = estacao
         if (fx != null) {
             fx.mood = mood
@@ -540,7 +548,8 @@ private fun MascotPuppetScene(
 
     DisposableEffect(controller, sprite) {
         controller?.let {
-            it.clipNames = clips.keys
+            // só os estados que a skin tem: Voar some para quem não voa (PuppetStates.estadosDisponiveis)
+            it.clipNames = PuppetStates.estadosDisponiveis(perfil).toSet()
             it.loaded = true
             it.owner = sprite
         }
@@ -596,9 +605,10 @@ private fun MascotPuppetScene(
             if (mundo != null) {
                 // locomoção: o corpo anda na velocidade do pé de apoio (tempo de ANIMAÇÃO decorrido), vira nas pontas e voa
                 if (pose.flipX != lastFlipX) { mundo.loco.esquerda = pose.flipX; lastFlipX = pose.flipX }
-                val dAnim = if (fr.curName == lastEstado) Locomocao.dtCiclo(lastTempo, fr.curTime, PuppetStates.duration(fr.curName)) else 0f
+                val dAnim = if (fr.curName == lastEstado) Locomocao.dtCiclo(lastTempo, fr.curTime, PuppetStates.duration(fr.curName, perfil)) else 0f
                 lastEstado = fr.curName; lastTempo = fr.curTime
-                mundo.loco.atualizar(dt, dAnim, fr.curName, reducedMotion, puppet.mezcla)
+                mundo.loco.perfil = perfil
+                mundo.loco.atualizar(dt, dAnim, PuppetStates.efetivo(fr.curName, perfil), reducedMotion, puppet.mezcla)
                 puppet.setFlip(mundo.loco.esquerda)
             } else {
                 puppet.setFlip(pose.flipX)
@@ -615,7 +625,7 @@ private fun MascotPuppetScene(
             if (reducedMotion && !draw.drawnOnce) { draw.drawnOnce = true; dirty = true }
             val amb = draw.ambiente
             val per = draw.periodo
-            draw.luz = if (amb != null && per != null) draw.estacao.ajusteLuz(luzCena(amb, per, draw.luzT, CENARIO_CICLO_S, reducedMotion, mundo?.posicaoLuz())) else null
+            draw.luz = if (amb != null && per != null) draw.estacao.ajusteLuz(luzCena(amb, per, draw.luzT, CENARIO_CICLO_S, reducedMotion, mundo?.posicaoLuz(), draw.tema)) else null
 
             if (fx != null) {
                 val g = PuppetLayout.fit(area[0], area[1], meta, mundo?.placement() ?: placement)
@@ -699,6 +709,7 @@ private const val ALTURA_CORPO_MUNDO = 140f
 private class PuppetDrawState {
     var ambiente: Ambiente? = null
     var periodo: PeriodoDia? = null
+    var tema: String = TEMA_PADRAO
     var estacao: Estacao = Estacao.PADRAO
     var luzT = 0f
     var luz: LuzCena? = null
