@@ -2,6 +2,7 @@
 Lazer = cais do lago sob a lua; Casa = cabine com lareira e beliche; Comer = refeitorio do acampamento com luzinhas."""
 from __future__ import annotations
 
+import math
 import numpy as np
 
 import pix
@@ -72,11 +73,25 @@ def t_fundo(c):
         arq.pilastra(c, x - 6, 0, 345, 14, cor="#1e140c")
     lampiao(c, 400, 50, "#ffcf80", 50, 0.45)
     arq.rodape(c, 322, 345, "#1e140c")
+    friso_topo(c, 0, 12, "#1e140c", "#7a5a30", dentes=False)
+    lambril(c, 276, 345, "#2a1e14", "ripado", topo="#4a3424", seed=3)
+    rede_pesca(c, 600, 720, 220, 44)
+    remo_par(c, 52, 316, 130) if False else None
+    P(c, rect(600, 70, 700, 130), "#4a3424", ld=(-0.4, -0.9), tones=3, grain=0.4, seed=4)
+    F(c, rect(608, 80, 692, 84), "#d8d0b8"); F(c, rect(608, 92, 670, 95), "#d8d0b8"); F(c, rect(608, 104, 680, 107), "#d8d0b8"); F(c, rect(608, 116, 650, 119), "#d8d0b8")
+    quadro_cortica(c, 40, 220, 120, 262, "#a83a2a", seed=3) if False else None
+    prateleira(c, 130, 246, 90, ("lanterna_vazio",), "#1e140c") if False else None
+    luz_janela(c, 390, 150, 150, "#9ab8e8", 0.45, prof=90)
+    lampiao(c, 70, 40, "#ffcf80", 20, 0.35); lampiao(c, 700, 40, "#ffcf80", 20, 0.35)
+    P(c, rect(470, 196, 560, 200), "#1e140c", ld=(0, -1), tones=3)
 
 
 def t_chao(c):
     chaos.tabuas(c, "#3a2a1c", seed=5, tile=280, haze=("#08121a", 0.45, 50))
-    c.L.paint(ell(512, 400, 220, 22), hx("#6a4a2c"), ld=(0, -1), tones=3, grain=0.9, seed=4)
+    tapete_tema(c, 354, 430, 330, 720, "xadrez", "#7a2a2a", "#d8c8a0", "#2a1414", franjas="#c8b890")
+    luar_piso(c, [(300, YH + 4), (460, YH + 4), (560, 440), (260, 440)], (150, 190, 255), 0.16)
+    desgaste_piso(c, "#05080c", 0.3, seed=5)
+    sombra_chao(c, [(230, GY + 6, 230), (780, GY + 8, 80), (960, GY + 8, 34)])
 
 
 def t_meio(c):
@@ -90,11 +105,17 @@ def t_meio(c):
     machado_toco(c, 880, GY + 8)
     barril(c, 960, GY + 8, 28, 36, "#3a2a1c")
     caixote(c, 700, GY + 8, 34, 28, "#4a3424")
+    remo_par(c, 640, GY + 8, 96)
+    vara_pesca(c, 990, GY + 8, 90, -1)
+    cooler(c, 580, GY + 8, 40, 28)
+    miudeza(c, "caneca", 300, ty - 0, "#c8c0b0"); miudeza(c, "frasco", 140, ty, "#d8ff90"); miudeza(c, "papel", 215, ty - 4, s=0.8)
+    P(c, rrect(980, GY - 12, 1020, GY + 8, 4), "#3a2a1c", ld=(-0.5, -0.8), tones=3) if False else None
     pix.outline(L, 0.3)
 
 
 def t_frente(c):
     _frente_mata(c, 5)
+    frente_particulas_luz(c, 10, "#c8e0ff", seed=9, k=(0.06, 0.12))
 
 
 # ================================================================================================ LAZER: cais do lago
@@ -109,11 +130,20 @@ def l_fundo(c):
     cabana(c, 580, 234, 120, 80, "#2a2018", "#14100c", "#ffd890")
     cabana(c, 120, 238, 90, 60, "#2a2018", "#14100c", None)
     nevoa(c, (230, 270), "#8ab0b8", 0.2, 80, 100, 16, 768)
+    # chamas de tochas ao longo da margem e luzes das cabanas refletindo no lago
+    for x in (60, 330, 470, 700):
+        lampiao(c, x, 270, "#ffcf80", 0, 0.3)
+        F(c, rect(x - 1, 280, x + 1, 304), "#2a1e14")
+    luz_janela(c, 340, 110, 160, "#c8d8e8", 0.5, solar=False, prof=140)
+    c.L.glow(580, 270, 60, hx("#ffd890"), 0.35, ry=20)
 
 
 def l_chao(c):
     chaos.terreno(c, "#1e3a38", "#142a2a", "musgo", seed=11, amp=12, rim="#4a6a68", tufos="#3a6a58", bias=0.0)
     chaos.poca(c, 380, 424, 330, 18, cor="#1e3a58", brilho="#c8d8e0", seed=5)
+    chao_detalhes(c, "folhas", seed=11, cor="#2a3a2a", cor2="#4a5a3a", n=0.9)
+    desgaste_piso(c, "#050a0c", 0.2, seed=11)
+    sombra_chao(c, [(830, GY + 10, 380), (90, GY + 6, 80)])
 
 
 def l_meio(c):
@@ -127,11 +157,18 @@ def l_meio(c):
     junco(c, 460, GY + 14, 6, 64, "#1e4a3a", "#3a2a1c"); junco(c, 520, GY + 18, 5, 52, "#1e4a3a", "#3a2a1c")
     rock(L, 580, GY + 12, 24, 10, "#3a4048", 3)
     caixote(c, 780, GY - 8, 30, 24, "#3a2a1c")
+    vara_pesca(c, 760, GY - 6, 80, 1)
+    cooler(c, 940, GY - 6, 36, 24, "#a83a2a")
+    miudeza(c, "garrafa", 900, GY - 6, "#3a7a4a", 0.9)
+    lampiao(c, 850, GY - 40, "#ffcf80", 0, 0.35)
+    toras_assento(c, 400, GY + 10, 50, "#3a2a1c")
+    F(c, ell(470, GY + 10, 6, 2), "#c8ffe0") if False else None
     pix.outline(L, 0.3)
 
 
 def l_frente(c):
     _frente_mata(c, 6)
+    frente_particulas_luz(c, 10, "#c8e0ff", seed=9, k=(0.06, 0.12))
 
 
 # ================================================================================================ CASA: cabine com lareira
@@ -152,10 +189,23 @@ def c_fundo(c):
         arq.pilastra(c, x - 6, 0, 345, 14, cor="#1e140c")
     lampiao(c, 340, 80, "#ffcf80", 80, 0.4)
     arq.rodape(c, 322, 345, "#1e140c")
+    lambril(c, 280, 345, "#2a1e14", "painel", topo="#4a3424", seed=3, passo=96)
+    friso_topo(c, 0, 10, "#1e140c", "#7a5a30", dentes=False)
+    luz_janela(c, 155, 150, 110, "#9ab8e8", 0.35, prof=80)
+    quadro_cortica(c, 270, 90, 350, 150, "#a83a2a", seed=9)
+    ferramentas_parede(c, 410, 190, "#8a8a96", "#5a3a22") if False else None
+    rede_pesca(c, 20, 80, 240, 40) if False else None
+    P(c, rect(40, 186, 74, 200), "#1e140c", ld=(0, -1), tones=3)
+    miudeza(c, "frasco", 56, 186, "#d8ff90"); miudeza(c, "pote", 68, 186)
+    cantil(c, 740, 90) if False else None
 
 
 def c_chao(c):
     chaos.tabuas(c, "#3a2a1c", seed=8, tile=280, haze=("#08121a", 0.45, 50))
+    luar_piso(c, [(60, YH + 4), (200, YH + 4), (260, 440), (30, 440)], (150, 190, 255), 0.14)
+    c.L.shade_add(ell(560, 400, 200, 30), (255, 140, 50), 0.22)
+    desgaste_piso(c, "#05080c", 0.3, seed=8)
+    sombra_chao(c, [(130, GY + 8, 150), (760, GY + 8, 60), (880, GY + 8, 70)])
 
 
 def c_meio(c):
@@ -166,11 +216,18 @@ def c_meio(c):
     cadeira_balanco(c, 760, GY + 8, "#5a3a22", "#6a2a2a")
     lenha_pilha(c, 880, GY + 8, 70, 36)
     barril(c, 960, GY + 8, 26, 32, "#3a2a1c")
+    mesa(c, 330, GY + 8, w=70, h=30, tampo="#4a3424", perna="#1e140c") if False else None
+    miudeza(c, "livro", 130, GY - 66, "#a83a3a", 1.0) if False else None
+    planta_vaso(c, 1000, GY + 8, 44, "samambaia", "#3a2a1c", "#1e5a3a", "#3a8a5a")
+    remo_par(c, 330, GY + 8, 86)
+    miudeza(c, "caneca", 640, GY - 8, "#c8c0b0") if False else None
+    lampiao(c, 650, GY - 20, "#ffcf80", 0, 0.3) if False else None
     pix.outline(L, 0.3)
 
 
 def c_frente(c):
     _frente_mata(c, 7)
+    frente_particulas_luz(c, 10, "#ffb060", seed=9, k=(0.06, 0.12))
 
 
 # ================================================================================================ COMER: refeitório do acampamento
@@ -185,11 +242,21 @@ def m_fundo(c):
     cabana(c, 640, 304, 140, 94, "#2a2018", "#14100c", "#ffd890")
     lamparinas_cordao(c, 0, 768, 70, 12, 22, "#ffcf70", 0.3)
     nevoa(c, (290, 320), "#8ab0b8", 0.2, 80, 100, 16, 768)
+    P(c, rect(300, 262, 470, 304), "#2a2018", ld=(0, -1), tones=3, grain=0.3, seed=2)
+    F(c, rect(300, 262, 470, 266), "#14100c")
+    for x in range(310, 470, 40):
+        c.L.glow(x, 276, 22, hx("#ffcf70"), 0.4); F(c, rect(x - 8, 272, x + 8, 286), "#ffd890")
+    luz_janela(c, 385, 276, 120, "#ffd890", 0.4, prof=60)
+    luz_janela(c, 360, 90, 150, "#c8d8e8", 0.4, prof=140)
 
 
 def m_chao(c):
     chaos.terreno(c, "#1e3a38", "#142a2a", "musgo", seed=12, amp=10, rim="#4a6a68", tufos="#3a6a58", bias=0.0)
     chaos.pedras_caminho(c, 408, 80, 960, 62, "#4a5a5a", seed=3)
+    chao_detalhes(c, "folhas", seed=12, cor="#2a3a2a", cor2="#4a5a3a", n=0.8)
+    c.L.shade_add(ell(780, 408, 170, 28), (255, 140, 50), 0.26)
+    desgaste_piso(c, "#050a0c", 0.2, seed=12)
+    sombra_chao(c, [(400, GY + 8, 290), (780, GY + 10, 90), (100, GY + 8, 40)])
 
 
 def m_meio(c):
@@ -205,11 +272,17 @@ def m_meio(c):
         F(c, line([(780 + dx * 2, GY - 4), (780 + dx * 4, GY - 44)], 1), "#5a4028")
         F(c, ell(780 + dx * 4, GY - 46, 3, 3), "#f4f0e8")
     barril(c, 100, GY + 8, 30, 40, "#3a2a1c"); caixote(c, 150, GY + 8, 34, 28, "#4a3424")
+    cooler(c, 230, GY + 8, 40, 28, "#2a6aa8")
+    vara_pesca(c, 1000, GY + 8, 76, -1)
+    miudeza(c, "caneca", 350, ty, "#c8c0b0"); miudeza(c, "pote", 440, ty); miudeza(c, "pao", 440, ty) if False else None
+    lampiao(c, 990, GY - 60, "#ffcf80", 0, 0.3) if False else None
+    miudeza(c, "papel", 580, GY + 12)
     pix.outline(L, 0.3)
 
 
 def m_frente(c):
     _frente_mata(c, 8)
+    frente_particulas_luz(c, 12, "#ffb060", seed=9, k=(0.06, 0.12))
 
 
 _NOI = ("#04081A", "#2A4A68")

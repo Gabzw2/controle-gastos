@@ -135,8 +135,91 @@ def m_frente(c): _frente(c, 6)
 
 _NOITE = ("#0A0C12", "#2E3640")
 def _br(n=18): return emissor("BRILHO", n, 0, 60, 1024, 380, "#FF7A5A", tam=1.3, periodo=6)
-def _chuva(a, b, n=70): return vivo("NEVE", "FUNDO", 0, 0, a=a, b=b, cor="#8AA0B8", n=n, alfa=0.5, seed=3, periodo=1.2)
-AMBIENTES = {
+def _chuva(a, b, n=70): return vivo("NEVE", "FUNDO", 0, 0, a=a, b=b, cor="#8AA0B8", n=min(n, 80), alfa=0.5, seed=3, periodo=1.2)
+
+# ============================================================ CAPRICHO (rodada 2): densidade, luz propria, chuva de verdade, molduras
+_AZ = "#3affc8"; _RS = "#ff3a5a"; _AM = "#ffb070"
+def _frente_chuva(c, seed=1, n=170):
+    chuva_traco(c, 0, 0, 1280, 440, n=n, cor="#c0d0e4", seed=seed, comp=(18, 40), inc=0.2, alfa=120)
+    vinheta_frente(c, "#04060a", 0.55, 120)
+    planta_frente(c, 36, 470, 110, "#0e2018", "#183428", 8, seed=seed)
+    planta_frente(c, 1244, 470, 120, "#0e2018", "#183428", 8, seed=seed + 3)
+
+def X_t_fundo(c):
+    prateleira(c, 338, 150, 100, "xicaras", "#3a2a22", seed=3); prateleira(c, 338, 190, 100, "latas", "#3a2a22", seed=4)
+    relogio_parede(c, 385, 62, 17, "#e8e0c0", "#2a1a14")
+    quadros_fila(c, [(530, 250, 44, 30, "#2a1a14", "#6a4a3a", "paisagem"), (582, 262, 30, 24, "#2a1a14", "#4a6a7a", "pata")])
+    gotas_janela(c, 450, 60, 506, 250, 22, seed=2)
+    for yy in (14, 26): c.L.fill(rect(0, yy, 768, yy + 4), hx("#1a1a20")); c.L.fill(rect(0, yy, 768, yy), hx("#4a4e5a"))     # canos no teto
+    c.L.fill(rect(36, 248, 328, 252), hx("#2a1a14")); c.L.fill(rect(60, 236, 76, 248), hx("#e8e0c0"))            # calha do giz
+    luz_prop(c, 640, 236, 70, _RS, 0.25, glow=0.0)
+    chuva_traco(c, 450, 60, 506, 250, 14, "#8aa0c0", seed=3, comp=(6, 12))
+def X_t_meio(c):
+    sacos(c, 70, GY + 4, 3, "#8a6a40"); estande_guarda_chuva(c, 640 + 330, GY + 4)
+    cabideiro(c, 1000, GY + 4, 118)
+    c.L.paint(rect(250, GY - 82, 330, GY - 62), hx("#14161c"), ld=(0, -1), tones=3); c.L.fill(rect(254, GY - 79, 326, GY - 66), hx("#ffcf90")); c.luz(290, GY - 72, 50, hx("#ffcf90"), 0.3, "PULSO")  # vitrine de doces
+    placa_seta(c, 20, GY + 4, 0, textos=0) if False else None
+    c.L.paint(poly([(690, GY + 4), (700, GY - 54), (740, GY - 54), (750, GY + 4)]), hx("#2a2c34"), ld=(-0.5, -0.5), tones=3); c.L.fill(rect(704, GY - 48, 736, GY - 24), hx("#e8e0c0")); c.L.fill(rect(708, GY - 44, 728, GY - 42), hx("#6a1a2a"))
+def X_t_chao(c):
+    chaos.poca(c, 1000, 408, 70, 8, cor="#2a3a50", brilho="#ffb070", seed=5)
+    pegadas_gato(c, 380, 640, 404, 8, "#14161c", 120, 3)
+def X_t_frente(c): _frente_chuva(c, 31, 110)
+
+def X_l_fundo(c):
+    calha_pingo(c, 296, 170, 346); calha_pingo(c, 522, 170, 346)
+    for x in (80, 600): quadro_pequeno(c, x, 200, 0, 0, "#14141a", "#14141a") if False else None
+    guirlanda(c, 40, 280, 120, ("#ff3a5a", "#3affc8", "#ffb070"), 10, 12, luz=True, seed=2)
+    guirlanda(c, 560, 740, 140, ("#ffb070", "#ff3a5a", "#3affc8"), 8, 12, luz=True, seed=3)
+    c.L.paint(rect(552, 250, 640, 345), hx("#1a141a"), ld=(-0.4, -0.5), tones=3); c.L.fill(rect(562, 262, 580, 345), hx("#2a1a14")); c.L.fill(rect(590, 262, 630, 300), hx("#ffb070")); c.luz(610, 281, 50, hx("#ffb070"), 0.3, "PULSO")
+    chuva_traco(c, 0, 0, 768, 346, 180, "#7a8aa0", seed=11, comp=(6, 14), alfa=110)
+    c.L.glow(380, 300, 90, hx("#ff3a5a"), 0.25, ry=40)
+def X_l_chao(c):
+    respingos(c, 372, 446, 0, 1024, 90, "#b8c8e0", seed=5)
+    for x, k in ((200, "#ff7a8a"), (520, "#ffb070"), (880, "#7affd8")):
+        c.L.glow(x, 400, 60, hx(k), 0.18, ry=14)
+    pegadas_gato(c, 340, 600, 410, 7, "#0c0e12", 140, 4)
+def X_l_meio(c):
+    maquina_venda(c, 330, GY + 4, 48, 90, "#3a4a6a", "#7affd8", 0.4)
+    hidrante(c, 60, GY + 4); bicicleta(c, 830, GY + 4); caixa_correio(c, 1000, GY + 4)
+    tenda_listrada(c, 330, 2, 0, 0, "#3a3a44", "#8a1a2a") if False else None
+    estande_guarda_chuva(c, 720, GY + 4)
+def X_l_frente(c):
+    _frente_chuva(c, 41, 200)
+    galho_frente(c, -1, "#0c0e12", ("#2a3a30", "#2a3a30"), seed=3, comp=260, folha="#16241c", n_flor=14)
+
+def X_c_fundo(c):
+    c.L.paint(rect(330, 40, 420, 56), hx("#1a1a20"), ld=(0, -1), tones=3)  # trilho de luz
+    for x in (350, 380, 410): c.L.fill(ell(x, 60, 4, 3), hx("#ffb070")); c.L.glow(x, 62, 18, hx("#ffb070"), 0.3)
+    c.luz(380, 62, 60, hx("#ffb070"), 0.3, "PULSO")
+    quadros_fila(c, [(470, 210, 50, 36, "#1a1a20", "#3a4a5a", "paisagem"), (540, 216, 34, 28, "#1a1a20", "#8a3a4a", "retrato"), (600, 205, 28, 40, "#1a1a20", "#5a7a6a", "pata")])
+    prateleira(c, 470, 164, 130, "livros", "#2a1a14", seed=2); prateleira(c, 640, 190, 90, "vasos", "#2a1a14", seed=3)
+    relogio_parede(c, 700, 90, 18, "#c8c0a8", "#1a1a20")
+    gotas_janela(c, 94, 64, 326, 246, 40, seed=6)
+    chuva_traco(c, 94, 64, 326, 246, 60, "#8aa0c0", seed=5, comp=(8, 18))
+    c.L.shaft([(94, 246), (326, 246), (520, 345), (60, 345)], hx("#ff3a5a"), 0.05)
+def X_c_meio(c):
+    planta_vaso(c, 560, GY + 4, 70, "#2a5a3a", "#3a2a22"); planta_vaso(c, 1000, GY + 4, 90, "#2a5a3a", "#6a1a2a")
+    c.L.paint(rect(920, GY - 24, 980, GY + 4), hx("#2a1a14"), ld=(-0.8, -0.3), tones=3); c.L.fill(rect(926, GY - 20, 974, GY - 8), hx("#14141a")); c.L.fill(rect(930, GY - 17, 970, GY - 11), hx("#3affc8")); c.luz(950, GY - 14, 40, hx("#3affc8"), 0.2, "PULSO")  # tv baixa
+    for i in range(3): c.L.fill(rect(500 + i * 26, GY - 6, 520 + i * 26, GY + 4), hx(("#6a1a2a", "#3a4a5a", "#8a6a40")[i]))
+def X_c_chao(c): pegadas_gato(c, 360, 640, 408, 9, "#0c0e12", 130, 7)
+def X_c_frente(c):
+    _frente_chuva(c, 51, 90)
+
+def X_m_fundo(c):
+    for x in (110, 330, 560): c.L.fill(line([(x, 40), (x, 60)], 1), hx("#1a1a20"))
+    gotas_janela(c, 60, 50, 708, 290, 50, seed=8)
+    chuva_traco(c, 60, 50, 708, 290, 150, "#9ab0cc", seed=9, comp=(8, 18))
+    c.L.paint(rect(60, 300, 708, 310), hx("#1a1a20"), ld=(0, -1), tones=3)
+    prateleira(c, 12, 140, 40, "xicaras", "#2a1a14") if False else None
+def X_m_meio(c):
+    planta_vaso(c, 1000, GY + 4, 90, "#2a5a3a", "#3a2a22")
+    c.L.paint(rect(560, GY - 70, 586, GY + 4), hx("#1a1a20"), ld=(-1, 0), tones=3); c.L.paint(rect(552, GY - 80, 594, GY - 66), hx("#c8a060"), ld=(0, -1), tones=3)  # cartaz cavalete
+    c.L.fill(rect(556, GY - 76, 590, GY - 70), hx("#1a1a20"))
+def X_m_chao(c): chaos.poca(c, 300, 420, 60, 6, cor="#2a3a50", brilho="#ff3a5a", seed=4); pegadas_gato(c, 400, 640, 410, 7, "#0c0e12", 120, 2)
+def X_m_frente(c): _frente_chuva(c, 61, 120)
+
+_AMB0 = {k: v for k, v in AMBIENTES.items()} if "AMBIENTES" in globals() else {}
+_AMB_BASE = {
     "trabalho": Amb(t_longe, t_fundo, t_chao, t_meio, t_frente, post="int", reserva=_NOITE, luz=("#FFB070", "#0A0C10"),
                     emissores=[_br(20)], vivos=[vivo("COLUNA", "MEIO", 130, 300, a=60, b=14, cor="#F0F0F0", n=4, alfa=0.2, seed=2, periodo=4.5), _chuva(768, 345, 40)]),
     "lazer": Amb(l_longe, l_fundo, l_chao, l_meio, l_frente, post="ext", reserva=_NOITE, luz=("#FFB070", "#0A0C10"),
@@ -145,4 +228,16 @@ AMBIENTES = {
                 emissores=[_br(14)], vivos=[_chuva(300, 200, 30)]),
     "comer": Amb(m_longe, m_fundo, m_chao, m_meio, m_frente, post="int", reserva=_NOITE, luz=("#FFB070", "#0A0C10"),
                  emissores=[_br(16)], vivos=[_chuva(768, 290, 60), vivo("COLUNA", "MEIO", 160, 320, a=50, b=12, cor="#F0F0F0", n=3, alfa=0.18, seed=5, periodo=5)]),
+}
+
+_cx = lambda a, y=372: emissor("BRILHO", 12, 0, 80, 1024, 340, "#FFB070", tam=1.4, periodo=7)
+AMBIENTES = {
+    "trabalho": mais(_AMB_BASE["trabalho"], fundo=X_t_fundo, meio=X_t_meio, chao=X_t_chao, frente=X_t_frente,
+                     vivos=[vivo("COLUNA", "MEIO", 290, 300, a=50, b=12, cor="#F0F0F0", n=3, alfa=0.2, seed=8, periodo=5), vivo("SOBE", "MEIO", 230, 300, a=200, b=70, cor="#FFD8A0", n=6, alfa=0.5, seed=9, periodo=8, plus=True)]),
+    "lazer": mais(_AMB_BASE["lazer"], fundo=X_l_fundo, chao=X_l_chao, meio=X_l_meio, frente=X_l_frente,
+                  vivos=[vivo("NEVE", "MEIO", 0, 100, a=1024, b=280, cor="#B8C8E0", n=60, alfa=0.45, seed=7, periodo=0.9), vivo("COLUNA", "MEIO", 520, 372, a=60, b=22, cor="#8A9AB0", n=4, alfa=0.22, seed=6, periodo=5)]),
+    "casa": mais(_AMB_BASE["casa"], fundo=X_c_fundo, meio=X_c_meio, chao=X_c_chao, frente=X_c_frente,
+                 vivos=[vivo("NEVE", "FUNDO", 94, 64, a=232, b=182, cor="#B8C8E0", n=26, alfa=0.5, seed=2, periodo=1.1), vivo("COLUNA", "MEIO", 330, 372, a=46, b=10, cor="#F0F0F0", n=3, alfa=0.18, seed=3, periodo=4)]),
+    "comer": mais(_AMB_BASE["comer"], fundo=X_m_fundo, meio=X_m_meio, chao=X_m_chao, frente=X_m_frente,
+                  vivos=[vivo("NEVE", "FUNDO", 60, 50, a=648, b=240, cor="#B8C8E0", n=40, alfa=0.5, seed=4, periodo=1.0), vivo("SOBE", "MEIO", 150, 300, a=200, b=60, cor="#FFD8A0", n=5, alfa=0.5, seed=5, periodo=8, plus=True)]),
 }

@@ -2,6 +2,7 @@
 Lazer = jardim da mansao com fonte e topiarios; Casa = suite com cama de dossel; Comer = sala de jantar com mesa longa e candelabros."""
 from __future__ import annotations
 
+import math
 import numpy as np
 
 import pix
@@ -77,11 +78,23 @@ def t_fundo(c):
     for x in (258, 560):
         arq.pilastra(c, x, 0, 345, 12, cor="#c8a030")
     arq.rodape(c, 322, 345, "#2a140c")
+    friso_topo(c, 0, 14, "#2a140c", OURO)
+    lambril(c, 262, 345, "#3a1e14", "painel", topo="#c8a030", seed=3, passo=96)
+    friso_parede(c, 252, OURO, "#2a140c", "greca") if False else None
+    cabine_cofre_parede(c, 450, 70, 58, 58) if False else None
+    prateleira(c, 30, 226, 100, ("trofeu", "relogio", "moeda"), "#2a140c")
+    prateleira(c, 640, 226, 100, ("pilha_livros", "trofeu", "caneca"), "#2a140c")
+    quadro_moldura(c, 180, 232, 240, 262, "retrato") if False else None
+    luz_janela(c, 400, 150, 150, "#ffc890", 0.55, solar=True, prof=110)
+    for x in (140, 650):
+        c.L.glow(x, 100, 60, hx("#58e88a"), 0.15)
 
 
 def t_chao(c):
     chaos.lajes(c, "#4a3a30", tile=96, seed=3, haze=("#2a140c", 0.35, 50), hi=1.2)
-    chaos.tapete(c, 340, 436, 200, 830, "#1e5a3a", "#e0b840", "#0e3a24", ("#e0b840", "#0e3a24"), 44, "#d8c890", brilho="#ffe8a0")
+    tapete_tema(c, 340, 438, 190, 840, "persa", "#1e5a3a", "#e0b840", "#0e3a24", franjas="#d8c890")
+    desgaste_piso(c, "#140a06", 0.2, seed=3)
+    sombra_chao(c, [(250, GY + 6, 250), (860, GY + 8, 90), (380, GY + 8, 70)])
 
 
 def t_meio(c):
@@ -95,11 +108,18 @@ def t_meio(c):
     lingotes(c, 950, GY + 8, 6, 26)
     globo_terra(c, 130, GY + 8, 16, "#3a7ac0", "#6aa050")
     esfera_armilar(c, 640, GY + 6, 20, "#e0b840", "#58d8ff", "#c8a030") if False else None
+    saco_dinheiro(c, 1000, GY + 8, 16); saco_dinheiro(c, 975, GY + 8, 13, "#d8c8a0")
+    pilha_notas(c, 700, GY + 8, 5); pilha_notas(c, 726, GY + 8, 3)
+    estatua_pato_ouro(c, 60, GY + 8, 60)
+    miudeza(c, "trofeu", 320, ty - 0, "#e0b840"); miudeza(c, "caneca", 210, ty, "#e8e0d0"); miudeza(c, "moeda", 280, ty)
+    lampada_pendente(c, 250, 50, 30, "#ffe8a0", 0.5, False, "#1e5a3a", 80)
+    miudeza(c, "relogio", 160, ty, "#c8a030")
     pix.outline(L, 0.3)
 
 
 def t_frente(c):
     _frente_luxo(c, 5)
+    frente_cortina(c, "#6a1a24", OURO, 90)
 
 
 # ================================================================================================ LAZER: jardim da mansão
@@ -117,6 +137,13 @@ def l_fundo(c):
     for x in range(30, 760, 36):
         F(c, ell(x, 300, 14, 8), "#2a6a3a") if False else None
     P(c, rect(0, 292, 768, 304), "#2a6a3a", ld=(0, -1), tones=4, grain=0.5, seed=3)
+    # alamedas, cerca viva, fonte distante e passaros
+    for x in (210, 560):
+        topiario(c, x, 304, 50, "esfera")
+    F(c, rect(0, 288, 768, 292), "#1e5a2a")
+    luz_janela(c, 400, 130, 170, "#ffe8b0", 0.6, solar=True, prof=140)
+    for x in (30, 740):
+        lanterna_pedra(c, x, 304, 40, "#d8d0c0", "#ffe0a0", 0.3)
 
 
 def l_chao(c):
@@ -125,6 +152,10 @@ def l_chao(c):
         y = YH + 14 + k * 20
         c.L.shade_add(rect(0, y, 1024, y + 6), (255, 255, 255), 0.05)
     c.L.paint(poly([(480, YH + 6), (560, YH + 6), (700, 448), (340, 448)]), hx("#d8c8a0"), ld=(0, -1), tones=3, grain=0.6, seed=4)
+    chao_detalhes(c, "grama", seed=13, cor="#ffd0e0", n=1.2)
+    for yy in range(YH + 14, 440, 18):
+        c.L.shade_add(rect(0, yy, 480, yy + 3), (30, 70, 30), 0.1); c.L.shade_add(rect(580, yy, 1024, yy + 3), (30, 70, 30), 0.1)
+    sombra_chao(c, [(220, GY + 8, 60), (700, GY + 8, 60), (840, GY + 10, 90), (960, GY + 8, 60)])
 
 
 def l_meio(c):
@@ -140,11 +171,17 @@ def l_meio(c):
     lanterna_pedra(c, 640, GY + 6, 46, "#d8d0c0", "#ffe0a0", 0.35)
     for x, col in ((250, "#ff8aa8"), (900, "#ffd84a")):
         moita(c, x, GY + 12, 40, 22, "#2a7a3a", "#4aa850", flores=col, seed=int(x))
+    estatua_pato_ouro(c, 520, GY + 8, 56) if False else None
+    banco(c, 130, GY + 8, 70, "#d8d0c0")
+    planta_vaso(c, 400, GY + 8, 44, "bonsai", "#d8d0c0", "#2a7a3a")
+    miudeza(c, "caneca", 130, GY - 18, "#e8e0d0") if False else None
+    miudeza(c, "papel", 520, GY + 12)
     pix.outline(L, 0.3)
 
 
 def l_frente(c):
     _frente_jardim(c, 6)
+    frente_folhas(c, "#1e4a22", "#2a6a2e", seed=6, alto=True, baixo=False, lados=True)
 
 
 # ================================================================================================ CASA: suíte
@@ -164,11 +201,18 @@ def c_fundo(c):
     for x in (20, 210, 470, 744):
         arq.pilastra(c, x - 6, 0, 345, 12, cor="#c8a030")
     arq.rodape(c, 322, 345, "#c8a030")
+    lambril(c, 268, 345, "#4a1420", "painel", topo="#c8a030", seed=3, passo=96)
+    friso_topo(c, 0, 12, "#3a0e18", "#e0b840")
+    friso_parede(c, 256, "#e0b840", "#3a0e18", "ondas")
+    prateleira(c, 330, 220, 80, ("vaso", "relogio"), "#3a0e18") if False else None
+    luz_janela(c, 585, 170, 140, "#a8b8ff", 0.4, prof=100)
 
 
 def c_chao(c):
     chaos.lajes(c, "#5a3a2a", tile=100, seed=5, haze=("#2a140c", 0.35, 50), hi=1.2)
-    chaos.tapete(c, 340, 436, 160, 870, "#7a1e2a", "#e0b840", "#4a1018", ("#e0b840", "#4a1018"), 46, "#f0e0b0", brilho="#ffe8a0")
+    tapete_tema(c, 338, 438, 150, 880, "persa", "#7a1e2a", "#e0b840", "#2a0a10", franjas="#f0e0b0")
+    desgaste_piso(c, "#14060a", 0.2, seed=5)
+    sombra_chao(c, [(220, GY + 8, 200), (760, GY + 8, 70), (900, GY + 8, 80)])
 
 
 def c_meio(c):
@@ -179,11 +223,19 @@ def c_meio(c):
     ty = mesa(c, 900, GY + 8, w=80, h=38, tampo="#5a2a1c", perna="#2a140c")
     abajur(c, 900, ty + 2, 28, "#e0b840", "#ffe0a0", 0.4)
     candelabro(c, 400, GY + 8, 70, 3, OURO)
+    piano_cauda(c, 640, GY + 8, 120) if False else None
+    estatua_pato_ouro(c, 60, GY + 8, 56) if False else None
+    saco_dinheiro(c, 330, GY + 8, 14) if False else None
+    miudeza(c, "relogio", 900, ty, "#c8a030"); miudeza(c, "livro", 920, ty, "#2a3a6a") if False else None
+    miudeza(c, "frasco", 880, ty, "#e0b840") if False else None
+    planta_vaso(c, 470, GY + 8, 56, "palmeira", "#d8d0c0", "#2a7a3a", "#4aa850")
+    miudeza(c, "caixa", 1000, GY + 8, "#6a2a2a", 1.4) if False else None
     pix.outline(L, 0.3)
 
 
 def c_frente(c):
     _frente_luxo(c, 7)
+    frente_cortina(c, "#e0b840", "#a88020", 70)
 
 
 # ================================================================================================ COMER: sala de jantar
@@ -206,10 +258,16 @@ def m_fundo(c):
     for x in (20, 230, 420, 744):
         arq.pilastra(c, x - 6, 0, 218, 12, cor="#e0b840")
     arq.rodape(c, 322, 345, "#2a140c")
+    friso_topo(c, 0, 12, "#2a140c", OURO)
+    luz_janela(c, 300, 140, 110, "#ffe8b0", 0.3, prof=60) if False else None
+    for x in (150, 340, 520, 680):
+        c.L.glow(x, 90, 50, hx("#ffd890"), 0.2)
 
 
 def m_chao(c):
     piso_xadrez(c, "#e8d8b0", "#3a2a22", 70, haze=("#2a140c", 0.3, 50))
+    desgaste_piso(c, "#100804", 0.14, seed=9)
+    sombra_chao(c, [(520, GY + 10, 420), (110, GY + 8, 120), (920, GY + 8, 40)])
 
 
 def m_meio(c):
@@ -229,11 +287,16 @@ def m_meio(c):
     coluna_marmore(c, 920, GY - 190, GY + 8, 24)
     lustre(c, 520, 110, 50, "#e0b840", "#ffe8b0", 8, 110, "CHAMA")
     candelabro(c, 880, GY + 8, 80, 5, OURO)
+    bar_garrafas(c, 960, GY + 8, 90, 90) if False else None
+    miudeza(c, "vela", 360, ty, "#f8f0e0") if False else None
+    miudeza(c, "garrafa", 420, ty, "#8a1e3a", 1.1); miudeza(c, "garrafa", 620, ty, "#e0b840", 1.1)
+    estatua_pato_ouro(c, 1000, GY + 8, 50)
     pix.outline(L, 0.3)
 
 
 def m_frente(c):
     _frente_luxo(c, 8)
+    frente_cortina(c, "#6a1a24", OURO, 90)
 
 
 _DOU = ("#3A5AA8", "#FFB870")

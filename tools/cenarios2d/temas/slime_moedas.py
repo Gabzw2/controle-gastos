@@ -11,6 +11,7 @@ import ceus, arq, chaos
 from props_base import *
 from props_dragoes import *
 from props_cenas_ping_slime import *
+from props_ping_slime_2 import *
 from props import crystal, crystal_cluster, book_rows, rock
 from mundo import YH
 
@@ -52,13 +53,22 @@ def t_fundo(c):
     cofre_porta(c, 480, 345, 100, "#7a869c", "#a87a20")
     cofres_parede(c, 620, 40, 760, 300, "#8a96ac", 4, 6, 4)
     lustre(c, 350, 60, 20, "#aab4c8", "#ffe090", 3, 60, "CHAMA")
+    friso(c, 12, 20, "#2a3040", OURO, 22, "ponto")
+    estante_cubos(c, 290, 130, 440, 260, "#4a5468", 3, 4, ("#e8d8b0", "#58a868", "#c0392a", OURO), seed=3, fundo_="#1a2030")   # arquivo de pastas
+    tela_dados(c, 290, 60, 70, 44, "#58ff9a", 2); tela_dados(c, 370, 60, 70, 44, OURO, 3)
+    relogio_parede(c, 330, 280, 12, "#e8e0c8", "#4a5468")
+    luz_janela(c, 480, 90, "#ffe8a0", 160, 0.3)
+    lampada_industrial(c, 150, 30, 18, "#ffe090", 0.4); lampada_industrial(c, 600, 30, 18, "#ffe090", 0.4)
+    sombra_parede(c, 0, 345, 0.3, (6, 8, 16))
     arq.rodape(c, 322, 345, "#2a3040")
     arq.viga_teto(c, h=14, cor="#2a3040", passo=110, larg=8)
 
 
 def t_chao(c):
     chaos.lajes(c, "#4a5468", tile=92, seed=4, haze=("#1a2030", 0.45, 60))
-    chaos.tapete(c, 346, 438, 300, 740, cor="#1e5a34", borda=OURO, faixa="#3a8a52", losango=(OURO, "#164a28"), franjas="#e8d890", brilho=None)
+    tapete_borda_tema(c, 346, 438, 300, 740, "#1e5a34", OURO, "moedas", OURO, 44, seed=3, franja="#e8d890")
+    desgaste_piso(c, "#0a1018", 70, 350, 440, seed=4, rachaduras=3, manchas="#f0c040")
+    moedas_soltas(c, 40, 280, 420, 7, seed=3); moedas_soltas(c, 760, 990, 424, 6, seed=4)
 
 
 def t_meio(c):
@@ -73,6 +83,10 @@ def t_meio(c):
     saco_dinheiro(c, 860, GY + 2, 44); saco_dinheiro(c, 900, GY + 2, 36)
     lingotes(c, 970, GY + 2, 5, 26)
     pilha_moedas(c, 330, GY + 2, 9, 12)
+    caneca(c, 120, ty - 1, "#e8d8b0"); papeis(c, 260, ty - 1, 3, seed=3)
+    vaso_planta(c, 450, GY + 2, 30, "#4a5468", "#5ab060", "folhas", 3)
+    caixa_suprimentos(c, 570, GY + 4, 34, 24, "#4a5468", OURO, 2)
+    isopor(c, 40, GY + 4, 30, 22, "#2a5a3a")
     pix.outline(L, 0.3)
 
 
@@ -97,10 +111,19 @@ def l_fundo(c):
     cachoeira_moedas(c, 380, 20, 304, 34)
     for x in (30, 740):
         L.paint(rect(x - 10, 0, x + 10, 300), hx("#6a4a1a"), ld=(-1, 0), tones=3)
+    for x, col in ((240, "#e84a5a"), (330, "#4ad8e8"), (470, "#58e880"), (540, "#c07aff")):
+        crystal(L, x, 300, 50, col, glow=0.7)
+    lingotes(c, 70, 330, 6, 28); lingotes(c, 700, 330, 6, 28)
+    luz_janela(c, 380, 150, "#ffd870", 220, 0.4)
+    tocha_x = 120
+    arq.tocha_parede(c, 120, 140, "#ffb050", 0.5, 40, ouro=OURO); arq.tocha_parede(c, 650, 140, "#ffb050", 0.5, 40, ouro=OURO)
 
 
 def l_chao(c):
     chao_liso(c, "#b88a30", "#6a4a14", seed=7, amp=12, rim="#ffe080", ruido=0.2, pontos=("#ffe080", 240), linhas=("#8a6a20", 30), y0=320)
+    moedas_soltas(c, 30, 990, 400, 40, seed=5)
+    for x, y, col in ((140, 424, "#e84a5a"), (560, 436, "#4ad8e8"), (860, 410, "#58e880")):
+        c.L.paint(poly([(x - 5, y), (x, y - 6), (x + 5, y), (x, y + 5)]), hx(col), ld=(-0.5, -0.8), tones=3); c.L.glow(x, y, 10, hx(col), 0.3)
 
 
 def l_meio(c):
@@ -112,6 +135,10 @@ def l_meio(c):
     bau(c, 800, GY + 2, 50, 32, cor="#6a4a1a", metal=OURO, ouro=True)
     saco_dinheiro(c, 890, GY + 2, 46); saco_dinheiro(c, 930, GY + 2, 38)
     pilha_moedas(c, 990, GY + 2, 12, 18, seed=6)
+    armadura(c, 440, GY, 80, "#a8a8b8", OURO)
+    abaco(c, 620, GY, 50, 32, "#6a4a30")
+    c.ilumina(240, GY - 40, 60, "#ffd870", 0.3, "PULSO", prof=30, tremor=0.2, glow=0.6)
+    candelabro(c, 40, GY, 56, 3, OURO)
     pix.outline(L, 0.3)
 
 
@@ -141,12 +168,23 @@ def c_fundo(c):
             L.fill(ell(x, yy, 2, 2), hx("#8a96ac"))
     arq.janela(c, 330, 70, 220, 90, "redonda", cor="#aab4c8", vidro=None)
     lanterna_papel(c, 200, 110, 9, "#ffd870", fio=110, forca=0.4)
+    friso(c, 10, 18, "#2a3248", OURO, 22, "ponto")
+    quadro_arte(c, 60, 70, 56, 44, "paisagem", OURO, ("#1a2a50", "#4a5a98", "#58b868"), seed=3)
+    quadro_arte(c, 620, 60, 50, 60, "retrato", OURO, ("#2a3a50", "#e8c8a0", "#1a1a20"), seed=4)
+    relogio_parede(c, 470, 90, 12, "#e8e0c8", "#4a5468")
+    prateleira(c, 560, 250, 120, (OURO, "#e8d8b0", "#5ab060", "#c0392a"), "#4a3a2a", seed=3, tipo="caixas")
+    prateleira(c, 40, 230, 100, ("#e8d8b0", OURO, "#58a868"), "#4a3a2a", seed=4)
+    cabides(c, 230, 190, 3, 18, ("#2a5a3a", "#4a5468", OURO), "#4a3a2a")
+    luz_janela(c, 385, 140, "#ffe8a0", 150, 0.3)
+    sombra_parede(c, 0, 345, 0.3, (6, 8, 16))
     arq.rodape(c, 322, 345, "#2a3248")
 
 
 def c_chao(c):
     chaos.lajes(c, "#475068", tile=96, seed=6, haze=("#1a2030", 0.4, 60))
-    c.L.paint(ell(512, 402, 220, 26), hx("#2a6a3a"), ld=(0, -1), tones=3, grain=0.2, seed=3)
+    tapete_trancado(c, 512, 404, 230, 26, ("#2a6a3a", "#e8d8b0", "#f0c040", "#e8d8b0"), 5, seed=3)
+    desgaste_piso(c, "#0a1018", 50, 350, 440, seed=6, rachaduras=2)
+    moedas_soltas(c, 40, 300, 425, 5, seed=2)
 
 
 def c_meio(c):
@@ -162,6 +200,9 @@ def c_meio(c):
     bau(c, 820, GY + 2, 50, 32, cor="#4a5468", metal=OURO, ouro=True)
     notas(c, 900, GY + 2, 34, 16); notas(c, 900, GY - 14, 30, 14)
     saco_dinheiro(c, 970, GY + 2, 46)
+    abajur(c, 350, GY - 2, 30, "#ffe090", "#6a4a30", 0.4)
+    caneca(c, 440, GY - 2, "#e8d8b0"); vaso_planta(c, 560, GY + 2, 30, "#4a5468", "#5ab060", "folhas", 3)
+    livro_solto(c, 600, GY + 6, "#2a5a3a")
     pix.outline(L, 0.3)
 
 
@@ -187,11 +228,22 @@ def m_fundo(c):
         L.fill(ell(430, 78 + k * 18, 4, 4), hx(OURO))
     for x in (200, 600):
         lustre(c, x, 40, 20, "#aab4c8", "#ffe090", 3, 40, "CHAMA")
+    friso(c, 10, 18, "#2a3248", OURO, 22, "ponto")
+    lustre(c, 100, 30, 18, "#aab4c8", "#ffe090", 3, 30, "CHAMA"); lustre(c, 700, 30, 18, "#aab4c8", "#ffe090", 3, 30, "CHAMA")
+    relogio_parede(c, 340, 195, 12, "#e8e0c8", "#4a5468")
+    quadro_arte(c, 370, 220, 56, 40, "abstrato", OURO, ("#22302a", "#58a868", OURO), seed=3)
+    prateleira(c, 330, 290, 130, ("#e8d8b0", "#c07a3a", OURO, "#e8e0e0"), "#6a4a30", seed=4, tipo="frascos")
+    cabides(c, 20, 150, 2, 20, ("#2a5a3a", "#4a5468"), "#6a4a30")
+    luz_janela(c, 195, 150, "#9ac0ff", 150, 0.3); luz_janela(c, 645, 150, "#9ac0ff", 150, 0.3)
+    sombra_parede(c, 0, 345, 0.25, (6, 8, 16))
     arq.rodape(c, 322, 345, "#2a3248")
 
 
 def m_chao(c):
-    chaos.lajes(c, "#8a8a96", tile=76, seed=9, haze=("#3a3e4a", 0.3, 50), hi=0.9)
+    chaos.lajes(c, "#7a7a88", tile=76, seed=9, haze=("#3a3e4a", 0.3, 50), hi=0.9)
+    tapete_borda_tema(c, 396, 436, 360, 640, "#2a5a3a", OURO, "moedas", OURO, 40, seed=4, franja="#e8d890")
+    desgaste_piso(c, "#1a1a22", 70, 350, 440, seed=8, rachaduras=2, manchas="#c07a3a")
+    moedas_soltas(c, 40, 340, 428, 5, seed=5)
 
 
 def m_meio(c):
@@ -209,6 +261,12 @@ def m_meio(c):
     tigela(c, 130, ty, 14, "#5ab060", "#f0e8c0"); calice(c, 170, ty + 1, OURO, "#c07a3a")
     cadeira(c, 90, GY + 2, 1, "#4a5468", 50); cadeira(c, 210, GY + 2, -1, "#4a5468", 50)
     porquinho(c, 330, GY + 2, 54)
+    ty3 = mesa(c, 480, GY + 4, w=90, h=32, tampo="#aab4c8", perna="#5a6478")
+    pilha_moedas(c, 480, ty3 + 2, 6, 10, seed=2); caneca(c, 460, ty3 + 1, "#e8d8b0")
+    vaso_planta(c, 40, GY + 4, 34, "#4a5468", "#5ab060", "folhas", 3)
+    saco_dinheiro(c, 990, GY + 4, 38)
+    abajur(c, 240, GY - 2, 28, "#ffe090", "#6a4a30", 0.4)
+    pilha_moedas(c, 870, GY - 66, 4, 8, seed=7)
     pix.outline(L, 0.3)
 
 
@@ -239,3 +297,8 @@ AMBIENTES = {
                  vivos=[vivo("ESTRELAS", "FUNDO", 70, 60, a=700, b=170, cor="#FFE8B0", n=14, alfa=0.8, seed=5),
                         vivo("FEIXE", "FUNDO", 70, 50, a=110, b=290, cor="#FFE8B0", n=1, alfa=0.18, seed=6)]),
 }
+
+
+from props_final import aplicar_final
+import props_final_temas
+aplicar_final(AMBIENTES, "slime_moedas")

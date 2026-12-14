@@ -152,7 +152,7 @@ def m_frente(c): _frente(c, 6)
 
 _NOITE = ("#06031C", "#3A2A7A")
 def _estr(): return vivo("ESTRELAS", "LONGE", 0, 0, a=512, b=300, cor="#FFFFFF", n=40, alfa=0.9, seed=3, periodo=4)
-AMBIENTES = {
+_AMB_BASE = {
     "trabalho": Amb(t_longe, t_fundo, t_chao, t_meio, t_frente, post="ext", reserva=_NOITE, luz=("#CFC0FF", "#0E0A2A"),
                     emissores=[emissor("RUNA", 12, 380, 330, 650, 392, "#9FE8FF", tam=1.4, periodo=7), emissor("BRILHO", 36, 0, 60, 1024, 380, "#CFC0FF", tam=1.4, periodo=6)],
                     vivos=[_estr(), vivo("COMETA", "LONGE", 60, 40, a=220, b=90, cor="#9FE8FF", n=1, alfa=0.9, seed=2, periodo=9)]),
@@ -166,4 +166,68 @@ AMBIENTES = {
     "comer": Amb(m_longe, m_fundo, m_chao, m_meio, m_frente, post="ext", reserva=_NOITE, luz=("#FFD890", "#0E0A2A"),
                  emissores=[emissor("BRILHO", 30, 0, 60, 1024, 380, "#FFD890", tam=1.4, periodo=6), emissor("VAGALUME", 8, 24, 200, 1000, 390, "#FFD890", "#9FE8FF", tam=1.4, periodo=12, frente=True)],
                  vivos=[_estr(), vivo("COLUNA", "MEIO", 360, 330, a=60, b=10, cor="#F0F0FF", n=4, alfa=0.2, seed=6, periodo=4.8)]),
+}
+
+# ====== CAPRICHO (rodada 2)
+def X_t_fundo(c):
+    cata_vento(c, 60, 346, 90); cata_vento(c, 700, 346, 70)
+    guirlanda(c, 20, 740, 26, ("#cfc0ff", "#9fe8ff", "#ffd8ff"), 18, 18, luz=True, seed=3)
+    antes = [(330, 296), (390, 300)]
+    clarabola(c, 440, 346, 60, 26, "#cfc0ff", "#3a3a7a") if False else None
+    for x in (230, 640): clarabola(c, x, 346, 50, 22, "#9fe8ff", "#3a3a7a")
+def X_t_meio(c):
+    for x, k in ((1000, "#ffd878"),): jarro_estrelas(c, x, GY + 4, 26, k)
+    mapa_estelar(c, 460, GY - 30, 0) if False else None
+    mobile_planetas(c, 540, 220) if False else None
+def X_t_chao(c): pegadas_gato(c, 380, 640, 412, 8, "#1a1448", 90, 3)
+def X_t_frente(c): pass
+
+def X_l_fundo(c):
+    varal(c, 40, 280, 250, 40, 5, seed=4, cores=("#cfc0ff", "#9fe8ff", "#ffd8ff", "#ffd878"))
+    for x in (440, 620): clarabola(c, x, 346, 56, 24, "#cfc0ff", "#3a3a7a")
+    cata_vento(c, 710, 346, 80)
+    guirlanda(c, 380, 760, 40, ("#ffd878", "#9fe8ff"), 12, 14, luz=True, seed=5)
+def X_l_meio(c):
+    jarro_estrelas(c, 40, GY + 4, 26); jarro_estrelas(c, 1000, GY + 4, 24, "#9fe8ff")
+    sacos(c, 960, GY + 4, 1, "#6a5aa0", 28, 30) if False else None
+    caixote(c, 600, GY + 4, 30, 26, "#4a3a8a") if False else None
+def X_l_chao(c): pegadas_gato(c, 380, 640, 412, 8, "#1a1448", 90, 6)
+def X_l_frente(c): pass
+
+def X_c_fundo(c):
+    mobile_planetas(c, 190, 150); mobile_planetas(c, 600, 120, ("#9fe8ff", "#ffd878", "#ff9ad8"))
+    prateleira(c, 40, 100, 130, "frascos", "#2a1a5a", seed=3); prateleira(c, 600, 250, 110, "livros", "#2a1a5a", seed=4)
+    mapa_estelar(c, 130, 250, 30)
+    relogio_parede(c, 690, 100, 14, "#c8c0e8", "#4a3a8a")
+    c.L.shaft([(300, 90), (470, 90), (560, 345), (210, 345)], hx("#cfc0ff"), 0.07)
+    luz_prop(c, 384, 170, 120, "#cfc0ff", 0.4, glow=0.0, solar=True)
+def X_c_meio(c):
+    jarro_estrelas(c, 380, GY + 4, 24); cama_gato(c, 360 + 60, GY + 8, 50, "#4a3a8a", "#ffd878") if False else None
+    planta_vaso(c, 1000, GY + 4, 70, "#6a6aff", "#4a3a8a")
+def X_c_chao(c): tapete_estilo(c, "estrelas", 380, 448, 300, 720, "#2a1a6a", "#ffd878", "#ffd878", cor3="#cfc0ff", franjas=False) if False else None
+def X_c_frente(c): cortina_frente(c, 1, "#2a1a5a", "#ffd878", 90, 220, 3)
+
+def X_m_fundo(c):
+    guirlanda(c, 0, 768, 60, ("#ffd890", "#cfc0ff", "#9fe8ff"), 20, 16, luz=True, seed=6)
+    quadro_pequeno(c, 330, 230, 0, 0) if False else None
+    for x in (240, 460): c.L.fill(rect(x, 310, x + 3, 345), hx("#3a2a6a"))
+def X_m_meio(c):
+    jarro_estrelas(c, 200, GY - 52, 20)
+    planta_vaso(c, 40, GY + 4, 60, "#6a6aff", "#4a3a8a") if False else None
+    c.L.paint(rect(290, GY - 70, 296, GY + 4), hx("#4a3a8a"), ld=(-1, 0), tones=3) if False else None
+def X_m_chao(c): tapete_estilo(c, "estrelas", 350, 426, 150, 880, "#4a2a8a", "#ffd878", "#ffd878", cor3="#fff0b0")
+def X_m_frente(c): pass
+
+AMBIENTES = {
+    "trabalho": mais(_AMB_BASE["trabalho"], fundo=X_t_fundo, meio=X_t_meio, chao=X_t_chao,
+                     longe=lambda c: lua_ext(c, 360, 150, "#cfc0ff", 0.5, 140),
+                     vivos=[vivo("COMETA", "LONGE", 300, 20, a=200, b=80, cor="#FFD8FF", n=1, alfa=0.9, seed=7, periodo=11), vivo("SOBE", "MEIO", 0, 200, a=1024, b=190, cor="#CFC0FF", n=8, alfa=0.7, seed=3, periodo=9, plus=True)]),
+    "lazer": mais(_AMB_BASE["lazer"], fundo=X_l_fundo, meio=X_l_meio, chao=X_l_chao,
+                  longe=lambda c: lua_ext(c, 160, 120, "#cfc0ff", 0.5, 140),
+                  vivos=[vivo("SOBE", "MEIO", 0, 200, a=1024, b=190, cor="#9FE8FF", n=8, alfa=0.7, seed=4, periodo=9, plus=True)]),
+    "casa": mais(_AMB_BASE["casa"], fundo=X_c_fundo, meio=X_c_meio, frente=X_c_frente,
+                 vivos=[vivo("SOBE", "MEIO", 100, 100, a=800, b=260, cor="#CFC0FF", n=8, alfa=0.7, seed=5, periodo=9, plus=True)]),
+    "comer": mais(_AMB_BASE["comer"], fundo=X_m_fundo, meio=X_m_meio, chao=X_m_chao,
+                  longe=lambda c: lua_ext(c, 400, 140, "#cfc0ff", 0.45, 120),
+                  vivos=[vivo("SOBE", "MEIO", 0, 200, a=1024, b=190, cor="#FFD890", n=8, alfa=0.7, seed=6, periodo=9, plus=True)]),
 }

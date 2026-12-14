@@ -11,6 +11,7 @@ import ceus, arq, chaos
 from props_base import *
 from props_dragoes import *
 from props_cenas_ping_slime import *
+from props_ping_slime_2 import *
 from props import crystal, crystal_cluster, book_rows, rock
 from mundo import YH
 
@@ -63,11 +64,24 @@ def t_fundo(c):
                 else:
                     bolo(c, x + 30 + j * 55, yy, 40, 2, (LIGA[(j * 2 + k) % 6], "#f4c0d6", CHOC), False)
     lustre(c, 384, 60, 22, "#ffd870", "#fff0a0", 3, 60, "CHAMA")
+    friso(c, 16, 24, "#d8688a", "#fff0d0", 20, "onda")
+    relogio_parede(c, 270, 70, 13, "#fff4f8", "#d8688a")
+    quadro_arte(c, 470, 60, 56, 40, "abstrato", "#d8688a", ("#fff0f4", "#ff7aa8", "#8ae0c8"), seed=3)
+    pegboard(c, 240, 230, 330, 300, "#e8a0c0", ("martelo", "chave", "pa"), seed=3)
+    cabides(c, 450, 210, 3, 20, ("#fff4f8", "#ff7aa8", "#8ae0c8"), "#9a5a3a")
+    luzinhas(c, 10, 760, 32, 18, ("#ffd890", "#ffb0d0", "#fff0c0"), 20, 0.12)
+    luz_janela(c, 380, 110, "#fff0d0", 170, 0.45)
+    sombra_parede(c, 0, 345, 0.2, (80, 20, 50))
     arq.rodape(c, 322, 345, "#d8688a")
 
 
 def t_chao(c):
     chaos.lajes(c, "#d888aa", tile=76, seed=4, haze=("#b05880", 0.3, 50), hi=0.7)
+    tapete_xadrez(c, 396, 436, 330, 690, ("#d06a98", "#8a3a62"), 12, "#e8a0c0", seed=3)
+    desgaste_piso(c, "#7a2a4a", 60, 350, 440, seed=4, rachaduras=2, manchas="#fff0c0")
+    for k in range(40):
+        x = c.rng.uniform(20, 1000); y = c.rng.uniform(356, 444)
+        c.L.fill(rect(x, y, x + 2, y + 1), hx(LIGA[k % 6]))        # granulado no chao
 
 
 def t_meio(c):
@@ -86,6 +100,10 @@ def t_meio(c):
     cupcake(c, 790, GY, 38, "#d8a060", "#ff8ac0"); cupcake(c, 840, GY, 30, "#d8a060", "#8ae0c8")
     barril(c, 930, GY + 2, 34, 44, "#f4c0d6", "#ff7aa8")
     bolo(c, 990, GY + 2, 40, 2, (LIGA[2], "#f4c0d6", CHOC), False)
+    caneca(c, 270, ty - 1, "#fff4f8"); papeis(c, 100, ty - 1, 2, "#fff0f4", 2)
+    caixa_suprimentos(c, 450, GY + 4, 34, 24, "#f4c0d6", "#ff7aa8", 2)
+    pilha_livros(c, 500, GY + 2, 3, 24, seed=3)
+    vaso_planta(c, 40, GY + 4, 28, "#f4c0d6", "#8ae0b0", "flor", 3)
     pix.outline(L, 0.3)
 
 
@@ -105,6 +123,12 @@ def l_fundo(c):
     for x, h, col in ((90, 130, ("#ff5a8a", "#f4c0d6")), (180, 100, ("#58b8ff", "#f4c0d6")), (330, 120, ("#8aff7a", "#f4c0d6")), (700, 110, ("#c07aff", "#f4c0d6"))):
         pirulito(c, x, 312, h, 22, col)
     algodao_doce(c, 450, 312, 90, "#ffa8d8", "#a8e0ff")
+    bandeirola(c, 0, 768, 130, 22, tuple(LIGA), 22)
+    for x in (30, 250, 640, 740):
+        cupcake(c, x, 330, 40, "#d8a060", LIGA[int(x) % 6])
+    for x, y in ((120, 40), (400, 30), (680, 50)):
+        rosquinha(c, x, y, 22, "#d8a060", LIGA[int(x) % 6])
+    luz_janela(c, 380, 150, "#fff0d0", 220, 0.3)
 
 
 def l_chao(c):
@@ -114,6 +138,11 @@ def l_chao(c):
     c.L.paint_v(m, hx("#8a5a3a"), hx("#4a2a14"), y0=406, y1=442)
     c.L.fill(line([(120, 420), (200, 418), (320, 422)], 1) & m, hx("#c8905a"))
     c.L.fill(line([(560, 428), (700, 426), (860, 430)], 1) & m, hx("#c8905a"))
+    desgaste_piso(c, "#7a2a4a", 30, 350, 440, seed=4, rachaduras=2, manchas="#fff0c0")
+    for k in range(60):
+        x = c.rng.uniform(20, 1000); y = c.rng.uniform(350, 400)
+        c.L.fill(rect(x, y, x + 2, y + 1), hx(LIGA[k % 6]))
+    chaos.pedras_caminho(c, 392, 40, 980, 60, "#f4c0d6", seed=2)
 
 
 def l_meio(c):
@@ -127,6 +156,11 @@ def l_meio(c):
     pirulito(c, 800, GY + 4, 110, 22, ("#ffe04a", "#f4c0d6"))
     bolo(c, 920, GY + 2, 70, 3, (ROSA, "#f4c0d6", CHOC), True)
     L.fill(poly([(600, GY - 4), (640, GY - 4), (620, GY - 30)]), hx("#ff5a8a"))
+    rosquinha(c, 40, GY - 4, 18, "#d8a060", "#ffe04a"); cupcake(c, 380, GY + 2, 28, "#d8a060", "#8ae0c8")
+    sorvete(c, 640, GY + 2, 50, (LIGA[1], "#fff0c0", LIGA[4]))
+    placa_madeira(c, 540, GY + 4, 40, 34, "#f4c0d6", "#ff7aa8")
+    borboleta(c, 500, GY - 100, "#ffe04a"); borboleta(c, 270, GY - 110, "#8ae0c8")
+    c.ilumina(70, GY - 100, 50, "#ffe0f0", 0.25, "PULSO", prof=30, tremor=0.2, glow=0.5)
     pix.outline(L, 0.3)
 
 
@@ -153,12 +187,21 @@ def c_fundo(c):
         L.fill(ell(x, 24, 10, 14), hx("#f4c0d6"))
     for x in (200, 540):
         lanterna_papel(c, x, 120, 10, "#f0a0c0", fio=100, forca=0.4)
+    quadro_arte(c, 150, 190, 50, 40, "abstrato", "#f4c0d6", ("#fff0f4", "#ff7aa8", "#8ae0c8"), seed=3)
+    quadro_arte(c, 600, 190, 44, 52, "retrato", "#f4c0d6", ("#fff0f4", "#e8c8a0", "#6a3a22"), seed=4)
+    relogio_parede(c, 440, 190, 13, "#fff4f8", "#d8688a")
+    prateleira(c, 30, 262, 110, ("#ff7aa8", "#8ae0c8", "#ffd870"), "#f4c0d6", seed=3, tipo="frascos")
+    prateleira(c, 640, 262, 100, ("#fff4f8", "#ff7aa8"), "#f4c0d6", seed=4, tipo="caixas")
+    luzinhas(c, 10, 760, 40, 16, ("#ffb0d0", "#fff0c0", "#8ae0c8"), 22, 0.12)
+    luz_janela(c, 380, 130, "#fff0d0", 150, 0.4)
+    sombra_parede(c, 0, 345, 0.2, (80, 40, 20))
     arq.rodape(c, 322, 345, "#f4c0d6")
 
 
 def c_chao(c):
     chaos.tabuas(c, "#c08a4a", seed=6, tile=300)
-    c.L.paint(ell(512, 402, 220, 26), hx("#ff8ac0"), ld=(0, -1), tones=4, grain=0.2, seed=3)
+    tapete_borda_tema(c, 384, 428, 300, 724, "#c0508a", "#7a2a50", "doces", "#ffc0d8", 46, seed=3, franja="#e8a0c0")
+    desgaste_piso(c, "#5a2a14", 60, 350, 440, seed=6, rachaduras=2, manchas="#ff8ac0")
 
 
 def c_meio(c):
@@ -172,6 +215,9 @@ def c_meio(c):
     rosquinha(c, 750, ty - 2, 12, "#d8a060", "#ff7ac0"); cupcake(c, 785, ty + 2, 24, "#d8a060", "#8ae0c8")
     cadeira(c, 850, GY + 2, -1, "#ff7aa8", 52)
     cupcake(c, 940, GY + 2, 42, "#d8a060", "#ffe04a")
+    abajur(c, 340, GY - 2, 28, "#ffd0e0", "#f4c0d6", 0.4)
+    vaso_planta(c, 540, GY + 2, 28, "#f4c0d6", "#8ae0b0", "flor", 3)
+    caneca(c, 720, ty - 1, "#fff4f8"); livro_solto(c, 380, GY + 6, "#ff7aa8")
     pix.outline(L, 0.3)
 
 
@@ -198,11 +244,26 @@ def m_fundo(c):
     L.paint(rect(0, 0, 768, 18), hx("#ff7aa8"), ld=(0, -1), tones=3)
     for x in range(0, 768, 48):
         L.fill(rect(x, 0, x + 24, 18), hx("#f4c0d6"))
+    friso(c, 22, 28, "#ff7aa8", "#fff0f4", 20, "ponto")
+    neon_tira(c, 300, 112, 470, 112, "#ff5a9a", 0.4, 3, 3)
+    lanterna_papel(c, 200, 100, 12, "#ffb0d0", fio=80, forca=0.5); lanterna_papel(c, 330, 150, 12, "#8ae0c8", fio=130, forca=0.5)
+    lanterna_papel(c, 440, 150, 12, "#ffe08a", fio=130, forca=0.5); lanterna_papel(c, 540, 100, 12, "#ffb0d0", fio=80, forca=0.5)
+    quadro_negro(c, 310, 170, 470, 260, "#fff0f4", "#3a2030", "#ff7aa8", True, 4)
+    relogio_parede(c, 130, 270, 13, "#fff4f8", "#ff7aa8")
+    prateleira(c, 580, 262, 130, ("#ff7aa8", "#8ae0c8", "#ffd870", "#fff4f8"), "#f4c0d6", seed=3, tipo="frascos")
+    prateleira(c, 40, 262, 120, ("#fff4f8", "#ff7aa8"), "#f4c0d6", seed=4, tipo="caixas")
+    luz_janela(c, 175, 150, "#fff4e0", 170, 0.45); luz_janela(c, 695, 150, "#fff4e0", 170, 0.45)
+    sombra_parede(c, 0, 345, 0.15, (20, 80, 70))
     arq.rodape(c, 322, 345, "#ff7aa8")
 
 
 def m_chao(c):
     chaos.lajes(c, "#e8a0c0", tile=70, seed=9, haze=("#b05880", 0.3, 50), hi=0.7)
+    tapete_xadrez(c, 396, 436, 390, 650, ("#58b8a0", "#2a7a68"), 12, "#8ae0c8", seed=4)
+    desgaste_piso(c, "#7a2a4a", 60, 350, 440, seed=8, rachaduras=2, manchas="#ff7aa8")
+    for k in range(40):
+        x = c.rng.uniform(20, 1000); y = c.rng.uniform(356, 444)
+        c.L.fill(rect(x, y, x + 2, y + 1), hx(LIGA[k % 6]))
 
 
 def m_meio(c):
@@ -217,6 +278,9 @@ def m_meio(c):
         L.paint(rect(x - 1, GY + 8, x + 1, GY + 24), hx("#f4c0d6"), ld=(-1, 0), tones=2)
     sorvete(c, 360, GY + 2, 90, (LIGA[0], "#fff0c0", LIGA[3]))
     cupcake(c, 960, GY + 2, 40, "#d8a060", "#ff8ac0")
+    caneca(c, 130, GY - 86, "#fff4f8"); caixa_suprimentos(c, 40, GY + 4, 30, 22, "#f4c0d6", "#ff7aa8", 2)
+    vaso_planta(c, 470, GY + 2, 30, "#f4c0d6", "#8ae0b0", "flor", 4)
+    rosquinha(c, 270, GY - 88, 10, "#d8a060", "#8ae0c8")
     pix.outline(L, 0.3)
 
 

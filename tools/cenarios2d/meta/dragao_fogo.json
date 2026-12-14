@@ -65,6 +65,15 @@
      "forca": 0.55,
      "tipo": "CHAMA",
      "plano": "MEIO"
+    },
+    {
+     "x": 360.0,
+     "y": 328.0,
+     "raio": 34.0,
+     "cor": "#FF9A3A",
+     "forca": 0.4,
+     "tipo": "CHAMA",
+     "plano": "MEIO"
     }
    ],
    "fontes": [
@@ -131,6 +140,17 @@
      "raio": 221.0,
      "prof": 20.0,
      "tremor": 0.8,
+     "solar": false,
+     "plano": "MEIO"
+    },
+    {
+     "x": 360.0,
+     "y": 328.0,
+     "cor": "#FF9A3A",
+     "forca": 0.32000000000000006,
+     "raio": 200.0,
+     "prof": 40.0,
+     "tremor": 0.6,
      "solar": false,
      "plano": "MEIO"
     }
@@ -214,6 +234,22 @@
      "periodo": 7,
      "frente": false,
      "plus": true
+    },
+    {
+     "tipo": "SOBE",
+     "plano": "MEIO",
+     "x": 0,
+     "y": 150,
+     "a": 1024,
+     "b": 230,
+     "cor": "#FFB060",
+     "cor2": "#FFFFFF",
+     "n": 14,
+     "alfa": 0.55,
+     "seed": 31,
+     "periodo": 9,
+     "frente": false,
+     "plus": true
     }
    ],
    "reserva": [
@@ -253,6 +289,33 @@
      "forca": 0.55,
      "tipo": "CHAMA",
      "plano": "MEIO"
+    },
+    {
+     "x": 215.0,
+     "y": 324.0,
+     "raio": 34.0,
+     "cor": "#FF9A3A",
+     "forca": 0.45,
+     "tipo": "CHAMA",
+     "plano": "MEIO"
+    },
+    {
+     "x": 850.0,
+     "y": 324.0,
+     "raio": 34.0,
+     "cor": "#FF9A3A",
+     "forca": 0.45,
+     "tipo": "CHAMA",
+     "plano": "MEIO"
+    },
+    {
+     "x": 170.0,
+     "y": 380.0,
+     "raio": 28.6,
+     "cor": "#FF6A1C",
+     "forca": 0.4,
+     "tipo": "BRASA",
+     "plano": "MEIO"
     }
    ],
    "fontes": [
@@ -285,6 +348,39 @@
      "forca": 0.5225,
      "raio": 221.0,
      "prof": 20.0,
+     "tremor": 0.8,
+     "solar": false,
+     "plano": "MEIO"
+    },
+    {
+     "x": 215.0,
+     "y": 324.0,
+     "cor": "#FF9A3A",
+     "forca": 0.36000000000000004,
+     "raio": 200.0,
+     "prof": 40.0,
+     "tremor": 0.6,
+     "solar": false,
+     "plano": "MEIO"
+    },
+    {
+     "x": 850.0,
+     "y": 324.0,
+     "cor": "#FF9A3A",
+     "forca": 0.36000000000000004,
+     "raio": 200.0,
+     "prof": 40.0,
+     "tremor": 0.6,
+     "solar": false,
+     "plano": "MEIO"
+    },
+    {
+     "x": 170.0,
+     "y": 380.0,
+     "cor": "#FF6A1C",
+     "forca": 0.36000000000000004,
+     "raio": 154.0,
+     "prof": 15.0,
      "tremor": 0.8,
      "solar": false,
      "plano": "MEIO"
@@ -466,6 +562,15 @@
      "plano": "FUNDO"
     },
     {
+     "x": 630.0,
+     "y": 208.0,
+     "raio": 22.0,
+     "cor": "#FFB050",
+     "forca": 0.28,
+     "tipo": "CHAMA",
+     "plano": "FUNDO"
+    },
+    {
      "x": 512.0,
      "y": 396.0,
      "raio": 220.0,
@@ -498,6 +603,24 @@
      "raio": 34.0,
      "cor": "#FF7A30",
      "forca": 0.55,
+     "tipo": "CHAMA",
+     "plano": "MEIO"
+    },
+    {
+     "x": 360.0,
+     "y": 328.0,
+     "raio": 34.0,
+     "cor": "#FF9A3A",
+     "forca": 0.4,
+     "tipo": "CHAMA",
+     "plano": "MEIO"
+    },
+    {
+     "x": 760.0,
+     "y": 360.0,
+     "raio": 22.0,
+     "cor": "#FFB050",
+     "forca": 0.28,
      "tipo": "CHAMA",
      "plano": "MEIO"
     }
@@ -577,6 +700,17 @@
      "raio": 221.0,
      "prof": 20.0,
      "tremor": 0.8,
+     "solar": false,
+     "plano": "MEIO"
+    },
+    {
+     "x": 360.0,
+     "y": 328.0,
+     "cor": "#FF9A3A",
+     "forca": 0.32000000000000006,
+     "raio": 200.0,
+     "prof": 40.0,
+     "tremor": 0.6,
      "solar": false,
      "plano": "MEIO"
     }
@@ -660,6 +794,22 @@
      "periodo": 5.5,
      "frente": false,
      "plus": true
+    },
+    {
+     "tipo": "SOBE",
+     "plano": "MEIO",
+     "x": 0,
+     "y": 150,
+     "a": 1024,
+     "b": 230,
+     "cor": "#FFB060",
+     "cor2": "#FFFFFF",
+     "n": 14,
+     "alfa": 0.55,
+     "seed": 31,
+     "periodo": 9,
+     "frente": false,
+     "plus": true
     }
    ],
    "reserva": [
@@ -733,6 +883,15 @@
      "raio": 34.0,
      "cor": "#FF7A30",
      "forca": 0.55,
+     "tipo": "CHAMA",
+     "plano": "MEIO"
+    },
+    {
+     "x": 240.0,
+     "y": 328.0,
+     "raio": 34.0,
+     "cor": "#FF9A3A",
+     "forca": 0.4,
      "tipo": "CHAMA",
      "plano": "MEIO"
     }
@@ -812,6 +971,17 @@
      "raio": 221.0,
      "prof": 20.0,
      "tremor": 0.8,
+     "solar": false,
+     "plano": "MEIO"
+    },
+    {
+     "x": 240.0,
+     "y": 328.0,
+     "cor": "#FF9A3A",
+     "forca": 0.32000000000000006,
+     "raio": 200.0,
+     "prof": 40.0,
+     "tremor": 0.6,
      "solar": false,
      "plano": "MEIO"
     }

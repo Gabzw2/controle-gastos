@@ -72,10 +72,20 @@ def t_fundo(c):
         lanterna_papel(c, x, 50, 10, "#ff9a60", fio=50, forca=0.4)
     F(c, rect(0, 60, 768, 68), "#2a1a16")
     arq.rodape(c, 322, 345, "#2a1a16")
+    lambril(c, 262, 345, "#2a1a16", "ripado", seed=4)
+    friso_topo(c, 0, 12, "#2a1a16", "#a07ad8")
+    prateleira(c, 40, 250, 150, ("pote", "frasco", "livro", "vela"), "#2a1a16")
+    prateleira(c, 600, 250, 130, ("caixa", "garrafa", "vaso"), "#2a1a16")
+    quadro_grupo(c, 640, 100, ("paisagem", "abstrato"), "#a07ad8", 0.8) if False else None
+    luz_janela(c, 400, 200, 130, "#b898ff", 0.45)
+    luz_janela(c, 150, 90, 80, "#ffc890", 0.4)
+    canto_teia(c, 12, 4, 1, 34)
 
 
 def t_chao(c):
     chaos.tabuas(c, "#4a3228", seed=5, tile=280, haze=("#1a1438", 0.4, 50))
+    tapete_tema(c, 345, 425, 330, 700, "persa", "#4a2a6a", "#d8a850", "#1e1030")
+    desgaste_piso(c, "#0a0614", 0.25, seed=5)
 
 
 def t_meio(c):
@@ -88,11 +98,17 @@ def t_meio(c):
     F(c, line([(920, GY - 100), (920, GY - 76)], 1), "#2a1a16")
     andon(c, 700, GY + 8, 48, "#ff9a60", 0.45)
     barril(c, 960, GY + 8, 24, 30, "#3a2a2a")
+    miudeza(c, "vela", 140, GY + 6, "#e8dcc0") if False else None
+    miudeza(c, "xicara", 215, ty); miudeza(c, "bule", 160, ty)
+    miudeza(c, "cranio", 870, GY + 8) if False else None
+    planta_vaso(c, 60, GY + 8, 56, "bonsai")
+    sombra_chao(c, [(210, GY + 8, 110), (840, GY + 8, 60), (960, GY + 10, 40)])
     pix.outline(L, 0.3)
 
 
 def t_frente(c):
     _frente_cachos(c, 5)
+    frente_pilares(c, "#100816", 18, True) if False else None
 
 
 # ================================================================================================ LAZER: bosque de glicínias
@@ -109,11 +125,17 @@ def l_fundo(c):
     lanterna_pedra(c, 190, 304, 40, "#5a5a74", "#ffc890", 0.3)
     lanterna_pedra(c, 600, 304, 40, "#5a5a74", "#ffc890", 0.3)
     _nevoa(c, (270, 296), "#7a5ab8", 0.25)
+    luz_janela(c, 190, 276, 90, "#ffc890", 0.45)
+    luz_janela(c, 600, 276, 90, "#ffc890", 0.45)
+    luz_janela(c, 440, 330, 120, "#c8a8ff", 0.4)
+    cairn(c, 680, 304, 4, "#5a5a74")
 
 
 def l_chao(c):
     chaos.terreno(c, "#2a3a4a", "#1e2a3a", "musgo", seed=9, amp=14, rim="#6a7ab8", tufos="#4a6a7a", pontos=("#c8a8ff", 40), bias=0.1)
     chaos.pedras_caminho(c, 404, 60, 980, 62, "#5a5a78", seed=3)
+    chao_detalhes(c, "folhas", seed=9, n=0.7, cor="#7a5ab8")
+    desgaste_piso(c, "#0a0614", 0.2, seed=9)
 
 
 def l_meio(c):
@@ -126,6 +148,10 @@ def l_meio(c):
     rock(L, 470, GY + 12, 22, 9, "#5a5a74", 4)
     for x in (410, 560, 640):
         F(c, ell(x, GY + 10, 3, 1.5), "#d8c0ff")
+    miudeza(c, "caixa", 340, GY + 8) if False else None
+    miudeza(c, "garrafa", 810, GY + 8); miudeza(c, "xicara", 840, GY + 8)
+    planta_vaso(c, 400, GY + 8, 40, "bonsai") if False else None
+    sombra_chao(c, [(290, GY + 8, 34), (760, GY + 8, 34), (860, GY + 8, 70)])
     pix.outline(L, 0.3)
 
 
@@ -153,10 +179,19 @@ def c_fundo(c):
     for x in (20, 520, 744):
         arq.pilastra(c, x - 6, 0, 345, 14, cor="#2a1a16")
     arq.rodape(c, 322, 345, "#2a1a16")
+    lambril(c, 262, 345, "#3a2a22", "painel", seed=6)
+    friso_topo(c, 0, 12, "#2a1a16", "#a07ad8")
+    prateleira(c, 560, 250, 150, ("vaso", "livro", "relogio"), "#2a1a16") if False else None
+    quadro_grupo(c, 760, 100, ("paisagem", "retrato"), "#a07ad8", 0.8) if False else None
+    luz_janela(c, 270, 170, 140, "#b898ff", 0.5)
+    luz_janela(c, 645, 195, 100, "#ffc890", 0.5)
+    canto_teia(c, 744, 4, -1, 34)
 
 
 def c_chao(c):
-    piso_tatame(c, "#a09870", "#2a3a2a", seed=8, haze=("#1a1438", 0.35, 60))
+    piso_tatame2(c, "#9a7430", "#201808", seed=8, haze=("#1a1438", 0.35, 60))
+    tapete_tema(c, 345, 415, 380, 640, "oval", "#4a2a6a", "#d8a850", "#1e1030")
+    desgaste_piso(c, "#0a0614", 0.2, seed=8)
 
 
 def c_meio(c):
@@ -169,6 +204,9 @@ def c_meio(c):
     almofada_zabuton(c, 150, GY + 12, 38, "#6a3a8a"); almofada_zabuton(c, 290, GY + 12, 38, "#6a3a8a")
     biombo(c, 100, GY + 8, 120, 90, "#d8cca8", "#2a1a16", "#6a3a8a") if False else None
     katana_kake(c, 940, GY + 6)
+    miudeza(c, "livro", 330, GY + 8); miudeza(c, "vela", 700, GY + 8, "#e8dcc0") if False else None
+    planta_vaso(c, 1000, GY + 8, 50, "bonsai") if False else None
+    sombra_chao(c, [(220, GY + 8, 60), (760, GY + 8, 170), (940, GY + 8, 50)])
     pix.outline(L, 0.3)
 
 
@@ -190,10 +228,14 @@ def m_fundo(c):
         arvore_glicinia(c, x, 304, h, "#2a2030", "#7a52b8", "#a888e0", "#1e3a30", seed=x, cachos=22, glow=0.3)
     lamparinas_cordao(c, 0, 768, 50, 14, 22, "#ff9a60", 0.3)
     _nevoa(c, (290, 310), "#7a5ab8", 0.22)
+    luz_janela(c, 150, 265, 100, "#ffc890", 0.5)
+    luz_janela(c, 600, 265, 100, "#ffc890", 0.5)
+    luz_janela(c, 380, 230, 130, "#b898ff", 0.4)
 
 
 def m_chao(c):
     chaos.tabuas(c, "#4a3a30", seed=6, tile=300, haze=("#1a1438", 0.4, 50))
+    desgaste_piso(c, "#0a0614", 0.22, seed=6)
     F(c, rect(0, YH, 1024, YH + 3), "#1a1018")
 
 
@@ -214,6 +256,9 @@ def m_meio(c):
     for x in (220, 380, 720, 860):
         almofada_zabuton(c, x, GY + 12, 38, "#6a3a8a")
     lanterna_pedra(c, 540, GY + 4, 44, "#6a6a88", "#ffc890", 0.45)
+    miudeza(c, "bule", 270, ty) if False else None
+    miudeza(c, "garrafa", 130, GY + 8) if False else None
+    sombra_chao(c, [(300, GY + 8, 150), (790, GY + 8, 150), (540, GY + 8, 30)])
     pix.outline(L, 0.3)
 
 

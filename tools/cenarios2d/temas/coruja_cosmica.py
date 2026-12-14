@@ -12,6 +12,7 @@ from props_base import *
 from props_dragoes import constelacao, astrolabio_parede, planetario, cristal_flutuante, plataforma_cosmica, asteroide
 from props import crystal, crystal_cluster, book_rows, rock
 from props_cao_coruja import *
+from props_cao_coruja_2 import *
 from mundo import YH
 
 NOME = "Coruja Cósmica"
@@ -106,7 +107,7 @@ def l_fundo(c):
 
 
 def l_chao(c):
-    chao_casca(c, "#4a3a72", CIANO, seed=7, amp=10, rim="#c0a8ff")
+    chao_galho(c, "#6a5aa8", "#2a1e5a", "#d0b8ff", CIANO, seed=7, amp=8)
 
 
 def l_meio(c):
@@ -151,7 +152,7 @@ def c_fundo(c):
 
 def c_chao(c):
     chaos.tabuas(c, "#4a3466", seed=5, tile=260, haze=("#1a1038", 0.5, 60))
-    chaos.tapete(c, y0=350, y1=426, x0=100, x1=500, cor="#5a2a9a", borda="#ffd878", faixa="#8a5ad0", losango=("#ffd878", "#3a1a6a"), franjas="#ffd878")
+    tapete_motivos(c, "estrela", y0=350, y1=426, x0=100, x1=500, cor="#4a2a8a", borda="#ffd878", motivo_cor="#ffd878", motivo_cor2="#7fe8ff", faixa="#8a5ad0", passo=54, franjas="#ffd878")
 
 
 def c_meio(c):
@@ -190,7 +191,7 @@ def m_fundo(c):
 
 
 def m_chao(c):
-    chao_casca(c, "#4a3a72", OURO, seed=9, amp=8, rim="#c0a8ff")
+    chao_galho(c, "#6a5aa8", "#2a1e5a", "#d0b8ff", OURO, seed=9, amp=6)
 
 
 def m_meio(c):
@@ -238,3 +239,136 @@ AMBIENTES = {
                         vivo("COMETA", "LONGE", 100, 40, a=220, b=70, cor="#BFE8FF", alfa=0.8, seed=8, periodo=15),
                         vivo("COLUNA", "MEIO", 520, 320, a=40, b=8, cor="#E8D8FF", n=4, alfa=0.14, seed=7, periodo=5)]),
 }
+
+
+# ================================================================================================ CAPRICHO (extras por camada)
+def x_t_fundo(c):
+    L = c.L
+    quadro_fotos(c, 250, 250, 4, "#5a3a78", seed=3, tema="coruja")
+    cartaz(c, 560, 230, 30, 40, "#cfc0f0", "estrela", "#ffd878")
+    cartaz(c, 600, 240, 28, 36, "#cfc0f0", "grafico", "#7fe8ff")
+    post_its(c, 180, 240, 3, 2, ("#ffd878", "#ff7ad0", "#7fe8ff"))
+    placa_nome(c, 330, 292, 110, 12, "#5a3a78", "#cfe8ff")
+    mobile_estrelas(c, 600, 12, 2, "#cfe8ff", 40)
+    for x, y in ((190, 300), (250, 310)):
+        pena(c, x, y, 0.3, 14, "#7a5aa8", "#cfa8ff")
+    manchas(c, 20, 330, "#08041a", 9, seed=2, k=0.25)
+    rodape_sombra(c, 330, 14, "#08041a", 0.4)
+    c.ilumina(384, 150, 170, "#8A78FF", 0.35, "PULSO", prof=60, tremor=0.15, glow=0.25)
+    c.ilumina(95, 180, 120, "#FFD878", 0.25, "PULSO", prof=50)
+    c.ilumina(675, 180, 120, "#7FE8FF", 0.25, "PULSO", prof=50)
+
+
+def x_t_chao(c):
+    riscos_piso(c, 348, 446, 40, seed=3, claro_="#cfa8ff", escuro_="#08041a", k=0.18)
+    pegadas_pena(c, 60, 330, 436, 7, "#08041a", 0.35)
+    pegadas_pena(c, 700, 960, 438, 7, "#08041a", 0.35)
+
+
+def x_t_meio(c):
+    ty = GY + 4 - 40
+    tinteiro_pena(c, 680, ty + 4)
+    pena(c, 740, GY + 6, 0.2, 16, "#7a5aa8", "#cfa8ff")
+    livros_chao(c, 330, GY + 6, 3, seed=3, cores=("#5a2aaa", "#2a5a8a", "#8a2a6a"))
+    vaso_flor_pequeno(c, 1000, GY + 6, 18, "#5a3a78", "#ff7ad0", "#58c8a0")
+    caixa_papelao(c, 40, GY + 4, 24, 18, "#7a5a98", "#ffd878")
+    c.ilumina(420, GY - 20, 60, "#7FE8FF", 0.15, "PULSO", prof=20)
+
+
+def x_t_frente(c):
+    frente_pendentes(c, "estrelas", seed=2, cor="#080418", cor2="#2a1a58", luz="#cfa8ff", n=6)
+
+
+def x_l_fundo(c):
+    L = c.L
+    for x, y, rr, col in ((130, 250, 8, CIANO), (520, 270, 9, ROSA), (700, 240, 7, OURO)):
+        fruto_estelar(c, x, y, rr, col, fio=40, forca=0.25)
+    for x, y, w in ((60, 280, 50), (700, 290, 70)):
+        plataforma_cosmica(c, x, y, w, 10, "#4a3a8a", "#a08aff")
+    c.ilumina(330, 150, 160, "#A08AFF", 0.3, "PULSO", prof=70, tremor=0.2, glow=0.2)
+    c.ilumina(90, 120, 150, "#FFE8FF", 0.3, "PULSO", prof=70, tremor=0.1)
+    c.ilumina(700, 110, 150, "#7FE8FF", 0.3, "PULSO", prof=70, tremor=0.1)
+
+
+def x_l_chao(c):
+    pegadas_pena(c, 60, 360, 428, 8, "#1a0e48", 0.4)
+    pegadas_pena(c, 560, 940, 432, 8, "#1a0e48", 0.4)
+
+
+def x_l_meio(c):
+    pena(c, 520, GY + 12, 0.2, 14, "#7a5aa8", "#cfa8ff")
+    cogumelo(c, 340, GY + 8, 16, "#7a4ad8", "#cfa8ff", "#e8e0f0", brilho="#a08aff")
+    fruto_estelar(c, 780, GY + 4, 7, OURO, 0, True, 0.2)
+    vaso_flor_pequeno(c, 880, GY + 6, 16, "#5a3a78", "#7fe8ff", "#58c8a0")
+    livros_chao(c, 640, GY + 8, 2, seed=2, cores=("#5a2aaa", "#2a5a8a"))
+    caneca(c, 1000, GY + 3, "#7a4ad8")
+
+
+def x_l_frente(c):
+    frente_pendentes(c, "vinhas", seed=4, cor="#080418", cor2="#2a1a6a", n=6)
+
+
+def x_c_fundo(c):
+    L = c.L
+    quadro_fotos(c, 20, 200, 3, "#5a3a78", seed=4, tema="coruja")
+    cartaz(c, 600, 220, 30, 40, "#cfc0f0", "estrela", "#ffd878")
+    colar_pendurado(c, 560, 270, "#7a4ad8", "#ffd878")
+    for x, y in ((90, 240), (700, 250)):
+        pena(c, x, y, 0.5, 18, "#7a5aa8", "#cfa8ff")
+    manchas(c, 20, 330, "#10062a", 9, seed=2, k=0.25)
+    rodape_sombra(c, 330, 14, "#10062a", 0.4)
+    c.ilumina(384, 160, 180, "#FFE8B0", 0.35, "PULSO", prof=60, tremor=0.1, glow=0.3)
+    c.ilumina(250, 100, 100, "#FFE8A0", 0.25, "PULSO", prof=40)
+
+
+def x_c_chao(c):
+    riscos_piso(c, 348, 446, 40, seed=8, claro_="#cfa8ff", escuro_="#10062a", k=0.16)
+    pegadas_pena(c, 520, 700, 436, 5, "#10062a", 0.35)
+    pegadas_pena(c, 760, 960, 436, 4, "#10062a", 0.35)
+
+
+def x_c_meio(c):
+    pena(c, 100, GY + 12, 0.2, 14, "#7a5aa8", "#cfa8ff")
+    pena(c, 140, GY + 14, -0.3, 12, "#ffd878", "#fff0c0")
+    caneca(c, 790, GY - 24, "#7a4ad8")
+    livros_chao(c, 620, GY + 8, 3, seed=2, cores=("#5a2aaa", "#2a5a8a", "#8a2a6a"))
+    vaso_flor_pequeno(c, 560, GY + 8, 18, "#5a3a78", "#ff7ad0", "#58c8a0")
+    lata(c, 1000, GY + 6, 10, "#7fe8ff")
+
+
+def x_c_frente(c):
+    frente_pendentes(c, "estrelas", seed=6, cor="#10062a", cor2="#2a1250", luz="#ffd878", n=4)
+
+
+def x_m_fundo(c):
+    L = c.L
+    for x, y, rr, col in ((60, 250, 8, OURO), (400, 280, 9, CIANO), (720, 260, 8, ROSA)):
+        fruto_estelar(c, x, y, rr, col, fio=40, forca=0.25)
+    c.ilumina(520, 150, 200, "#FFE8A0", 0.3, "PULSO", prof=70, tremor=0.1, glow=0.2)
+    c.ilumina(150, 100, 150, "#FF7AD0", 0.25, "PULSO", prof=70)
+    c.ilumina(640, 110, 150, "#7FE8FF", 0.25, "PULSO", prof=70)
+
+
+def x_m_chao(c):
+    pegadas_pena(c, 60, 330, 432, 7, "#1a0e48", 0.4)
+    pegadas_pena(c, 720, 960, 434, 7, "#1a0e48", 0.4)
+
+
+def x_m_meio(c):
+    pena(c, 330, GY + 12, 0.2, 14, "#7a5aa8", "#cfa8ff")
+    vaso_flor_pequeno(c, 740, GY + 8, 16, "#5a3a78", "#7fe8ff", "#58c8a0")
+    caneca(c, 560, GY - 40, "#7a4ad8", r=4)
+    lata(c, 1000, GY + 6, 10, "#ffd878")
+    moedas_chao(c, 130, GY + 12, 4, seed=2, cor="#ffd878")
+
+
+def x_m_frente(c):
+    frente_pendentes(c, "estrelas", seed=8, cor="#080418", cor2="#2a1a58", luz="#ffe8a0", n=6)
+
+
+aplicar(AMBIENTES, {
+    "trabalho": dict(fundo=x_t_fundo, chao=x_t_chao, meio=x_t_meio, frente=x_t_frente),
+    "lazer": dict(fundo=x_l_fundo, chao=x_l_chao, meio=x_l_meio, frente=x_l_frente),
+    "casa": dict(fundo=x_c_fundo, chao=x_c_chao, meio=x_c_meio, frente=x_c_frente),
+    "comer": dict(fundo=x_m_fundo, chao=x_m_chao, meio=x_m_meio, frente=x_m_frente),
+})

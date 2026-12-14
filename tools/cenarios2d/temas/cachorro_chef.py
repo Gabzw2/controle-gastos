@@ -11,6 +11,7 @@ import ceus, arq, chaos
 from props_base import *
 from props import crystal, crystal_cluster, book_rows, rock
 from props_cao_coruja import *
+from props_cao_coruja_2 import *
 from mundo import YH
 
 NOME = "Cão Chef"
@@ -175,7 +176,7 @@ def c_fundo(c):
 
 def c_chao(c):
     chaos.tabuas(c, "#7a4a2c", seed=9, tile=260, haze=("#2a1810", 0.45, 60))
-    chaos.tapete(c, y0=350, y1=424, x0=300, x1=720, cor="#a82a2a", borda="#e8d8a0", faixa="#c85a4a", losango=("#e8d8a0", "#a82a2a"), franjas="#e8d8a0")
+    tapete_pegadas(c, y0=350, y1=424, x0=300, x1=720, cor="#a82a2a", borda="#e8d8a0", pata="#e8d8a0", faixa="#c85a4a", passo=60, franjas="#e8d8a0", osso_=True)
 
 
 def c_meio(c):
@@ -222,7 +223,7 @@ def m_fundo(c):
 
 def m_chao(c):
     chaos.tabuas(c, "#5a3418", seed=11, tile=280, haze=("#2a1010", 0.5, 60))
-    chaos.tapete(c, y0=345, y1=432, x0=140, x1=900, cor="#7a1a22", borda="#d8a040", faixa="#a83a3a", losango=("#d8a040", "#5a1018"), franjas="#d8a040")
+    tapete_trilho(c, y0=345, y1=432, x0=100, x1=924, cor="#6a141c", listra="#d8a040", listra2="#a83a3a", passo=36, franjas="#d8a040")
 
 
 def m_meio(c):
@@ -270,3 +271,165 @@ AMBIENTES = {
                             emissor("FAISCA", 8, 500, 280, 540, 340, "#FFC060", "#FF8030", tam=1.0, periodo=3)],
                  vivos=[vivo("ESTRELAS", "LONGE", 0, 0, a=512, b=160, cor="#DFF0FF", n=14, alfa=0.8, seed=4)]),
 }
+
+
+# ================================================================================================ CAPRICHO (extras por camada)
+def x_t_fundo(c):
+    L = c.L
+    trapos_pendurados(c, 20, 200, 70)
+    cartaz(c, 20, 120, 34, 44, "#f4ecd8", "texto", "#d83a3a")
+    cartaz(c, 710, 90, 34, 44, "#f4ecd8", "listras", "#3a8a3a")
+    post_its(c, 450, 120, 5, 3)
+    quadro_fotos(c, 270, 250, 3, "#aab0bc", seed=4, tema="cao")
+    placa_nome(c, 500, 36, 120, 12, "#c8d0d8", "#2a2a34")
+    calendario(c, 740, 200, 34, 46)
+    for x in (250, 510, 690):
+        L.paint(rect(x - 4, 281, x + 44, 285), hx("#6a7280"), ld=(0, -1), tones=3)
+        for k in range(3):
+            pote_tempero(c, x + k * 12, 280, ("#d8503a", "#f0c040", "#58a858")[k], h=12)
+    manchas(c, 20, 330, "#3a2410", 9, seed=2, k=0.14)
+    rodape_sombra(c, 330, 14, "#2a3038", 0.3)
+    c.ilumina(585, 135, 140, "#FFD890", 0.35, "PULSO", prof=40, tremor=0.1, glow=0.2)
+    c.ilumina(95, 16, 110, "#EAF4FF", 0.25, "PULSO", prof=40)
+    c.ilumina(395, 16, 110, "#EAF4FF", 0.25, "PULSO", prof=40)
+    c.ilumina(635, 16, 110, "#EAF4FF", 0.25, "PULSO", prof=40)
+
+
+def x_t_chao(c):
+    riscos_piso(c, 348, 446, 60, seed=3, claro_="#ffffff", escuro_="#2a3038", k=0.16)
+    manchas(c, 350, 446, "#5a3a20", 6, seed=4, k=0.18, rx=(30, 90), ry=(6, 14))
+    pegadas(c, 560, 940, 438, 6, "#3a2a1a", 0.35, seed=2)
+
+
+def x_t_meio(c):
+    L = c.L
+    ty = GY + 4 - 56
+    faca_bloco(c, 580, ty); pote_tempero(c, 665, ty, "#f0c040"); pote_tempero(c, 680, ty, "#d83a3a")
+    tabua_pao_cesta(c, 730, ty)
+    sacos_graos(c, 40, GY + 6, 2, 28, 34, "#f4ecd8", "#e8e0c8")
+    pote_comida_cao(c, 470, GY + 10, "#d8a040")
+    bola_ten(c, 520, GY + 14, 6, "#f4f0e8")
+    osso(c, 600, GY + 14, 14, ang=0.1)
+    lata(c, 340, GY + 6, 12, "#d83a3a"); lata(c, 355, GY + 6, 12, "#f0c040")
+    corda_brinquedo(c, 390, GY + 14, 24, "#d83a3a")
+    c.ilumina(250, GY - 40, 70, "#FF9A40", 0.3, "CHAMA", prof=30, tremor=0.8)
+
+
+def x_t_frente(c):
+    frente_pendentes(c, "cabos", seed=4, cor="#1a1a20", cor2="#2a2a34", luz="#ffe0a0", n=4)
+
+
+def x_l_fundo(c):
+    L = c.L
+    cerca(c, 0, 150, 332, 20, "#d8c8a0", 10)
+    cerca(c, 600, 768, 332, 20, "#d8c8a0", 10)
+    festao(c, 20, 740, 130, 22, 20, ("#f0d040", "#ff9a3a", "#ffffff"), luz=False)
+    placa(c, 330, 300, 80, 24, "#4a8a3a", "#f4ecd8", poste_h=6)
+    c.ilumina(420, 160, 130, "#FFD890", 0.3, "PULSO", prof=60, tremor=0.1)
+    c.ilumina(150, 40, 220, "#FFE0A0", 0.3, "PULSO", prof=60, tremor=0.05, solar=True)
+
+
+def x_l_chao(c):
+    tufos(c, 350, 446, 140, "#3a6a2a", ("#ff6a4a", "#ffe85a", "#ffffff"), seed=4, h=(4, 10))
+    pegadas(c, 80, 340, 436, 6, "#2a4a1a", 0.35, seed=2)
+    pegadas(c, 700, 950, 438, 6, "#2a4a1a", 0.35, seed=3)
+    manchas(c, 350, 446, "#2a4a1a", 8, seed=5, k=0.18, rx=(30, 80), ry=(6, 14))
+
+
+def x_l_meio(c):
+    sacos_graos(c, 40, GY + 6, 2, 26, 30, "#c8a878", "#d8c8a0")
+    for x in (430, 620):
+        L = c.L
+        L.fill(rect(x, GY - 20, x + 2, GY + 8), hx("#7a5a3a")); L.paint(ell(x + 1, GY - 22, 9, 7), hx("#d83a3a"), ld=(-0.4, -0.8), tones=3)
+    pote_comida_cao(c, 560, GY + 10, "#d8a040")
+    bola_ten(c, 790, GY + 14, 6, "#f0c040")
+    vaso_flor_pequeno(c, 700, GY + 8, 20, "#c8703a", "#ffe85a")
+    lata(c, 330, GY + 8, 10, "#d83a3a")
+    corda_brinquedo(c, 480, GY + 14, 24, "#3a8a3a")
+
+
+def x_l_frente(c):
+    frente_pendentes(c, "vinhas", seed=5, cor="#173a1c", cor2="#25602b", n=6)
+
+
+def x_c_fundo(c):
+    L = c.L
+    cartaz(c, 20, 240, 36, 44, "#e8d8b0", "texto", "#a82a2a")
+    cartaz(c, 70, 252, 30, 38, "#e8d8b0", "pata", "#a82a2a")
+    quadro_fotos(c, 540, 260, 2, "#d8b078", seed=2, tema="cao")
+    colar_pendurado(c, 300, 240, "#d83a3a", "#f0c040")
+    trapos_pendurados(c, 460, 160, 50)
+    post_its(c, 270, 240, 4, 2)
+    manchas(c, 20, 330, "#1a0e08", 9, seed=4, k=0.2)
+    rodape_sombra(c, 330, 14, "#1a0e08", 0.35)
+    c.ilumina(440, 125, 120, "#7AA0D8", 0.28, "PULSO", prof=50, tremor=0.1, glow=0.15)
+    c.ilumina(670, 190, 90, "#FFB050", 0.2, "PULSO", prof=40)
+
+
+def x_c_chao(c):
+    riscos_piso(c, 348, 446, 50, seed=8, claro_="#d8a878", escuro_="#1a0e08", k=0.16)
+    manchas(c, 350, 446, "#1a0e08", 6, seed=9, k=0.2)
+    pegadas(c, 60, 280, 436, 5, "#1a0e08", 0.3, seed=2)
+    pegadas(c, 740, 960, 438, 5, "#1a0e08", 0.3, seed=3)
+
+
+def x_c_meio(c):
+    faca_bloco(c, 760, GY - 38)
+    pote_comida_cao(c, 400, GY + 10, "#c8602a")
+    bola(c, 330, GY + 16, 8, "#f0c040", "#d83a3a")
+    chinelo(c, 620, GY + 12, "#3a78b8")
+    livros_chao(c, 840, GY + 6, 3, seed=2)
+    caneca(c, 820, GY - 36, "#f4ecd8")
+    pote_tempero(c, 1000, GY + 4, "#d83a3a")
+    corda_brinquedo(c, 480, GY + 16, 24, "#d83a3a")
+
+
+def x_c_frente(c):
+    frente_pendentes(c, "cabos", seed=6, cor="#1a1008", cor2="#3a2418", luz="#ffcf70", n=4)
+
+
+def x_m_fundo(c):
+    L = c.L
+    cartaz(c, 20, 80, 34, 44, "#f0d8a0", "texto", "#7a1a22")
+    placa_nome(c, 330, 170, 200, 14, "#d8a040", "#3a0e14")
+    quadro_fotos(c, 20, 240, 3, "#d8a040", seed=5, tema="cao")
+    cartaz(c, 690, 90, 30, 40, "#f0d8a0", "estrela", "#7a1a22")
+    for x in (130, 330, 600):
+        L.paint(ell(x, 235, 5, 8), hx("#3a8a3a"), ld=(-0.4, -0.8), tones=3)
+    manchas(c, 20, 330, "#1a0408", 9, seed=2, k=0.2)
+    rodape_sombra(c, 330, 14, "#1a0408", 0.4)
+    c.ilumina(430, 100, 150, "#FFC070", 0.3, "PULSO", prof=50, tremor=0.2, glow=0.2)
+
+
+def x_m_chao(c):
+    riscos_piso(c, 348, 446, 50, seed=3, claro_="#d89a60", escuro_="#1a0408", k=0.15)
+    manchas(c, 350, 446, "#1a0408", 6, seed=4, k=0.22)
+    pegadas(c, 60, 300, 440, 5, "#1a0408", 0.3, seed=2)
+    pegadas(c, 760, 960, 438, 5, "#1a0408", 0.3, seed=3)
+
+
+def x_m_meio(c):
+    pote_comida_cao(c, 400, GY + 10, "#d8a040")
+    moedas_chao(c, 680, GY + 12, 4, seed=2)
+    bola_ten(c, 450, GY + 14, 6)
+    osso(c, 700, GY + 14, 14, ang=0.2)
+    pote_tempero(c, 940, GY + 4, "#f0c040")
+    tabua_pao_cesta(c, 130, GY + 6)
+    lata(c, 380, GY + 8, 10, "#d83a3a")
+
+
+def x_m_frente(c):
+    frente_pendentes(c, "estrelas", seed=8, cor="#1a0408", cor2="#3a0e14", luz="#ffd890", n=4)
+
+
+aplicar(AMBIENTES, {
+    "trabalho": dict(fundo=x_t_fundo, chao=x_t_chao, meio=x_t_meio, frente=x_t_frente),
+    "lazer": dict(fundo=x_l_fundo, chao=x_l_chao, meio=x_l_meio, frente=x_l_frente),
+    "casa": dict(fundo=x_c_fundo, chao=x_c_chao, meio=x_c_meio, frente=x_c_frente),
+    "comer": dict(fundo=x_m_fundo, chao=x_m_chao, meio=x_m_meio, frente=x_m_frente),
+})
+
+
+from props_final import aplicar_final
+import props_final_temas
+aplicar_final(AMBIENTES, "cachorro_chef")

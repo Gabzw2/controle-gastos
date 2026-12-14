@@ -12,6 +12,7 @@ from props_base import *
 from props_dragoes import tronco_gigante, raiz, folhagem_frente
 from props import crystal, crystal_cluster, book_rows, rock
 from props_cao_coruja import *
+from props_cao_coruja_2 import *
 from mundo import YH
 
 NOME = "Cão Copiador"
@@ -249,3 +250,146 @@ AMBIENTES = {
                         vivo("COLUNA", "MEIO", 720, 320, a=90, b=12, cor="#F4ECD8", n=6, alfa=0.22, seed=7, periodo=4),
                         vivo("CHAMA", "MEIO", 280, 142, a=10, b=14, cor="#FF5030", cor2="#FFB060", alfa=0.9, seed=2)]),
 }
+
+
+# ================================================================================================ CAPRICHO (extras por camada)
+def x_t_fundo(c):
+    L = c.L
+    cartaz(c, 20, 200, 34, 44, "#f0e4c8", "texto", "#8a2a3a")
+    cartaz(c, 62, 214, 30, 40, "#f0e4c8", "pata", "#8a2a3a")
+    post_its(c, 570, 220, 5, 3)
+    quadro_fotos(c, 560, 250, 2, "#4a3220", seed=3, tema="cao")
+    colar_pendurado(c, 180, 232, "#8a2a3a", "#d8b050")
+    placa_nome(c, 330, 292, 110, 12, "#d8b050", "#2a1c12")
+    for x in (100, 700):
+        L.fill(line([(x, 4), (x + 3, 40)], 1), hx("#c8b080"))
+        L.paint(ell(x + 3, 46, 5, 7), hx("#8a2a3a"), ld=(-0.4, -0.8), tones=3)
+    manchas(c, 20, 330, "#1a0e06", 9, seed=2, k=0.22)
+    rodape_sombra(c, 330, 14, "#1a0e06", 0.4)
+    c.ilumina(385, 175, 170, "#FFE0A0", 0.3, "PULSO", prof=50, tremor=0.1, glow=0.2)
+    c.ilumina(150, 100, 90, "#FFD890", 0.2, "PULSO", prof=40)
+
+
+def x_t_chao(c):
+    for x in range(128, 1024, 128):
+        c.L.fill(rect(x, 322, x, 448), hx("#2a3a1a"))
+    riscos_piso(c, 330, 446, 60, seed=3, claro_="#e8f0b8", escuro_="#2a3a1a", k=0.18)
+    manchas(c, 330, 446, "#2a3a1a", 7, seed=4, k=0.2, rx=(30, 90), ry=(6, 14))
+    pegadas(c, 80, 330, 436, 6, "#2a3a1a", 0.35, seed=2)
+    pegadas(c, 700, 960, 438, 6, "#2a3a1a", 0.35, seed=3)
+
+
+def x_t_meio(c):
+    caneca(c, 150, GY + 4 - 30, "#d8d0c0", r=4)
+    pilha_caixas(c, 40, GY + 4, 2, 28, 18, "#8a6a40", seed=2)
+    pote_comida_cao(c, 560, GY + 10, "#8a2a3a")
+    corda_brinquedo(c, 400, GY + 14, 24, "#8a2a3a")
+    bola_ten(c, 440, GY + 14, 6, "#c8e84a")
+    livros_chao(c, 990, GY + 6, 2, seed=3)
+    lata(c, 780, GY + 6, 10, "#5a6a3a")
+    osso(c, 640, GY + 14, 14, ang=0.2)
+
+
+def x_t_frente(c):
+    frente_pendentes(c, "lampioes", seed=4, cor="#1c1210", cor2="#8a2a3a", luz="#ffcf70", n=4)
+
+
+def x_l_fundo(c):
+    L = c.L
+    fiacao(c, 340, 520, 258, 10, "#5a3c28", 1, n=1, seed=3)
+    for x, y in ((250, 276), (560, 280)):
+        L.fill(ell(x, y, 2), hx("#ffcf70")); L.glow(x, y, 10, hx("#ffcf70"), 0.35)
+    c.ilumina(423, 300, 100, "#FFCF70", 0.25, "PULSO", prof=60, tremor=0.2)
+    c.ilumina(200, 20, 240, "#FFE0A0", 0.35, "PULSO", prof=70, tremor=0.05, solar=True)
+
+
+def x_l_chao(c):
+    tufos(c, 330, 446, 120, "#4a6a2a", ("#ffe85a", "#ffffff"), seed=3, h=(4, 10))
+    pegadas(c, 80, 340, 436, 7, "#4a3a1a", 0.4, seed=2)
+    pegadas(c, 660, 960, 440, 7, "#4a3a1a", 0.4, seed=3)
+    manchas(c, 340, 446, "#4a3a1a", 8, seed=5, k=0.22, rx=(30, 80), ry=(6, 14))
+
+
+def x_l_meio(c):
+    pneus(c, 480, GY + 8, 2, 10)
+    caixa_papelao(c, 40, GY + 4, 26, 20, "#8a6a40")
+    pote_comida_cao(c, 410, GY + 10, "#8a2a3a")
+    pena(c, 580, GY + 6, 0.1, 14, "#8a2a3a", "#f4ecd8")
+    bola_ten(c, 650, GY + 14, 6, "#c8e84a")
+    caneca(c, 1000, GY + 3, "#d8d0c0")
+    corda_brinquedo(c, 860, GY + 16, 26, "#d8b050", "#f4ecd8")
+
+
+def x_l_frente(c):
+    frente_pendentes(c, "vinhas", seed=5, cor="#0c2414", cor2="#1c4a2a", n=6)
+
+
+def x_c_fundo(c):
+    L = c.L
+    colar_pendurado(c, 700, 240, "#8a2a3a", "#d8b050")
+    cartaz(c, 20, 256, 34, 44, "#ecdcb8", "pata", "#8a2a3a")
+    for x in (130, 480):
+        L.fill(ell(x, 40, 3), hx("#ffcf70"))
+    manchas(c, 20, 330, "#10080a", 9, seed=2, k=0.22)
+    rodape_sombra(c, 330, 14, "#10080a", 0.4)
+    c.ilumina(340, 180, 130, "#7AA0D8", 0.3, "PULSO", prof=50, tremor=0.1, glow=0.15)
+    c.ilumina(85, 180, 110, "#FFD890", 0.25, "PULSO", prof=40, tremor=0.1)
+    c.ilumina(475, 180, 110, "#FFD890", 0.25, "PULSO", prof=40, tremor=0.1)
+    c.ilumina(705, 190, 90, "#FFE0A0", 0.2, "PULSO", prof=40)
+
+
+def x_c_chao(c):
+    for x in range(128, 1024, 128):
+        c.L.fill(rect(x, 322, x, 448), hx("#2a3a1a"))
+    riscos_piso(c, 330, 446, 50, seed=8, claro_="#d8e0a8", escuro_="#2a3a1a", k=0.18)
+    manchas(c, 330, 446, "#2a3a1a", 6, seed=9, k=0.22)
+    pegadas(c, 60, 130, 436, 2, "#2a3a1a", 0.3, seed=2)
+    pegadas(c, 700, 960, 438, 5, "#2a3a1a", 0.3, seed=3)
+
+
+def x_c_meio(c):
+    pote_comida_cao(c, 410, GY + 10, "#8a2a3a")
+    bola(c, 480, GY + 16, 8, "#c8b890", "#4a3a2a")
+    livros_chao(c, 640, GY + 8, 2, seed=2)
+    chinelo(c, 90, GY + 14, "#6a5a48")
+    caneca(c, 880, GY - 30, "#d8d0c0")
+    pilha_caixas(c, 1000, GY + 4, 2, 26, 18, "#8a6a40", seed=3)
+
+
+def x_c_frente(c):
+    frente_pendentes(c, "lampioes", seed=6, cor="#10080a", cor2="#8a2a3a", luz="#ffcf70", n=4)
+
+
+def x_m_fundo(c):
+    L = c.L
+    c.ilumina(150, 300, 110, "#FFE0A0", 0.2, "PULSO", prof=60)
+    c.ilumina(420, 310, 120, "#FFE0A0", 0.2, "PULSO", prof=60)
+    c.ilumina(650, 300, 110, "#FFE0A0", 0.2, "PULSO", prof=60)
+
+
+def x_m_chao(c):
+    pegadas(c, 80, 330, 438, 6, "#2a2218", 0.4, seed=2)
+    pegadas(c, 560, 700, 440, 4, "#2a2218", 0.4, seed=3)
+    tufos(c, 350, 446, 60, "#4a4a2a", None, seed=4, h=(3, 7))
+    manchas(c, 350, 446, "#2a2218", 8, seed=5, k=0.25)
+
+
+def x_m_meio(c):
+    pote_comida_cao(c, 560, GY + 12, "#c83a3a")
+    caneca(c, 160, GY - 2, "#d8d0c0", r=4)
+    lata(c, 40, GY + 6, 10, "#c83a3a")
+    pena(c, 480, GY + 8, 0.1, 14, "#c83a3a", "#f4ecd8")
+    bola_ten(c, 1000, GY + 14, 6, "#c8e84a")
+    caixa_papelao(c, 340, GY + 4, 24, 18, "#8a6a40")
+
+
+def x_m_frente(c):
+    frente_pendentes(c, "lampioes", seed=8, cor="#1c0a0a", cor2="#c83a3a", luz="#ffcf70", n=5)
+
+
+aplicar(AMBIENTES, {
+    "trabalho": dict(fundo=x_t_fundo, chao=x_t_chao, meio=x_t_meio, frente=x_t_frente),
+    "lazer": dict(fundo=x_l_fundo, chao=x_l_chao, meio=x_l_meio, frente=x_l_frente),
+    "casa": dict(fundo=x_c_fundo, chao=x_c_chao, meio=x_c_meio, frente=x_c_frente),
+    "comer": dict(fundo=x_m_fundo, chao=x_m_chao, meio=x_m_meio, frente=x_m_frente),
+})

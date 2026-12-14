@@ -58,6 +58,15 @@
      "plano": "FUNDO"
     },
     {
+     "x": 400.0,
+     "y": 150.0,
+     "raio": 150.0,
+     "cor": "#FFC890",
+     "forca": 0.55,
+     "tipo": "PULSO",
+     "plano": "FUNDO"
+    },
+    {
      "x": 860.0,
      "y": 310.0,
      "raio": 80.60000000000001,
@@ -65,9 +74,29 @@
      "forca": 0.5,
      "tipo": "PULSO",
      "plano": "MEIO"
+    },
+    {
+     "x": 250.0,
+     "y": 50.0,
+     "raio": 80.0,
+     "cor": "#FFE8A0",
+     "forca": 0.5,
+     "tipo": "PULSO",
+     "plano": "MEIO"
     }
    ],
    "fontes": [
+    {
+     "x": 400.0,
+     "y": 150.0,
+     "cor": "#FFC890",
+     "forca": 0.6050000000000001,
+     "raio": 675.0,
+     "prof": 110.0,
+     "tremor": 0.15,
+     "solar": true,
+     "plano": "FUNDO"
+    },
     {
      "x": 860.0,
      "y": 310.0,
@@ -76,6 +105,17 @@
      "raio": 372.0,
      "prof": 70.0,
      "tremor": 0.2,
+     "solar": false,
+     "plano": "MEIO"
+    },
+    {
+     "x": 250.0,
+     "y": 50.0,
+     "cor": "#FFE8A0",
+     "forca": 0.5,
+     "raio": 320.0,
+     "prof": 60.0,
+     "tremor": 0.25,
      "solar": false,
      "plano": "MEIO"
     }
@@ -158,6 +198,33 @@
   "lazer": {
    "luzes": [
     {
+     "x": 400.0,
+     "y": 130.0,
+     "raio": 170.0,
+     "cor": "#FFE8B0",
+     "forca": 0.6,
+     "tipo": "PULSO",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 30.0,
+     "y": 271.2,
+     "raio": 30.0,
+     "cor": "#FFE0A0",
+     "forca": 0.3,
+     "tipo": "PULSO",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 740.0,
+     "y": 271.2,
+     "raio": 30.0,
+     "cor": "#FFE0A0",
+     "forca": 0.3,
+     "tipo": "PULSO",
+     "plano": "FUNDO"
+    },
+    {
      "x": 440.0,
      "y": 340.28,
      "raio": 30.0,
@@ -177,6 +244,39 @@
     }
    ],
    "fontes": [
+    {
+     "x": 400.0,
+     "y": 130.0,
+     "cor": "#FFE8B0",
+     "forca": 0.66,
+     "raio": 765.0,
+     "prof": 140.0,
+     "tremor": 0.15,
+     "solar": true,
+     "plano": "FUNDO"
+    },
+    {
+     "x": 30.0,
+     "y": 271.2,
+     "cor": "#FFE0A0",
+     "forca": 0.24,
+     "raio": 200.0,
+     "prof": 30.0,
+     "tremor": 0.2,
+     "solar": false,
+     "plano": "FUNDO"
+    },
+    {
+     "x": 740.0,
+     "y": 271.2,
+     "cor": "#FFE0A0",
+     "forca": 0.24,
+     "raio": 200.0,
+     "prof": 30.0,
+     "tremor": 0.2,
+     "solar": false,
+     "plano": "FUNDO"
+    },
     {
      "x": 440.0,
      "y": 340.28,
@@ -309,6 +409,15 @@
   "casa": {
    "luzes": [
     {
+     "x": 585.0,
+     "y": 170.0,
+     "raio": 140.0,
+     "cor": "#A8B8FF",
+     "forca": 0.4,
+     "tipo": "PULSO",
+     "plano": "FUNDO"
+    },
+    {
      "x": 525.7142857142857,
      "y": 107.0,
      "raio": 20.0,
@@ -409,6 +518,17 @@
     }
    ],
    "fontes": [
+    {
+     "x": 585.0,
+     "y": 170.0,
+     "cor": "#A8B8FF",
+     "forca": 0.44000000000000006,
+     "raio": 630.0,
+     "prof": 100.0,
+     "tremor": 0.15,
+     "solar": false,
+     "plano": "FUNDO"
+    },
     {
      "x": 900.0,
      "y": 334.0,

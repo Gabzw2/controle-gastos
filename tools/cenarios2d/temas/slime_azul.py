@@ -11,6 +11,7 @@ import ceus, arq, chaos
 from props_base import *
 from props_dragoes import *
 from props_cenas_ping_slime import *
+from props_ping_slime_2 import *
 from props import crystal, crystal_cluster, book_rows, rock
 from mundo import YH
 
@@ -63,13 +64,24 @@ def t_fundo(c):
     _teto(c, 2, 12, "#1a3a6a")
     cachoeira(c, 560, 40, 345, 36, "#8cc8f0", True, "#2a78b8")
     for x, h in ((120, 100), (190, 70), (330, 90), (420, 60), (660, 80)):
-        crystal(L, x, 345, h, AZ, glow=0.7, tilt=-0.1 if x < 300 else 0.1)
+        crystal(L, x, 345, h, AZ if x not in (190, 420) else "#c8a0ff", glow=0.7, tilt=-0.1 if x < 300 else 0.1)
+    musgo_manchas(c, 0, 345, "#3a9a6a", 12, seed=3)
+    raizes_pendentes(c, 0, 768, 10, "#2a6a4a", (50, 130), seed=2)
+    lanterna_ambar(c, 250, 130, 10, 90); lanterna_ambar(c, 480, 110, 10, 90)
+    corda_roupa(c, 40, 190, 200, ("#ffb860", "#e8f4ff"), caida=6)
+    quadro_arte(c, 690, 70, 46, 34, "paisagem", "#4a3a2a", ("#0a1c48", "#2a88d0", "#58d8ff"), seed=2)
+    prateleira(c, 600, 250, 90, ("#58d8ff", "#c8a0ff", "#ffb860"), "#4a3a2a", seed=3, tipo="frascos")
+    luz_janela(c, 580, 80, "#8ae0ff", 200, 0.3)
+    sombra_parede(c, 0, 345, 0.3, (4, 10, 30))
     arq.rodape(c, 322, 345, "#1a3a6a")
 
 
 def t_chao(c):
     chao_liso(c, "#3a6a9a", "#142c58", seed=4, amp=6, ruido=0.2, pontos=("#8ae0ff", 140), linhas=("#58a0e0", 22), y0=330)
     chaos.poca(c, 700, 404, 180, 16, cor="#1a68b0", brilho="#5ab0e8", seed=2)
+    c.L.paint(ell(160, 406, 120, 16), hx("#2a8a6a"), ld=(0, -1), tones=4, grain=0.5, seed=5)      # tapete de musgo
+    tapete_trancado(c, 380, 426, 80, 12, ("#c87a3a", "#e8d8b0", "#3a6aa0"), 3, seed=3)
+    desgaste_piso(c, "#06122e", 50, 350, 440, seed=4, rachaduras=2, manchas="#3a9a6a")
 
 
 def t_meio(c):
@@ -85,6 +97,11 @@ def t_meio(c):
     gota_cristal(c, 880, GY, 70, "#8a9aff", 8)
     cogumelo(c, 960, GY, 30, "#58d8ff", "#e8faff", "#a8c8e8", brilho=AZ)
     estalagmite(c, 620, GY + 2, 54, 22, cor="#3a5a8a")
+    cogumelo(c, 520, GY, 22, "#ff9a40", "#fff0d8", "#e8dcc0", brilho="#ff9a40")
+    samambaia(c, 60, GY + 2, 44, "#3a9a5a", 2); samambaia(c, 1000, GY + 4, 36, "#3a9a5a", 3)
+    caneca(c, 290, ty - 1, "#ffb860"); papeis(c, 160, ty - 1, 2, "#d8ecff", 3)
+    caixa_suprimentos(c, 700, GY + 4, 32, 24, "#6a4a30", "#c8e8ff", 3)
+    c.ilumina(330, GY - 52, 50, "#ffb860", 0.3, "PULSO", prof=30, tremor=0.3, glow=0.5)
     pix.outline(L, 0.3)
 
 
@@ -104,13 +121,21 @@ def l_fundo(c):
     cachoeira(c, 200, 0, 270, 50, "#8cc8f0", True, "#2a78b8")
     cachoeira(c, 560, 30, 258, 26, "#8cc8f0", True, "#2a78b8")
     for x, h in ((380, 80), (440, 110), (640, 90)):
-        crystal(L, x, 262, h, AZ, glow=0.7)
+        crystal(L, x, 262, h, AZ if x != 440 else "#ff9ad0", glow=0.7)
+    musgo_manchas(c, 0, 250, "#3a9a6a", 8, seed=4)
+    raizes_pendentes(c, 0, 768, 8, "#2a6a4a", (50, 120), seed=3)
+    pier(c, 0, 220, 330, 20, "#6a4a30")
+    lanterna_ambar(c, 120, 300, 9, 0); lanterna_ambar(c, 40, 304, 8, 0)
     _teto(c, 4, 12, "#1a3a6a")
 
 
 def l_chao(c):
     chao_liso(c, "#3a6a9a", "#142c58", seed=7, amp=14, rim="#58a8e0", ruido=0.2, pontos=("#8ae0ff", 120), linhas=("#58a0e0", 22), y0=340)
     chaos.poca(c, 512, 424, 460, 18, cor="#1a68b0", brilho="#5ab0e8", seed=3)
+    for x, y in ((80, 370), (240, 380), (860, 372)):
+        c.L.paint(ell(x, y, 60, 9), hx("#2a8a6a"), ld=(0, -1), tones=4, grain=0.5, seed=int(x))
+    for _ in range(18):
+        c.L.fill(ell(c.rng.uniform(0, 1024), c.rng.uniform(350, 440), 1.6, 1.6), hx(("#58ffa8", "#ff9ad0", "#ffb860")[int(c.rng.integers(0, 3))]))
 
 
 def l_meio(c):
@@ -122,6 +147,11 @@ def l_meio(c):
     gota_cristal(c, 560, GY, 54, AZ, 6)
     cogumelo(c, 430, GY, 28, "#58d8ff", "#e8faff", "#a8c8e8", brilho=AZ)
     estalagmite(c, 40, GY + 2, 90, 34, cor="#2a4a7a")
+    passarela_madeira(c, 600, 800, GY + 6, 18)
+    cogumelo(c, 360, GY, 20, "#ff9a40", "#fff0d8", "#e8dcc0", brilho="#ff9a40")
+    samambaia(c, 190, GY + 2, 40, "#3a9a5a", 2); samambaia(c, 1000, GY + 4, 34, "#3a9a5a", 3)
+    caixa_suprimentos(c, 650, GY - 12, 30, 22, "#6a4a30", "#c8e8ff", 2)
+    c.ilumina(650, GY - 50, 50, "#ffb860", 0.3, "PULSO", prof=30, tremor=0.3, glow=0.5)
     pix.outline(L, 0.3)
 
 
@@ -142,13 +172,23 @@ def c_fundo(c):
     cachoeira(c, 90, 20, 345, 28, "#8cc8f0", True, "#2a78b8")
     for x in (180, 600, 690):
         cogumelo_gigante(c, x, 346, 110 if x != 600 else 140, "#3a6ad8", "#bfe8ff", "#a8c8e8", brilho=AZ)
+    musgo_manchas(c, 0, 345, "#3a9a6a", 14, seed=5)
+    raizes_pendentes(c, 0, 768, 10, "#2a6a4a", (50, 130), seed=4)
+    lanterna_ambar(c, 250, 120, 10, 70); lanterna_ambar(c, 530, 130, 10, 80)
+    quadro_arte(c, 40, 160, 44, 34, "estrelas", "#4a3a2a", ("#0a1c48", "#2a88d0", "#ffd878"), seed=3)
+    prateleira(c, 640, 240, 100, ("#58d8ff", "#c8a0ff", "#ffb860"), "#4a3a2a", seed=4, tipo="frascos")
+    prateleira(c, 640, 272, 100, ("#e8d8b0", "#6a4a30"), "#4a3a2a", seed=5, tipo="caixas")
+    cabides(c, 270, 190, 2, 20, ("#c87a3a", "#3a6aa0"), "#4a3a2a")
+    luz_janela(c, 384, 90, "#8ae0ff", 180, 0.3)
+    sombra_parede(c, 0, 345, 0.3, (4, 10, 30))
     arq.rodape(c, 322, 345, "#1a3a5a")
 
 
 def c_chao(c):
     chao_liso(c, "#2e5a78", "#102a4a", seed=6, amp=6, ruido=0.18, pontos=("#8ae0ff", 100), y0=330)
     c.L.paint(ell(200, 400, 150, 28), hx("#2a8a6a"), ld=(0, -1), tones=4, grain=0.5, seed=3)       # ninho de musgo
-    c.L.paint(ell(512, 402, 160, 20), hx("#2a8ad0"), ld=(0, -1), tones=3, grain=0.2, seed=4)
+    tapete_trancado(c, 512, 404, 170, 20, ("#c87a3a", "#e8d8b0", "#3a6aa0", "#e8d8b0"), 5, seed=4)
+    desgaste_piso(c, "#06122e", 50, 350, 440, seed=6, rachaduras=2, manchas="#3a9a6a")
 
 
 def c_meio(c):
@@ -163,6 +203,10 @@ def c_meio(c):
     bau(c, 840, GY + 2, 44, 28, cor="#3a4a6a", metal="#8ae0ff")
     gota_cristal(c, 950, GY, 64, AZ, 9)
     pilha_livros(c, 560, GY, 3, 24, seed=2)
+    abajur(c, 300, GY - 2, 26, "#ffb860", "#4a3a2a", 0.4)
+    samambaia(c, 40, GY + 2, 44, "#3a9a5a", 2); samambaia(c, 1000, GY + 4, 38, "#3a9a5a", 4)
+    cogumelo(c, 640, GY, 18, "#ff9a40", "#fff0d8", "#e8dcc0", brilho="#ff9a40")
+    caneca(c, 600, GY - 2, "#ffb860")
     pix.outline(L, 0.3)
 
 
@@ -181,12 +225,21 @@ def m_fundo(c):
     ceus.silhueta(c, 238, 30, 34, "#1e4a88", "#143868", haze=0.4, haze_cor="#4a9ad0", seed=90, y_end=246)
     ponte_arco(c, 120, 360, 340, 26, "#4a78b0", True, "#3a5a8a")
     cachoeira(c, 620, 10, 240, 40, "#8cc8f0", True, "#2a78b8")
+    musgo_manchas(c, 0, 240, "#3a9a6a", 8, seed=6)
+    raizes_pendentes(c, 0, 768, 8, "#2a6a4a", (50, 110), seed=5)
+    for x in (60, 700):
+        crystal(L, x, 262, 80, "#ff9ad0", glow=0.7)
+    lanterna_ambar(c, 200, 150, 10, 100); lanterna_ambar(c, 480, 130, 10, 80)
+    luzinhas(c, 100, 420, 80, 18, ("#ffb860", "#ffd890", "#58d8ff"), 14, 0.12)
     _teto(c, 7, 12, "#1a3a6a")
 
 
 def m_chao(c):
     chao_liso(c, "#3a6a9a", "#142c58", seed=9, amp=12, rim="#58a8e0", ruido=0.2, pontos=("#8ae0ff", 120), linhas=("#58a0e0", 22), y0=340)
     chaos.poca(c, 300, 428, 260, 12, cor="#1a68b0", brilho="#5ab0e8", seed=4)
+    tapete_listras(c, 396, 436, 640, 940, ("#c87a3a", "#e8d8b0", "#3a6aa0", "#e8d8b0"), 14, "#e8d8b0", seed=2)
+    for x, y in ((120, 372), (900, 380)):
+        c.L.paint(ell(x, y, 70, 9), hx("#2a8a6a"), ld=(0, -1), tones=4, grain=0.5, seed=int(x))
 
 
 def m_meio(c):
@@ -203,6 +256,11 @@ def m_meio(c):
     peixe_espeto(c, 100, GY, 40)
     brasa_fria(c, 300, GY, h=46, cor="#58d8ff", forca=0.5, raio=36)
     gota_cristal(c, 970, GY, 50, AZ, 3)
+    samambaia(c, 40, GY + 2, 40, "#3a9a5a", 2)
+    cogumelo(c, 640, GY, 20, "#ff9a40", "#fff0d8", "#e8dcc0", brilho="#ff9a40")
+    barril(c, 420, GY + 4, 28, 36, "#4a3a2a"); caneca(c, 830, ty - 1, "#ffb860")
+    peixe_balde(c, 360, GY + 6, 20, "#4a3a2a")
+    c.ilumina(790, GY - 60, 60, "#ffb860", 0.35, "PULSO", prof=40, tremor=0.3, glow=0.5)
     pix.outline(L, 0.3)
 
 

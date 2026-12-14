@@ -2,6 +2,7 @@
 Comer = taverna do porto."""
 from __future__ import annotations
 
+import math
 import numpy as np
 
 import pix
@@ -69,11 +70,28 @@ def t_fundo(c):
         cordas(c, [(x0, 8), (x1, 296)], "#2a1a10", 1)
     balaustrada(c, 0, 768, 300, 30, "#4a2e1c", 20)
     bandeira_pirata(c, 600, 2, 50, 30, haste=0)
+    # cordame de gurupes e painel de bandeiras de sinal na amurada
+    for k in range(10):
+        co = ["#d83a3a", "#e8c040", "#2a6ac0", "#f0e8d0", "#2a8a4a"][k % 5]
+        F(c, poly([(300 + k * 14, 150), (312 + k * 14, 150), (312 + k * 14, 164), (306 + k * 14, 160), (300 + k * 14, 164)]), co) if False else None
+    cordas(c, [(250, 150), (360, 164), (470, 150)], "#2a1a10", 1) if False else None
+    lanterna_cranio(c, 350, 120) if False else None
+    for k in range(9):
+        co = ["#d83a3a", "#e8c040", "#2a6ac0", "#f0e8d0", "#2a8a4a"][k % 5]
+        x0 = 280 + k * 20; yy = 140 + 8 * math.sin(k * 0.7)
+        F(c, poly([(x0, yy), (x0 + 14, yy), (x0 + 14, yy + 12), (x0 + 7, yy + 8), (x0, yy + 12)]), co)
+    F(c, line([(270, 134), (300, 146), (360, 152), (420, 146), (460, 134)], 1), "#2a1a10")
+    luz_janela(c, 380, 200, 200, "#ffc880", 0.55, solar=True, prof=140)
 
 
 def t_chao(c):
     chaos.tabuas(c, "#8a6038", seed=5, tile=220)
     c.L.shade_add(rect(0, YH, 1024, YH + 30), (40, 20, 10), 0.35)
+    for x in (300, 560, 820):
+        c.L.shade_add(line([(x, YH + 4), (x - 14, 440)], 1), (20, 10, 5), 0.3)
+    desgaste_piso(c, "#201006", 0.28, seed=5)
+    c.L.shade_add(ell(900, 410, 120, 22), (255, 200, 120), 0.1)
+    sombra_chao(c, [(270, GY + 2, 200), (800, GY + 6, 70), (110, GY + 6, 60), (940, GY + 6, 60), (60, GY + 8, 40)])
 
 
 def t_meio(c):
@@ -91,11 +109,21 @@ def t_meio(c):
     bau(c, 60, GY + 8, 40, 28, "#5a3c28", "#d8aa44")
     ancora(c, 960, GY + 10, 56)
     lanterna_pedra(c, 560, GY + 2, 40, "#6a5a40", "#ffcf80", 0.4)
+    corda_rolo(c, 470, GY + 8, 14); balas_pilha(c, 160, GY + 8, 3); balas_pilha(c, 900, GY + 8, 3)
+    papagaio(c, 700, GY - 18) if False else None
+    miudeza(c, "garrafa", 300, ty, "#6a2a3a", 0.9) if False else None
+    garrafa_mensagem(c, 240, ty - 4); miudeza(c, "cranio", 214, ty, "#e8e0d0", 0.9)
+    papagaio(c, 560, GY - 26)
+    F(c, line([(560, GY - 10), (560, GY + 6)], 2), "#4a3022"); P(c, rect(548, GY + 4, 572, GY + 8), "#4a3022", ld=(0, -1), tones=3)
+    miudeza(c, "moeda", 400, GY + 12); miudeza(c, "papel", 520, GY + 14, s=0.8)
+    luz_janela(c, 800, 320, 70, "#ffc060", 0.45)
+    luz_janela(c, 250, 300, 60, "#ffd890", 0.35)
     pix.outline(L, 0.3)
 
 
 def t_frente(c):
     _frente_cordame(c, 5)
+    frente_particulas_luz(c, 10, "#ffd890", seed=9, k=(0.08, 0.16))
 
 
 # ================================================================================================ LAZER: praia
@@ -113,12 +141,18 @@ def l_fundo(c):
     bandeira_pirata(c, 190, 150, 24, 14, haste=20)
     # areia ao fundo
     c.L.fill(poly([(0, 300), (0, 276), (240, 290), (420, 278), (768, 296), (768, 300)]), hx("#e8c888"))
+    nevoa(c, ys=(290, 300), cor="#ffe0c0", k=0.14, passo=100, raio=110, ry=8, x1=768)
+    luz_janela(c, 300, 190, 220, "#ffc880", 0.6, solar=True, prof=160)
+    for x in (30, 720):
+        palmeira(c, x, 304, 70, 0.1, "#4a3a2a", "#1e4a30", "#2a5a3a", seed=x)
 
 
 def l_chao(c):
     chaos.terreno(c, "#e0bc80", "#d0a870", "areia", seed=7, amp=10, rim="#f8e8b8", bias=0.7)
     chaos.poca(c, 150, 424, 160, 12, cor="#4a98c0", brilho="#e8faff", seed=2)
     chaos.poca(c, 900, 430, 120, 10, cor="#4a98c0", brilho="#e8faff", seed=5)
+    chao_detalhes(c, "areia", seed=7, n=1.3)
+    sombra_chao(c, [(100, GY + 6, 70), (960, GY + 6, 70), (790, GY + 6, 56), (300, GY + 8, 50)])
 
 
 def l_meio(c):
@@ -133,6 +167,14 @@ def l_meio(c):
     F(c, ell(700, GY + 10, 6, 2), "#e8d0c0"); F(c, ell(715, GY + 12, 5, 2), "#e8a0a0")
     # estrela-do-mar e bandeira na areia
     F(c, line([(600, GY + 8), (600, GY - 40)], 2), "#4a3022"); bandeira_pirata(c, 600, GY - 44, 28, 17, haste=0)
+    pilha_moedas(c, 860, GY + 22, 40, 18) if False else None
+    lampiao(c, 700, GY - 20, "#ffcf80", 0, 0.4); F(c, line([(700, GY - 8), (700, GY + 10)], 2), "#4a3022")
+    garrafa_mensagem(c, 380, GY + 14); corda_rolo(c, 640, GY + 12, 12)
+    fogueira(c, 450, GY + 12, 24, "#ff9a40", 0.5, 30) if False else None
+    papagaio(c, 230, GY - 100) if False else None
+    miudeza(c, "cranio", 740, GY + 12, "#e8e0d0", 0.9)
+    toras_assento(c, 330, GY + 12, 40, "#6a4a2c")
+    luz_janela(c, 700, 360, 60, "#ffd890", 0.4)
     pix.outline(L, 0.3)
 
 
@@ -142,6 +184,7 @@ def l_frente(c):
         palmeira(c, x, 470, h, 0.3 if x < 600 else -0.3, "#1e1208", "#12301a", "#1a4020", seed=int(x))
     for _ in range(18):
         c.L.glow(rng.uniform(0, 1280), rng.uniform(40, 440), rng.uniform(3, 6), hx("#ffd890"), rng.uniform(0.1, 0.22))
+    frente_folhas(c, "#12301a", "#1a4020", seed=6, alto=True, baixo=False, lados=False)
 
 
 # ================================================================================================ CASA: cabine do capitão
@@ -166,11 +209,20 @@ def c_fundo(c):
     bandeira_pirata(c, 660, 175, 40, 26, haste=0)
     arq.rodape(c, 322, 345, "#2a1a10")
     F(c, line([(0, 0), (768, 0)], 1), "#1a1008")
+    friso_topo(c, 0, 12, "#2a1a10", "#c89a3a", dentes=False)
+    lambril(c, 276, 345, "#3a2212", "painel", topo="#6a4428", seed=3, passo=96)
+    espadas_cruzadas(c, 140, 270 - 60, 54) if False else None
+    espadas_cruzadas(c, 470, 100, 54)
+    luz_janela(c, 340, 170, 170, "#ffb860", 0.55, solar=True, prof=100)
+    prateleira(c, 30, 252, 100, ("garrafa", "cranio", "livro"), "#3a2212")
+    lanterna_cranio(c, 700, 230)
 
 
 def c_chao(c):
     chaos.tabuas(c, "#6a4428", seed=6, tile=260)
-    chaos.tapete(c, 336, 440, 280, 760, "#7a1e2a", "#d8aa44", "#4a1018", ("#d8aa44", "#4a1018"), 44, "#d8c890")
+    tapete_tema(c, 336, 440, 270, 770, "mapa", "#9a3a2a", "#d8aa44", "#3a1008", franjas="#d8c890")
+    desgaste_piso(c, "#1a0c06", 0.26, seed=6)
+    sombra_chao(c, [(420, GY + 4, 50), (330, GY + 6, 40), (760, GY + 4, 200), (900, GY + 4, 50), (80, GY + 8, 30), (165, GY + 2, 160)])
 
 
 def c_meio(c):
@@ -186,11 +238,18 @@ def c_meio(c):
     bau(c, 330, GY + 6, 34, 24, "#5a3c28", "#c89a3a")
     lustre(c, 512, 112, 36, "#8a6a30", "#ffcf70", 5, 112)
     barril(c, 80, GY + 8, 26, 34, "#5a3c28")
+    pilha_moedas(c, 480, GY + 8, 40, 16) if False else None
+    papagaio(c, 640, GY - 52) if False else None
+    garrafa_mensagem(c, 850, ty - 4)
+    miudeza(c, "vela", 800, ty); miudeza(c, "papel", 890, ty - 2)
+    balas_pilha(c, 1000, GY + 8, 3)
+    corda_rolo(c, 580, GY + 8, 13)
     pix.outline(L, 0.3)
 
 
 def c_frente(c):
     _frente_cordame(c, 7)
+    frente_particulas_luz(c, 10, "#ffb860", seed=9, k=(0.08, 0.16))
 
 
 # ================================================================================================ COMER: taverna do porto
@@ -223,11 +282,21 @@ def m_fundo(c):
     estandarte(c, 480, 60, 26, 80, "#2a2a30", "#d8aa44", "estrela") if False else None
     bandeira_pirata(c, 470, 40, 44, 28, haste=0)
     arq.rodape(c, 322, 345, "#2a1a10")
+    friso_topo(c, 0, 10, "#1a1008", "#8a6a30", dentes=False) if False else None
+    lambril(c, 282, 345, "#3a2616", "painel", topo="#6a4428", seed=3, passo=96)
+    espadas_cruzadas(c, 300, 130, 50) if False else None
+    quadro_moldura(c, 230, 90, 300, 150, "retrato", "#8a6a30") if False else None
+    lanterna_cranio(c, 220, 200)
+    luz_janela(c, 292, 150, 120, "#c8d8ff", 0.35, prof=80)
+    prateleira(c, 690, 150, 70, ("caneca", "garrafa"), "#2a1a10")
 
 
 def m_chao(c):
     chaos.tabuas(c, "#5a3c24", seed=9, tile=240)
-    c.L.paint(ell(512, 400, 200, 28), hx("#6a2a22"), ld=(0, -1), tones=3, grain=0.3, seed=4)
+    tapete_tema(c, 352, 436, 400, 700, "oval", "#6a2a22", "#c89a3a", "#2a0e0a")
+    desgaste_piso(c, "#100804", 0.24, seed=9)
+    c.L.shade_add(ell(860, 410, 150, 26), (255, 140, 60), 0.2)
+    sombra_chao(c, [(560, GY + 6, 200), (330, GY + 6, 40), (135, GY + 6, 220)])
 
 
 def m_meio(c):
@@ -246,11 +315,20 @@ def m_meio(c):
     banco(c, 480, GY + 6, 70, "#4a3020"); banco(c, 650, GY + 6, 70, "#4a3020")
     barril(c, 330, GY + 6, 30, 40, "#4a3020")
     lustre(c, 330, 92, 40, "#2a2a30", "#ffd070", 6, 92)
+    papagaio(c, 300, GY - 52) if False else None
+    espadas_cruzadas(c, 700, GY - 120, 50) if False else None
+    pilha_moedas(c, 580, ty + 2, 34, 10) if False else None
+    miudeza(c, "cartas", 600, ty - 0); miudeza(c, "dado", 520, ty - 0) if False else None
+    miudeza(c, "garrafa", 440, GY - 33, "#2a6a4a", 0.9) if False else None
+    balas_pilha(c, 720, GY + 8, 3) if False else None
+    corda_rolo(c, 1000, GY + 8, 12)
+    papagaio(c, 760, GY - 70) if False else None
     pix.outline(L, 0.3)
 
 
 def m_frente(c):
     _frente_cordame(c, 8)
+    frente_particulas_luz(c, 10, "#ff9a50", seed=9, k=(0.08, 0.16))
 
 
 _POENTE = ("#E8805A", "#FFC070")

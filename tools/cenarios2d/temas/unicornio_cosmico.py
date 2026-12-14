@@ -53,7 +53,7 @@ def t_fundo(c):
     ceus.silhueta(c, 300, 30, 40, "#1a1260", "#10083c", haze=0.3, haze_cor="#6a4ad0", seed=9)
     constelacao(c, [(90, 70), (140, 110), (200, 80), (250, 130)], "#cfe8ff"); constelacao(c, [(520, 60), (580, 100), (640, 70), (700, 120)], "#ffe8c0")
     ceus.torres(c, [(560, 40, 120, "cupula")], 346, "#2a2a6a", janelas="#7ff0ff")
-    arvore(c, 90, 346, 170, "cristal", "#4a3a8a", "#2a7a98", "#5a60b8")
+    arvore_cristal_fina(c, 90, 346, 190, "#7ff0ff", "#cfc0ff", "#3a3a7a", seed=2)
     for x in (260, 400): cristal_flutuante(c, x, 200 + (x % 50), 28, "#7ff0ff")
 def t_chao(c): _prado(c, 3)
 def t_meio(c):
@@ -88,7 +88,7 @@ def l_chao(c):
 def l_meio(c):
     ponte_arco(c, 120, 330, GY + 6, 20, "#a08aff", True, "#4a3a8a")
     cristal_flutuante(c, 600, GY - 110, 32, "#7ff0ff"); cristal_flutuante(c, 800, GY - 150, 26, "#ff9ad8")
-    arvore(c, 960, GY + 6, 160, "cristal", "#4a3a8a", "#2a7a98", "#5a60b8")
+    arvore_cristal_fina(c, 960, GY + 6, 170, "#7ff0ff", "#cfc0ff", "#3a3a7a", seed=4)
     for x in (450, 520): flor_alta(c, x, GY + 8, 44, "#ff9ad8", "#ffe08a")
     estrela_chao(c, 700, GY + 12, 5, "#fff2a0"); cometa(c, 700, GY - 120, 50, "#7ff0ff", -0.4)
     pix.outline(c.L, 0.3)
@@ -122,7 +122,7 @@ def c_frente(c): _frente(c, 5)
 def m_longe(c): _ceu(c, 11)
 def m_fundo(c):
     ceus.silhueta(c, 310, 30, 40, "#1a1260", "#10083c", haze=0.3, haze_cor="#6a4ad0", seed=21)
-    arvore(c, 70, 346, 190, "cristal", "#4a3a8a", "#2a7a98", "#5a60b8"); arvore(c, 700, 346, 170, "cristal", "#4a3a8a", "#a83a88", "#c868b0")
+    arvore_cristal_fina(c, 70, 346, 210, "#7ff0ff", "#cfc0ff", "#3a3a7a", seed=5); arvore_cristal_fina(c, 700, 346, 190, "#ff9ad8", "#cfc0ff", "#4a2a6a", seed=7)
     for x, y in ((260, 150), (420, 90), (530, 200)): cristal_flutuante(c, x, y, 24, "#cfc0ff")
     for x in (60, 330, 460, 700): lanterna_papel(c, x, 60 + (x % 5) * 8, 10, "#7ff0ff", fio=0, forca=0.35)
 def m_chao(c): _prado(c, 8, "#2a3a8a", "#ff9ad8")
@@ -141,7 +141,7 @@ _NOITE = ("#04021A", "#3A2A90")
 def _br(n=34): return emissor("BRILHO", n, 0, 60, 1024, 380, "#CFC0FF", "#7FF0FF", tam=1.5, periodo=6)
 def _vg(n=12): return emissor("VAGALUME", n, 24, 120, 1000, 390, "#7FF0FF", "#FF9AD8", tam=1.5, periodo=11, frente=True)
 def _est(): return vivo("ESTRELAS", "LONGE", 0, 0, a=512, b=300, cor="#FFFFFF", n=40, alfa=0.9, seed=3, periodo=4)
-AMBIENTES = {
+_AMB_BASE = {
     "trabalho": Amb(t_longe, t_fundo, t_chao, t_meio, t_frente, post="ext", reserva=_NOITE, luz=("#CFC0FF", "#0E0A34"),
                     emissores=[_br(), _vg()], vivos=[_est(), vivo("COMETA", "LONGE", 60, 30, a=240, b=100, cor="#7FF0FF", n=1, alfa=0.9, seed=2, periodo=9), vivo("CRISTAL", "FUNDO", 240, 180, a=200, b=100, cor="#FFFFFF", n=10, seed=3)]),
     "lazer": Amb(l_longe, l_fundo, l_chao, l_meio, l_frente, post="ext", reserva=_NOITE, luz=("#7FF0FF", "#0E0A34"),
@@ -150,4 +150,57 @@ AMBIENTES = {
                 emissores=[_br(24)], vivos=[vivo("ESTRELAS", "FUNDO", 0, 0, a=768, b=330, cor="#FFE8A0", n=26, alfa=0.8, seed=3, periodo=5)]),
     "comer": Amb(m_longe, m_fundo, m_chao, m_meio, m_frente, post="ext", reserva=_NOITE, luz=("#CFC0FF", "#0E0A34"),
                  emissores=[_br(), _vg()], vivos=[_est(), vivo("CRISTAL", "FUNDO", 100, 100, a=560, b=200, cor="#FFFFFF", n=12, seed=4)]),
+}
+
+# ====== CAPRICHO (rodada 2)
+def X_t_fundo(c):
+    mobile_planetas(c, 200, 190) if False else None
+    for x in (40, 700): cristal_flutuante(c, x, 240, 22, "#ff9ad8")
+    c.L.glow(384, 330, 260, hx("#7ff0ff"), 0.12, ry=24)
+    luz_prop(c, 560, 200, 120, "#7ff0ff", 0.3, "PULSO", glow=0.0)
+def X_t_meio(c):
+    chifre_cristal(c, 1000, GY + 4, 80); jarro_estrelas(c, 400, GY + 4, 22, "#cfc0ff") if False else None
+    mapa_estelar(c, 460, GY - 60, 0) if False else None
+    jarro_estrelas(c, 60, GY + 4, 24, "#7ff0ff")
+def X_t_chao(c): pass
+def X_t_frente(c): pass
+
+def X_l_fundo(c):
+    for x, y in ((240, 200), (500, 220), (640, 180)): borboleta(c, x, y, 0.9, "#7ff0ff", "#ff9ad8")
+    c.L.glow(384, 340, 260, hx("#7ff0ff"), 0.14, ry=22)
+def X_l_meio(c):
+    chifre_cristal(c, 40, GY + 4, 84, "#7ff0ff", "#cfc0ff", "#3a3a8a") if False else None
+    jarro_estrelas(c, 700, GY + 4, 22, "#ffe08a"); jarro_estrelas(c, 740, GY + 4, 18, "#7ff0ff")
+def X_l_chao(c): pass
+def X_l_frente(c): pass
+
+def X_c_fundo(c):
+    mobile_planetas(c, 180, 40, ("#ff9ad8", "#7ff0ff", "#ffe08a")); mobile_planetas(c, 600, 50, ("#7ff0ff", "#ffe08a", "#ff9ad8"))
+    mapa_estelar(c, 100, 200, 30); mapa_estelar(c, 670, 190, 30)
+    prateleira(c, 120, 270, 90, "frascos", "#4a3a8a", seed=2) if False else None
+    luz_prop(c, 384, 200, 140, "#cfc0ff", 0.4, "PULSO", glow=0.0)
+def X_c_meio(c):
+    chifre_cristal(c, 560, GY + 4, 70, "#cfc0ff", "#ff9ad8", "#3a3a8a") if False else None
+    jarro_estrelas(c, 460, GY + 4, 22, "#ffe08a"); chifre_cristal(c, 40, GY + 4, 84)
+def X_c_chao(c): pass
+def X_c_frente(c): cortina_frente(c, 1, "#2a1a6a", "#ffe08a", 90, 240, 3)
+
+def X_m_fundo(c):
+    guirlanda(c, 0, 768, 40, ("#7ff0ff", "#ff9ad8", "#ffe08a"), 18, 16, luz=True, seed=3)
+    for x, y in ((130, 240), (480, 250)): c.L.glow(x, y, 60, hx("#cfc0ff"), 0.1, ry=30)
+def X_m_meio(c):
+    chifre_cristal(c, 40, GY + 4, 84) if False else None
+    jarro_estrelas(c, 410, GY + 4, 22, "#ffe08a"); chifre_cristal(c, 1000, GY + 4, 76, "#ff9ad8", "#cfc0ff")
+def X_m_chao(c): pass
+def X_m_frente(c): pass
+
+AMBIENTES = {
+    "trabalho": mais(_AMB_BASE["trabalho"], longe=lambda c: lua_ext(c, 400, 90, "#cfe8ff", 0.45, 110), fundo=X_t_fundo, meio=X_t_meio,
+                     vivos=[vivo("SOBE", "MEIO", 0, 150, a=1024, b=240, cor="#7FF0FF", n=10, alfa=0.7, seed=3, periodo=9, plus=True)]),
+    "lazer": mais(_AMB_BASE["lazer"], longe=lambda c: lua_ext(c, 400, 90, "#cfe8ff", 0.45, 110), fundo=X_l_fundo, meio=X_l_meio,
+                  vivos=[vivo("SOBE", "MEIO", 0, 150, a=1024, b=240, cor="#CFC0FF", n=10, alfa=0.7, seed=4, periodo=9, plus=True)]),
+    "casa": mais(_AMB_BASE["casa"], fundo=X_c_fundo, meio=X_c_meio, frente=X_c_frente,
+                 vivos=[vivo("SOBE", "MEIO", 100, 100, a=800, b=260, cor="#CFC0FF", n=8, alfa=0.7, seed=5, periodo=9, plus=True)]),
+    "comer": mais(_AMB_BASE["comer"], longe=lambda c: lua_ext(c, 400, 90, "#cfe8ff", 0.45, 110), fundo=X_m_fundo, meio=X_m_meio,
+                  vivos=[vivo("SOBE", "MEIO", 0, 150, a=1024, b=240, cor="#FFE08A", n=8, alfa=0.7, seed=6, periodo=9, plus=True)]),
 }

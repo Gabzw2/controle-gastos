@@ -32,8 +32,8 @@ def _frente(c, seed=3):
     rng = np.random.default_rng(seed)
     for x in (60, 1220):
         arvore_morta(c, x, 470, 400, "#080410", seed=int(x))
-    for x in (190, 1110):
-        cogumelo_luz(c, x, 480, 90, "#6a2aa0", "#c080ff", luz=False)
+    for x in (180, 1110):
+        planta_frente(c, x, 470, 130, "#0c0818", "#181030", 9, seed=int(x), brilho="#c080ff")
     for _ in range(40):
         c.L.glow(rng.uniform(0, 1280), rng.uniform(30, 430), rng.uniform(3, 7), hx("#c080ff" if rng.random() < .6 else "#80ffc8"), rng.uniform(.1, .26))
 
@@ -122,7 +122,7 @@ _NOITE = ("#06040E", "#2A1A46")
 def _br(n=26): return emissor("BRILHO", n, 0, 60, 1024, 380, "#C080FF", tam=1.4, periodo=6)
 def _vg(n=14): return emissor("VAGALUME", n, 24, 120, 1000, 390, "#80FFC8", "#C080FF", tam=1.5, periodo=11, frente=True)
 def _neb(): return vivo("NUVENS", "FUNDO", 0, 200, a=768, b=140, cor="#5A3A8A", n=3, alfa=0.25, seed=3, periodo=50)
-AMBIENTES = {
+_AMB_BASE = {
     "trabalho": Amb(t_longe, t_fundo, t_chao, t_meio, t_frente, post="ext", reserva=_NOITE, luz=("#C080FF", "#0A0614"),
                     emissores=[_br(), _vg(), emissor("RUNA", 10, 400, 330, 640, 392, "#80FFC8", tam=1.3, periodo=7)], vivos=[_neb(), vivo("FEIXE", "FUNDO", 330, 0, a=80, b=340, cor="#A070FF", n=1, alfa=0.14, seed=2)]),
     "lazer": Amb(l_longe, l_fundo, l_chao, l_meio, l_frente, post="ext", reserva=_NOITE, luz=("#C080FF", "#0A0614"),
@@ -132,3 +132,66 @@ AMBIENTES = {
     "comer": Amb(m_longe, m_fundo, m_chao, m_meio, m_frente, post="ext", reserva=_NOITE, luz=("#C080FF", "#0A0614"),
                  emissores=[_br(), _vg(16), emissor("RUNA", 10, 540, 340, 880, 392, "#80FFC8", tam=1.3, periodo=7)], vivos=[_neb()]),
 }
+
+# ====== CAPRICHO (rodada 2)
+def X_t_fundo(c):
+    cipos_pendentes(c, [30, 140, 330, 480, 600, 740], 0, (50, 150), "#1a2a22", "#80ffc8", 3)
+    for x, k in ((250, "#c080ff"), (560, "#80ffc8")): c.L.glow(x, 320, 80, hx(k), 0.14, ry=30)
+    luz_prop(c, 384, 200, 140, "#a070ff", 0.4, "PULSO", glow=0.0)
+def X_t_meio(c):
+    lapide(c, 40, GY + 4, 26, 40, "#4a4a5a") if False else None
+    c.L.paint(rect(350, GY - 20, 366, GY + 4), hx("#3a2a50"), ld=(-0.7, -0.4), tones=3) if False else None
+    teia_canto(c, 1000, GY - 140, 50, -1) if False else None
+    for x in (1005,): lapide(c, x, GY + 4, 24, 36, "#4a4a5a")
+def X_t_chao(c): pass
+def X_t_frente(c): pass
+
+def X_l_fundo(c):
+    cipos_pendentes(c, [100, 270, 450, 620, 720], 0, (60, 160), "#1a2a22", "#c080ff", 4)
+    for x in (140, 460, 700): c.L.glow(x, 296, 70, hx("#c080ff"), 0.16, ry=22)
+    luz_prop(c, 384, 300, 160, "#c080ff", 0.35, "PULSO", glow=0.0)
+def X_l_meio(c):
+    for x in (460, 520, 20): cogumelo_luz(c, x, GY + 8, 30, "#6a2aa0", "#c080ff", luz=(x != 20)) if x != 20 else None
+    lapide(c, 800, GY + 4, 26, 38, "#4a4a5a") if False else None
+def X_l_chao(c): respingos(c, 400, 440, 200, 880, 14, "#c080ff", 3)
+def X_l_frente(c): pass
+
+def X_c_fundo(c):
+    cipos_pendentes(c, [30, 200, 340, 420, 600, 740], 0, (40, 120), "#1a2a22", "#80ffc8", 5)
+    teia_canto(c, 0, 0, 90, 1); teia_canto(c, 768, 0, 90, -1)
+    prateleira(c, 280, 200, 120, "frascos", "#2a1c22", seed=2); prateleira(c, 560, 210, 110, "velas", "#2a1c22", seed=3)
+    velas_flutuantes(c, [(300, 90), (390, 60), (500, 100), (560, 70)], "#c080ff", 0.28)
+    quadro_pequeno(c, 600, 90, 36, 48, "#2a1c22", "#5a3a8a", "estrela") if False else None
+    luz_prop(c, 480, 160, 110, "#c080ff", 0.4, "PULSO", glow=0.0)
+    for x, y in ((80, 180), (700, 250)): cogumelo_luz(c, x, y + 20, 22, "#6a2aa0", "#c080ff")
+def X_c_meio(c):
+    velas_flutuantes(c, [(620, GY - 90), (660, GY - 120)], "#80ffc8", 0.25)
+    cama_gato(c, 560, GY + 8, 50, "#3a5a4a", "#c8b8e8") if False else None
+def X_c_chao(c): pass
+def X_c_frente(c): pass
+
+def X_m_fundo(c):
+    guirlanda(c, 0, 768, 90, ("#c080ff", "#80ffc8"), 16, 20, luz=True, seed=2)
+    velas_flutuantes(c, [(250, 130), (330, 100), (450, 120), (600, 100)], "#c080ff", 0.25)
+    cipos_pendentes(c, [60, 300, 520, 740], 0, (40, 110), "#1a2a22", "#80ffc8", 6)
+def X_m_meio(c):
+    lapide(c, 1010, GY + 4, 24, 34, "#4a4a5a") if False else None
+    for x in (480, 540): cogumelo_luz(c, x, GY + 8, 26, "#4a8a6a", "#80ffc8")
+def X_m_chao(c): pass
+def X_m_frente(c): pass
+
+AMBIENTES = {
+    "trabalho": mais(_AMB_BASE["trabalho"], fundo=X_t_fundo, meio=X_t_meio,
+                     vivos=[vivo("SOBE", "MEIO", 0, 150, a=1024, b=240, cor="#C080FF", n=10, alfa=0.7, seed=3, periodo=9, plus=True)]),
+    "lazer": mais(_AMB_BASE["lazer"], longe=lambda c: lua_ext(c, 380, 130, "#a070ff", 0.45, 120), fundo=X_l_fundo, meio=X_l_meio, chao=X_l_chao,
+                  vivos=[vivo("SOBE", "MEIO", 0, 150, a=1024, b=240, cor="#80FFC8", n=10, alfa=0.7, seed=4, periodo=9, plus=True)]),
+    "casa": mais(_AMB_BASE["casa"], fundo=X_c_fundo, meio=X_c_meio,
+                 vivos=[vivo("SOBE", "MEIO", 100, 100, a=800, b=260, cor="#C080FF", n=10, alfa=0.7, seed=5, periodo=9, plus=True)]),
+    "comer": mais(_AMB_BASE["comer"], longe=lambda c: lua_ext(c, 380, 130, "#a070ff", 0.45, 120), fundo=X_m_fundo, meio=X_m_meio,
+                  vivos=[vivo("SOBE", "MEIO", 0, 150, a=1024, b=240, cor="#C080FF", n=8, alfa=0.7, seed=6, periodo=9, plus=True)]),
+}
+
+
+from props_final import aplicar_final
+import props_final_temas
+aplicar_final(AMBIENTES, "unicornio_sombrio")

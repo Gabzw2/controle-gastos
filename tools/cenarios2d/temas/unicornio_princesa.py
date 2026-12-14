@@ -48,7 +48,7 @@ def _frente(c, seed=3):
 # ---------------------------------------------------------------------------------------------- TRABALHO (sala de estudos real)
 def t_longe(c): _ceu(c, 3)
 def t_fundo(c):
-    arq.parede_lisa(c, 0, 345, "#e088b4", "#c06890", seed=3, ruido=0.4)
+    arq.parede_lisa(c, 0, 345, "#cc7aa4", "#a85a80", seed=3, ruido=0.4)
     for y in range(40, 330, 60):
         for x in range(30 + (y // 60 % 2) * 30, 768, 60): c.L.fill(poly([(x, y), (x + 6, y + 8), (x, y + 16), (x - 6, y + 8)]), hx("#d878a8"))
     for x0 in (60, 560): arq.janela(c, x0, 60, 280, 100, estilo="arco", cor="#d8b878", vidro=None)
@@ -57,7 +57,7 @@ def t_fundo(c):
     for x in (24, 270, 500, 744): arq.pilastra(c, x, 0, 345, 14, cor="#e8b0cc")
     arq.rodape(c, 316, 345, "#d880a8"); arq.viga_teto(c, h=16, cor="#c8788a", passo=128, larg=10)
     lustre(c, 190, 60, 24, "#e8d0a0", "#fff0b0", 4, 40, "CHAMA", 0.3); lustre(c, 580, 60, 24, "#e8d0a0", "#fff0b0", 4, 40, "CHAMA", 0.3)
-def t_chao(c): chaos.lajes(c, "#d088b0", tile=88, seed=3, haze=("#e0a0c8", 0.3, 60)); chaos.tapete(c, y0=354, y1=430, x0=300, x1=820, cor="#c8408a", borda="#f0c860", faixa="#ff90c0", losango=("#f0c860", "#8a2a5a"), brilho="#fff0b0")
+def t_chao(c): chaos.lajes(c, "#b87498", tile=88, seed=3, haze=("#e0a0c8", 0.3, 60)); chaos.tapete(c, y0=354, y1=430, x0=300, x1=820, cor="#c8408a", borda="#f0c860", faixa="#ff90c0", losango=("#f0c860", "#8a2a5a"), brilho="#fff0b0")
 def t_meio(c):
     ty = mesa(c, 780, GY + 4, w=200, h=42, tampo="#d088a8", perna="#c8788a", toalha=None)
     pergaminho(c, 740, ty, 30); livro_aberto(c, 800, ty - 2, 40, luz="#fff0d0", forca=0.3); calice(c, 850, ty, "#f0c860", "#e84a8a")
@@ -73,7 +73,8 @@ def l_longe(c): _ceu(c, 7)
 def l_fundo(c):
     ceus.silhueta(c, 300, 24, 40, "#c078a8", "#a86090", haze=0.3, haze_cor="#e8b8d8", seed=13)
     _castelo(c, 384, 346, 1.5, "#d888b0", "#a83a78")
-    for x in (80, 690): arvore(c, x, 346, 190, "cerejeira", "#8a4a5a", "#ff8ab8", "#ffb8d4")
+    for i, x in enumerate((80, 690)): cerejeira(c, x, 346, 210, "#6a3a4a", ("#ffd0e0", "#ff8ab8", "#e0508a"), seed=3 + i)
+    sol_ext(c, 600, 40, "#ffe0b0", 0.5, 130) if False else None
     c.L.paint(rect(0, 316, 768, 346), hx("#4aa878"), ld=(0, -1), tones=3, grain=0.2, seed=3)
     for x in range(10, 768, 34): moita_flor(c, x, 346, 30, 20, "#4ab880", ["#ff7ab0", "#fff0a0", "#f0e0ea"][x % 3], seed=x)
 def l_chao(c): chaos.terreno(c, "#4aa878", "#388860", "grama", seed=4, amp=8, rim="#e8ffd0"); chaos.pedras_caminho(c, 414, 60, 1000, 58, "#d8a0b8", seed=3)
@@ -92,13 +93,13 @@ def l_frente(c): _frente(c, 4)
 # ---------------------------------------------------------------------------------------------- CASA (quarto da princesa)
 def c_longe(c): _ceu(c, 9)
 def c_fundo(c):
-    arq.parede_lisa(c, 0, 345, "#e090bc", "#c0688c", seed=4, ruido=0.4, listras=34)
+    arq.parede_lisa(c, 0, 345, "#d082ac", "#a85a80", seed=4, ruido=0.4, listras=34)
     arq.janela(c, 280, 60, 260, 90, estilo="arco", cor="#d8b878", vidro=None)
     for x0 in (30, 640): estandarte(c, x0, 20, 30, 140, "#c8408a", "#f0c860", "lua" if x0 < 300 else "sol")
     arq.rodape(c, 316, 345, "#d880a8")
     for x in (24, 744): arq.pilastra(c, x, 0, 345, 12, cor="#e8b0cc")
     lustre(c, 380, 50, 22, "#e8d0a0", "#fff0b0", 4, 30, "CHAMA", 0.3)
-def c_chao(c): chaos.tabuas(c, "#d088b0", seed=4, tile=260); tapete_redondo(c, 400, 410, 240, 24, "#c8408a", "#f0c860")
+def c_chao(c): chaos.tabuas(c, "#b87498", seed=4, tile=260); tapete_redondo(c, 400, 410, 240, 24, "#c8408a", "#f0c860")
 def c_meio(c):
     cama(c, 760, GY + 4, 190, estrutura="#e8b0cc", colcha="#e84a8a", travesseiro="#f0e0ea", altura=40, dossel=True)
     c.L.paint(poly([(630, GY - 90), (900, GY - 90), (880, GY - 44), (650, GY - 44)]), hx("#e090bc"), ld=(0, -1), tones=3)   # cortinado
@@ -112,12 +113,12 @@ def c_frente(c): _frente(c, 5)
 # ---------------------------------------------------------------------------------------------- COMER (salao de cha)
 def m_longe(c): _ceu(c, 11)
 def m_fundo(c):
-    arq.parede_lisa(c, 0, 345, "#e49cc0", "#c474a0", seed=6, ruido=0.4)
+    arq.parede_lisa(c, 0, 345, "#d48cb0", "#a86890", seed=6, ruido=0.4)
     for x0 in (60, 300, 540): arq.janela(c, x0, 50, 270, 80, estilo="arco", cor="#d8b878", vidro=None)
     for x in (24, 264, 504, 744): arq.pilastra(c, x, 0, 345, 14, cor="#e8b0cc")
     arq.rodape(c, 316, 345, "#d880a8"); arq.viga_teto(c, h=16, cor="#c8788a", passo=128, larg=10)
     lustre(c, 190, 60, 28, "#e8d0a0", "#fff0b0", 5, 50, "CHAMA", 0.3); lustre(c, 570, 60, 28, "#e8d0a0", "#fff0b0", 5, 50, "CHAMA", 0.3)
-def m_chao(c): chaos.lajes(c, "#d898b8", tile=84, seed=6, haze=("#e0a0c8", 0.3, 60))
+def m_chao(c): chaos.lajes(c, "#c084a4", tile=84, seed=6, haze=("#e0a0c8", 0.3, 60))
 def m_meio(c):
     ty = mesa(c, 790, GY + 4, w=250, h=42, tampo="#e8a0c0", perna="#c8788a", toalha="#f0e0ea")
     for x in (700, 760, 820): xicara(c, x, ty, 11, "#f0e0ea")
@@ -134,7 +135,7 @@ def m_frente(c): _frente(c, 6)
 _ROSA = ("#A8A0F0", "#F8E0E8")
 def _br(n=28): return emissor("BRILHO", n, 0, 60, 1024, 380, "#FFF0D0", "#FFD0E8", tam=1.5, periodo=6)
 def _pet(): return emissor("FOLHA", 12, 0, 0, 1024, 220, "#FF8AB8", "#FFB8D4", tam=2.0, periodo=10, frente=True)
-AMBIENTES = {
+_AMB_BASE = {
     "trabalho": Amb(t_longe, t_fundo, t_chao, t_meio, t_frente, post="int", reserva=_ROSA, luz=("#FFF0D0", "#8A2A5A"),
                     emissores=[_br(24)], vivos=[vivo("FEIXE", "FUNDO", 60, 60, a=100, b=280, cor="#FFF0C0", n=1, alfa=0.18, seed=2), vivo("FEIXE", "FUNDO", 560, 60, a=100, b=280, cor="#FFF0C0", n=1, alfa=0.18, seed=3)]),
     "lazer": Amb(l_longe, l_fundo, l_chao, l_meio, l_frente, post="ext", reserva=_ROSA, luz=("#FFF0D0", "#8A2A5A"),
@@ -144,4 +145,62 @@ AMBIENTES = {
                 emissores=[_br(24)], vivos=[vivo("FEIXE", "FUNDO", 290, 60, a=110, b=280, cor="#FFF0C0", n=1, alfa=0.18, seed=4)]),
     "comer": Amb(m_longe, m_fundo, m_chao, m_meio, m_frente, post="int", reserva=_ROSA, luz=("#FFF0D0", "#8A2A5A"),
                  emissores=[_br(24)], vivos=[vivo("COLUNA", "MEIO", 760, 330, a=50, b=12, cor="#FFFFFF", n=3, alfa=0.15, seed=3, periodo=5), vivo("FEIXE", "FUNDO", 320, 60, a=110, b=280, cor="#FFF0C0", n=1, alfa=0.16, seed=5)]),
+}
+
+# ====== CAPRICHO (rodada 2)
+def X_t_fundo(c):
+    quadro_pequeno(c, 150, 190, 46, 58, "#f0c860", "#c8408a", "retrato") if False else None
+    quadros_fila(c, [(170, 40, 40, 50, "#f0c860", "#8a3a78", "retrato"), (590, 190, 44, 56, "#f0c860", "#8a3a78", "retrato")])
+    prateleira(c, 400, 250, 110, "vasos", "#f0c860", seed=2)
+    relogio_parede(c, 470, 70, 15, "#fff0f8", "#f0c860")
+    guirlanda(c, 20, 740, 24, ("#fff0b0", "#ffd0e8"), 18, 12, luz=True, seed=2)
+    luz_prop(c, 160, 170, 110, "#ffd0a0", 0.5, glow=0.0, solar=True); luz_prop(c, 610, 170, 110, "#ffd0a0", 0.5, glow=0.0, solar=True)
+def X_t_meio(c):
+    vaso_flores(c, 330, GY + 4, 46); coroa(c, 760, GY - 52) if False else None
+    vaso_flores(c, 1000, GY + 4, 50, "#e8d0a0")
+def X_t_chao(c): tapete_estilo(c, "flores", 354, 430, 300, 820, "#a82a6a", "#f0c860", "#f0c860", cor3="#ff90c0")
+def X_t_frente(c): cortina_frente(c, 1, "#b0286a", "#f0c860", 90, 270, 2) if False else None
+
+def X_l_fundo(c):
+    for x, y in ((200, 100), (450, 160), (620, 90)): borboleta(c, x, y, 1.0, ("#ff9ad8", "#fff0a0", "#c08aff")[x % 3])
+    c.L.glow(384, 200, 100, hx("#fff0a0"), 0.2, ry=120)
+def X_l_meio(c):
+    vaso_flores(c, 400, GY + 6, 44, "#e8d0a0") if False else None
+    borboleta(c, 620, GY - 70, 1.0, "#fff0a0")
+    c.L.paint(rect(30, GY - 24, 70, GY + 4), hx("#e8a0c0"), ld=(-0.7, -0.4), tones=3); coroa(c, 50, GY - 26)
+def X_l_chao(c): pass
+def X_l_frente(c): galho_frente(c, 1, "#6a3a4a", ("#ffd0e0", "#ff8ab8"), seed=3, comp=250, n_flor=24); galho_frente(c, -1, "#6a3a4a", ("#ffd0e0", "#ff8ab8"), seed=6, comp=230, n_flor=22)
+
+def X_c_fundo(c):
+    quadros_fila(c, [(160, 150, 40, 54, "#f0c860", "#8a3a78", "retrato"), (520, 130, 44, 40, "#f0c860", "#3a6a98", "paisagem"), (580, 190, 30, 40, "#f0c860", "#c8408a", "estrela")])
+    prateleira(c, 40, 230, 110, "bonecas", "#f0c860", seed=3) if False else prateleira(c, 40, 230, 110, "brinquedos", "#f0c860", seed=3)
+    prateleira(c, 600, 270, 110, "vasos", "#f0c860", seed=4)
+    relogio_parede(c, 100, 90, 15, "#fff0f8", "#f0c860")
+    luz_prop(c, 410, 160, 120, "#ffd0a0", 0.5, glow=0.0, solar=True)
+    guirlanda(c, 100, 700, 22, ("#fff0b0", "#ffd0e8"), 16, 12, luz=True, seed=3)
+def X_c_meio(c):
+    vaso_flores(c, 440, GY + 4, 44); coroa(c, 220, GY - 34) if False else None
+    c.L.paint(rect(40, GY - 26, 70, GY + 4), hx("#e8a0c0"), ld=(-0.7, -0.4), tones=3) if False else None
+def X_c_chao(c): pass
+def X_c_frente(c): pass
+
+def X_m_fundo(c):
+    quadros_fila(c, [(120, 190, 40, 50, "#f0c860", "#8a3a78", "retrato"), (460, 200, 44, 40, "#f0c860", "#3a6a98", "paisagem")]) if False else None
+    guirlanda(c, 20, 740, 20, ("#fff0b0", "#ffd0e8"), 18, 12, luz=True, seed=4)
+    luz_prop(c, 130, 170, 100, "#ffd0a0", 0.5, glow=0.0, solar=True); luz_prop(c, 370, 170, 100, "#ffd0a0", 0.5, glow=0.0, solar=True); luz_prop(c, 610, 170, 100, "#ffd0a0", 0.5, glow=0.0, solar=True)
+    prateleira(c, 250, 280, 80, "xicaras", "#f0c860", seed=2) if False else None
+def X_m_meio(c):
+    vaso_flores(c, 450, GY + 4, 44); vaso_flores(c, 1000, GY + 4, 52, "#e8d0a0")
+def X_m_chao(c): tapete_estilo(c, "flores", 356, 428, 540, 960, "#a82a6a", "#f0c860", "#f0c860", cor3="#ff90c0") if False else None
+def X_m_frente(c): pass
+
+AMBIENTES = {
+    "trabalho": mais(_AMB_BASE["trabalho"], fundo=X_t_fundo, meio=X_t_meio, chao=X_t_chao,
+                     vivos=[vivo("SOBE", "MEIO", 100, 100, a=800, b=260, cor="#FFF0D0", n=10, alfa=0.7, seed=3, periodo=9, plus=True)]),
+    "lazer": mais(_AMB_BASE["lazer"], longe=lambda c: sol_ext(c, 400, 300, "#ffd8a0", 0.5, 140), fundo=X_l_fundo, meio=X_l_meio, frente=X_l_frente,
+                  vivos=[vivo("SOBE", "MEIO", 0, 150, a=1024, b=240, cor="#FFF0D0", n=10, alfa=0.7, seed=4, periodo=9, plus=True)]),
+    "casa": mais(_AMB_BASE["casa"], fundo=X_c_fundo, meio=X_c_meio,
+                 vivos=[vivo("SOBE", "MEIO", 100, 100, a=800, b=260, cor="#FFF0D0", n=8, alfa=0.7, seed=5, periodo=9, plus=True)]),
+    "comer": mais(_AMB_BASE["comer"], fundo=X_m_fundo, meio=X_m_meio,
+                  vivos=[vivo("SOBE", "MEIO", 100, 100, a=800, b=260, cor="#FFF0D0", n=8, alfa=0.7, seed=6, periodo=9, plus=True)]),
 }

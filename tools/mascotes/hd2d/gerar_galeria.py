@@ -40,7 +40,7 @@ for e in json.load(open(f"{ASS}/mascotes/catalogo.json"))["especies"]:
         th = {}
         for a in AMBS:
             f = f"{GAL}/{t}_{a}.webp"
-            if not os.path.exists(f):
+            if os.environ.get("GAL_CACHE") != "1" or not os.path.exists(f):   # sempre refaz (os cenarios mudam na rodada de capricho)
                 miniatura(t, a, f)
             th[a] = f"galeria/{t}_{a}.webp"
         clip = f"galeria/{e['id']}_{s['id']}.webm"

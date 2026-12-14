@@ -2,6 +2,7 @@
 Lazer = ilha-lago com nenufares luminosos; Casa = ninho em domo de vidro; Comer = piquenique no pier flutuante."""
 from __future__ import annotations
 
+import math
 import numpy as np
 
 import pix
@@ -64,11 +65,25 @@ def t_fundo(c):
     for x in (20, 214, 554, 738):
         arq.pilastra(c, x - 6, 0, 345, 12, cor="#3a6aa8")
     arq.rodape(c, 322, 345, "#2a4a88")
+    friso_topo(c, 0, 12, "#0e2050", "#7fe8ff", dentes=False)
+    lambril(c, 270, 345, "#12306a", "painel", topo="#7fe8ff", seed=3, passo=96)
+    holograma(c, 60, 130, 76, 50, "#7fe8ff", "orbita", 1) if False else None
+    holograma(c, 90, 150, 80, 54, "#7fe8ff", "orbita")
+    holograma(c, 690, 150, 80, 54, "#ff9ad8", "grafico", 4)
+    prateleira(c, 580, 240, 140, ("frasco", "pote", "trofeu", "livro"), "#1e3a78")
+    prateleira(c, 30, 252, 120, ("globo_x",), "#1e3a78") if False else None
+    for x in (330, 440):
+        F(c, line([(x, 0), (x, 26)], 1), "#8ab0d8")
+        anel_luz(c, x, 30, 16, "#7fe8ff", 0.3)
+    luz_janela(c, 384, 150, 160, "#8ab8ff", 0.5, prof=100)
 
 
 def t_chao(c):
     chaos.lajes(c, "#2a5aa0", tile=96, seed=5, haze=("#0a1a48", 0.5, 60))
     chaos.aneis_runicos(c, (230, 800), cor="#7fe8ff", cor2="#ff9ad8", rx=70, ry=15)
+    desgaste_piso(c, "#04082a", 0.18, seed=5)
+    c.L.shade_add(ell(512, 400, 400, 20), (60, 120, 220), 0.12)
+    sombra_chao(c, [(300, GY + 4, 190), (130, GY + 4, 40), (760, GY + 4, 70)])
 
 
 def t_meio(c):
@@ -83,11 +98,17 @@ def t_meio(c):
     esfera_armilar(c, 880, GY + 4, 22, "#ffd878", "#7fe8ff", "#8ab0d8")
     pilha_livros(c, 960, GY + 4, 4, 28, seed=3)
     cristal_flutuante(c, 620, GY - 80, 30, "#ff8ad0")
+    console_nav(c, 580, GY + 6, 100, 38) if False else None
+    nave_mini(c, 970, GY - 40, 52) if False else None
+    miudeza(c, "xicara", 260, ty, "#e8f0ff"); miudeza(c, "frasco", 345, ty, "#ff9ad8")
+    bandeira_lua(c, 1000, GY + 8, 60)
+    miudeza(c, "papel", 520, GY + 12, "#bfe8ff"); miudeza(c, "papel", 690, GY + 12, "#bfe8ff", 0.8)
     pix.outline(L, 0.3)
 
 
 def t_frente(c):
     _frente_estelar(c, 11)
+    frente_pilares(c, "#0a1448", 26, True)
 
 
 # ================================================================================================ LAZER: ilha-lago
@@ -103,11 +124,17 @@ def l_fundo(c):
     mar(c, 248, 300, "#2a6aa8", "#0e2a68", seed=4, sol=(300, "#ff9ac8"), espuma="#cfe8ff")
     for x, h in ((130, 60), (330, 84), (580, 70), (700, 54)):
         crystal(c.L, x, 296, h, "#ff8ad0" if x % 2 else "#7fe8ff", glow=0.6)
+    for x, y, k in ((200, 270, 0), (480, 280, 1), (660, 276, 0)):
+        peixe_estelar(c, x, y, 1.0, "#7fe8ff" if k == 0 else "#ff9ad8")
+    anel_luz(c, 380, 254, 80, "#ff9ad8", 0.3)
+    luz_janela(c, 380, 150, 200, "#ff9ac8", 0.45, prof=140)
 
 
 def l_chao(c):
     chaos.terreno(c, "#2a8a8a", "#1e6a7a", "grama", seed=5, amp=14, rim="#8af0d8", tufos="#8af0d8", pontos=("#cfffff", 60), bias=0.3)
     chaos.poca(c, 512, 424, 330, 16, cor="#2a7ac0", brilho="#bfe8ff", seed=4)
+    chao_detalhes(c, "grama", seed=5, cor="#cfffff", cor2="#ffd0f0", n=1.2)
+    sombra_chao(c, [(120, GY + 4, 70), (940, GY + 4, 70), (880, GY + 8, 90)])
 
 
 def l_meio(c):
@@ -123,11 +150,16 @@ def l_meio(c):
     cristal_flutuante(c, 880, GY - 40, 28, "#7fe8ff")
     cometa(c, 560, 120, 90, "#bfe8ff", -0.35)
     rock(L, 420, GY + 12, 24, 10, "#4a6aa0", 3)
+    nave_mini(c, 640, GY + 10, 60)
+    peixe_estelar(c, 520, 396, 1.2, "#ff9ad8") if False else None
+    bandeira_lua(c, 440, GY + 12, 64, "#7fe8ff")
+    miudeza(c, "planta", 300, GY + 12, "#4a7ab0", 1.2) if False else None
     pix.outline(L, 0.3)
 
 
 def l_frente(c):
     _frente_estelar(c, 12)
+    frente_particulas_luz(c, 12, "#cfe8ff", seed=9, k=(0.1, 0.25))
 
 
 # ================================================================================================ CASA: ninho em domo
@@ -147,12 +179,20 @@ def c_fundo(c):
     constelacao(c, [(40, 210), (70, 190), (100, 214), (130, 200)], "#ffd0f0", luz=False)
     astrolabio_parede(c, 700, 230, 36, "#8ab0d8", "#12206a")
     arq.rodape(c, 322, 345, "#2a4a88")
+    lambril(c, 268, 345, "#1a2a78", "azulejo", topo="#ff9ad8", seed=3)
+    friso_topo(c, 0, 12, "#12206a", "#ff9ad8", dentes=False)
+    escotilha(c, 150, 120, 30) if False else None
+    prateleira(c, 40, 246, 120, ("frasco", "livro", "planta"), "#1e3a78")
+    holograma(c, 90, 140, 70, 46, "#7fe8ff", "orbita", 2)
+    luz_janela(c, 384, 160, 200, "#ff9ac8", 0.4, prof=120)
 
 
 def c_chao(c):
     chaos.lajes(c, "#2a4a98", tile=96, seed=7, haze=("#0a1a48", 0.5, 60))
     c.L.paint(ell(512, 400, 260, 30), hx("#c04a9a"), ld=(0, -1), tones=4, grain=0.3, seed=4)
     c.L.paint(ell(512, 400, 200, 22), hx("#e07ac0"), ld=(0, -1), tones=3, grain=0.2, seed=5)
+    desgaste_piso(c, "#04082a", 0.14, seed=7)
+    sombra_chao(c, [(210, GY + 10, 260), (750, GY + 6, 100), (910, GY + 6, 80)])
 
 
 def c_meio(c):
@@ -171,11 +211,18 @@ def c_meio(c):
     arvore_cristal(c, 910, GY + 6, 100, "#3a6aa8", "#ff8ad0")
     lustre(c, 512, 100, 30, "#8ab0d8", "#ff9ad8", 4, 100, "PULSO")
     pilha_livros(c, 440, GY + 4, 4, 26, seed=5)
+    miudeza(c, "livro", 700, GY - 128) if False else None
+    nave_mini(c, 460, GY - 4, 40) if False else None
+    miudeza(c, "frasco", 150, GY - 70, "#7fe8ff", 1.2) if False else None
+    bandeira_lua(c, 560, GY + 10, 54, "#ff9ad8") if False else None
+    miudeza(c, "vela", 100, GY + 14, "#ffd0f0")
+    planta_vaso(c, 30, GY + 8, 50, "palmeira", "#3a5aa8", "#2aa88a", "#6ae0b8")
     pix.outline(L, 0.3)
 
 
 def c_frente(c):
     _frente_estelar(c, 13)
+    frente_pilares(c, "#0a1448", 22, True)
 
 
 # ================================================================================================ COMER: piquenique no pier
@@ -189,12 +236,20 @@ def m_fundo(c):
     c.L.fill(ell(640, 240, 80, 14), hx("#1e3a78")); c.L.fill(ell(640, 232, 40, 12), hx("#2a7a8a"))
     ceus.astro(c, 540, 60, 26, "#b8e8ff", brilho=0.6, seed=2)
     balaustrada(c, 0, 768, 300, 30, "#3a5a7a", 20, topo="#8ab0d8")
+    for x, y in ((180, 270), (520, 280), (380, 274)):
+        peixe_estelar(c, x, y, 0.9, "#7fe8ff")
+    anel_luz(c, 540, 220, 70, "#7fe8ff", 0.3)
+    for x in (80, 700):
+        orbe(c, x, 270, 8, "#ff9ad8")
+    luz_janela(c, 280, 150, 180, "#ff9ac8", 0.4, prof=120)
 
 
 def m_chao(c):
     chaos.tabuas(c, "#5a7aa0", seed=5, tile=220)
     c.L.shade_add(rect(0, YH, 1024, YH + 26), (10, 20, 60), 0.4)
-    chaos.tapete(c, 346, 436, 270, 760, "#3a5aa8", "#bfe8ff", "#1e3a78", ("#bfe8ff", "#1e3a78"), 44, "#e8f0ff", brilho="#7fe8ff")
+    tapete_tema(c, 346, 436, 250, 780, "ondas", "#2a4a98", "#bfe8ff", "#ff9ad8", franjas="#e8f0ff")
+    desgaste_piso(c, "#04082a", 0.18, seed=5)
+    sombra_chao(c, [(520, GY + 6, 330), (110, GY + 6, 30), (920, GY + 6, 30)])
 
 
 def m_meio(c):
@@ -214,11 +269,17 @@ def m_meio(c):
     cristal_flutuante(c, 790, GY - 70, 28, "#ff8ad0")
     nenufar(c, 170, GY + 40, 22, "#2a9a7a", "#ffd0f0")
     caixote(c, 860, GY + 8, 34, 28, "#5a7aa0")
+    holograma(c, 880, GY - 70, 60, 42, "#ff9ad8", "grafico", 3) if False else None
+    miudeza(c, "frasco", 540, ty, "#7fe8ff") if False else None
+    nave_mini(c, 160, GY - 10, 44) if False else None
+    bandeira_lua(c, 80, GY + 10, 58, "#7fe8ff")
+    miudeza(c, "bule", 500, ty, "#8ab0d8")
     pix.outline(L, 0.3)
 
 
 def m_frente(c):
     _frente_estelar(c, 14)
+    frente_particulas_luz(c, 12, "#cfe8ff", seed=9, k=(0.1, 0.25))
 
 
 _ESP = ("#04041A", "#1E3A7A")

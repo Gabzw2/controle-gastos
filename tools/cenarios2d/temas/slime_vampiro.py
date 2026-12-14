@@ -11,6 +11,7 @@ import ceus, arq, chaos
 from props_base import *
 from props_dragoes import *
 from props_cenas_ping_slime import *
+from props_ping_slime_2 import *
 from props import crystal, crystal_cluster, book_rows, rock
 from mundo import YH
 
@@ -63,13 +64,21 @@ def t_fundo(c):
         arq.tocha_parede(c, x, 200, "#ff8a5a", 0.5, 38, ouro="#9a8aa0")
     lustre(c, 384, 30, 26, "#9a8aa0", "#ff9a6a", 5, 30, "CHAMA")
     teia(c, 0, 0, 70, 1, "#a898b8"); teia(c, 768, 0, 70, -1, "#a898b8")
+    friso(c, 14, 22, "#2a1018", "#c8a050", 22, "dente")
+    espelho_vazio(c, 250, 140, 40, 80); espelho_vazio(c, 515, 150, 36, 70)
+    prateleira(c, 250, 262, 120, ("#c8a050", "#8a1a2a", "#e8d8d0", "#4a1a6a"), "#2a1018", seed=3, tipo="frascos")
+    prateleira(c, 410, 262, 110, ("#8a1a2a", "#4a1a6a", "#c8a050"), "#2a1018", seed=4, tipo="livros")
+    morcegos_teto(c, 20, 748, 30, 6, seed=2)
+    luz_janela(c, 380, 150, "#ff6a6a", 180, 0.4)
+    sombra_parede(c, 0, 345, 0.3, (20, 4, 16))
     arq.rodape(c, 322, 345, "#2a1018")
     arq.viga_teto(c, h=16, cor="#2a1018", passo=96, larg=10)
 
 
 def t_chao(c):
     chaos.lajes(c, "#3e2240", tile=92, seed=4, haze=("#1a0a1a", 0.5, 60))
-    chaos.tapete(c, 346, 438, 300, 740, cor="#6a0e1e", borda="#c8a050", faixa="#a02a3a", losango=("#c8a050", "#4a0a14"), franjas="#d8b880", brilho=None)
+    tapete_borda_tema(c, 346, 438, 300, 740, "#6a0e1e", "#c8a050", "gotas", "#c8a050", 44, seed=3, franja="#d8b880")
+    desgaste_piso(c, "#0a020e", 70, 350, 440, seed=4, rachaduras=3, manchas="#8a1a2a")
 
 
 def t_meio(c):
@@ -83,11 +92,14 @@ def t_meio(c):
     candelabro(c, 700, GY, 66, 4, "#9a8aa0"); candelabro(c, 870, GY, 66, 4, "#9a8aa0")
     pilha_livros(c, 960, GY, 5, 28, seed=6)
     pedestal(c, 80, GY, 40, 26, cor="#7a4a6a"); orbe(c, 80, GY - 52, 10, "#ff5a6a")
+    rosa_vaso(c, 560, GY + 2, 34); papeis(c, 160, ty - 1, 2, "#e8d8c0", 3)
+    caneca(c, 230, ty - 1, "#c8a050"); livro_solto(c, 420, GY + 6, "#8a1a2a")
     pix.outline(L, 0.3)
 
 
 def t_frente(c):
     _frente(c, 5)
+    cortina_frente(c, "#4a0a1a", "#c8a050", 110, 3)
 
 
 # ------------------------------------------------------------------------------------------------ LAZER: cemiterio
@@ -104,6 +116,11 @@ def l_fundo(c):
         lapide(c, x, 306, 22, h, "#4a3a5a", False, int(x))
     for x in (400, 460):
         lapide(c, x, 306, 20, 46, "#4a3a5a", True)
+    luzinhas(c, 20, 740, 90, 20, ("#ff6a6a", "#ffb0b0"), 12, 0.1)
+    morcegos_teto(c, 20, 740, 40, 5, seed=3)
+    for x in (30, 130, 330, 570, 690, 740):
+        c.L.paint(rect(x - 3, 262, x + 3, 306), hx("#2a1a2a"), ld=(-1, 0), tones=3)        # grade do cemiterio
+    luz_janela(c, 384, 140, "#ff5a4a", 220, 0.4)
     # portao
     grade(c, 290, 390, 200, 306, "#2a1a2a", 12, 3)
     L.paint(rect(282, 190, 292, 306), hx("#3a2a3a"), ld=(-1, 0), tones=3); L.paint(rect(390, 190, 400, 306), hx("#3a2a3a"), ld=(-1, 0), tones=3)
@@ -114,6 +131,11 @@ def l_fundo(c):
 def l_chao(c):
     chao_liso(c, "#3a2a3a", "#160c18", seed=7, amp=12, rim="#7a3a5a", ruido=0.22, pontos=("#ff6a6a", 60), linhas=("#5a2a4a", 30))
     chaos.poca(c, 512, 420, 280, 12, cor="#5a1a3a", brilho="#ff6a6a", seed=2)
+    chaos.pedras_caminho(c, 392, 40, 980, 64, "#5a4a6a", seed=3)
+    desgaste_piso(c, "#0a020e", 50, 350, 440, seed=4, rachaduras=3, manchas="#5a1a3a")
+    for _ in range(26):
+        x = c.rng.uniform(0, 1024); y = c.rng.uniform(350, 440)
+        c.L.fill(rect(x, y, x + 1, y + 3), hx("#3a2a3a"))
 
 
 def l_meio(c):
@@ -126,6 +148,10 @@ def l_meio(c):
     lanterna_pedra(c, 640, GY, 58, "#5a4a6a", "#ff7a5a", 0.4)
     arvore_morta(c, 980, GY + 4, 170, "#1a0820", 7)
     rock(L, 780, GY + 10, 18, 8, "#4a3a5a", 3)
+    rosa_vaso(c, 400, GY + 4, 30); rosa_vaso(c, 600, GY + 4, 26, "#e8d8d0")
+    placa_madeira(c, 460, GY + 4, 40, 32, "#3a2a3a", "#c8a050")
+    tronco_caido(c, 530, GY + 8, 80, 18, "#2a1a2a", "#3a2a3a")
+    c.ilumina(215, GY - 36, 40, "#ff7a5a", 0.3, "CHAMA", prof=30, tremor=0.8, glow=0.5)
     pix.outline(L, 0.3)
 
 
@@ -148,12 +174,21 @@ def c_fundo(c):
         teia(c, x - 40, 0, 56, 1, "#a898b8")
     for x in (160, 610):
         arq.tocha_parede(c, x, 190, "#ff8a5a", 0.5, 36, ouro="#9a8aa0")
+    friso(c, 10, 18, "#1e0a1e", "#c8a050", 22, "dente")
+    espelho_vazio(c, 384, 160, 50, 90)
+    quadro_arte(c, 60, 120, 40, 52, "retrato", "#c8a050", ("#2a1a2a", "#a88a84", "#1a0a1a"), seed=3)
+    quadro_arte(c, 670, 120, 40, 52, "retrato", "#c8a050", ("#2a1a2a", "#a88a84", "#1a0a1a"), seed=4)
+    prateleira(c, 40, 262, 100, ("#c8a050", "#8a1a2a", "#e8d8d0"), "#2a1018", seed=3, tipo="frascos")
+    morcegos_teto(c, 20, 748, 24, 6, seed=4)
+    luz_janela(c, 384, 150, "#ff5a6a", 160, 0.35)
+    sombra_parede(c, 0, 345, 0.3, (16, 4, 12))
     arq.rodape(c, 322, 345, "#1e0a1e")
 
 
 def c_chao(c):
     chaos.lajes(c, "#34203a", tile=92, seed=6, haze=("#120614", 0.5, 60))
-    chaos.tapete(c, 346, 438, 300, 740, cor="#5a0e1e", borda="#c8a050", faixa="#8a1a2a", losango=("#c8a050", "#3a0810"), franjas="#d8b880", brilho=None)
+    tapete_borda_tema(c, 346, 438, 300, 740, "#5a0e1e", "#c8a050", "estrelas", "#c8a050", 46, seed=4, franja="#d8b880")
+    desgaste_piso(c, "#0a020e", 60, 350, 440, seed=6, rachaduras=3, manchas="#8a1a2a")
 
 
 def c_meio(c):
@@ -165,11 +200,14 @@ def c_meio(c):
     sarcofago(c, 840, GY + 2, 90, 34, "#5a3a58")
     candelabro(c, 950, GY, 60, 3, "#9a8aa0")
     pilha_ossos(c, 640, GY + 4, 4, "#c8b8a0", 3)
+    rosa_vaso(c, 420, GY + 4, 32); caneca(c, 600, GY - 2, "#c8a050")
+    livro_solto(c, 470, GY + 6, "#4a1a6a")
     pix.outline(L, 0.3)
 
 
 def c_frente(c):
     _frente(c, 7)
+    cortina_frente(c, "#4a0a1a", "#c8a050", 110, 4)
 
 
 # ------------------------------------------------------------------------------------------------ COMER: salao de jantar
@@ -187,13 +225,22 @@ def m_fundo(c):
         L.paint(ell(x, 76 + h * 0.4, w * 0.22, h * 0.22), hx("#a88a84"), ld=(-0.4, -0.8), tones=3)        # rosto pálido
         L.paint(poly([(x - w * 0.4, 76 + h), (x - w * 0.2, 76 + h * 0.62), (x + w * 0.2, 76 + h * 0.62), (x + w * 0.4, 76 + h)]), hx("#1a0a1a"), ld=(0, -1), tones=2)
     lustre(c, 300, 40, 28, "#9a8aa0", "#ff9a6a", 5, 40, "CHAMA")
+    friso(c, 14, 22, "#1e0a14", "#c8a050", 22, "dente")
+    espelho_vazio(c, 520, 150, 40, 80)
+    prateleira(c, 360, 262, 100, ("#c8a050", "#8a1a2a", "#e8d8d0"), "#2a1018", seed=3, tipo="frascos")
+    prateleira(c, 20, 262, 100, ("#c8a050", "#4a1a6a"), "#2a1018", seed=4, tipo="caixas")
+    luzinhas(c, 20, 500, 40, 16, ("#ff8a5a", "#ffb090"), 12, 0.1)
+    morcegos_teto(c, 20, 748, 26, 5, seed=5)
+    luz_janela(c, 384, 120, "#ff6a5a", 160, 0.3)
+    sombra_parede(c, 0, 345, 0.3, (16, 4, 12))
     arq.rodape(c, 322, 345, "#1e0a1e")
     arq.viga_teto(c, h=16, cor="#1e0a14", passo=110, larg=10)
 
 
 def m_chao(c):
     chaos.tabuas(c, "#3a1e1e", seed=9, tile=300)
-    chaos.tapete(c, 346, 438, 30, 994, cor="#5a0e1e", borda="#c8a050", faixa="#8a1a2a", losango=("#c8a050", "#3a0810"), franjas="#d8b880", brilho=None)
+    tapete_borda_tema(c, 346, 438, 30, 994, "#5a0e1e", "#c8a050", "gotas", "#c8a050", 54, seed=5, franja="#d8b880")
+    desgaste_piso(c, "#0a020e", 60, 350, 440, seed=7, rachaduras=2, manchas="#8a1a2a")
 
 
 def m_meio(c):
@@ -209,11 +256,15 @@ def m_meio(c):
     cadeira(c, 780, GY + 2, 1, "#3a1a1a", 70)
     candelabro(c, 900, GY, 70, 4, "#9a8aa0")
     barril(c, 990, GY + 2, 30, 40, "#3a1a1a")
+    rosa_vaso(c, 500, GY + 4, 32); rosa_vaso(c, 700, GY + 4, 28, "#e8d8d0")
+    pilha_livros(c, 880, GY + 2, 3, 22, seed=4)
+    caneca(c, 340, ty - 1, "#c8a050")
     pix.outline(L, 0.3)
 
 
 def m_frente(c):
     _frente(c, 8)
+    cortina_frente(c, "#4a0a1a", "#c8a050", 110, 5)
 
 
 _N = ("#10041A", "#7A2A3A")

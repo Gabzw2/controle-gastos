@@ -49,6 +49,15 @@
      "plano": "FUNDO"
     },
     {
+     "x": 385.0,
+     "y": 34.0,
+     "raio": 110.0,
+     "cor": "#FFD070",
+     "forca": 0.4,
+     "tipo": "PULSO",
+     "plano": "FUNDO"
+    },
+    {
      "x": 320.0,
      "y": 275.0,
      "raio": 54.0,
@@ -122,6 +131,17 @@
      "tremor": 0.3,
      "solar": false,
      "plano": "FUNDO"
+    },
+    {
+     "x": 385.0,
+     "y": 34.0,
+     "cor": "#FFD070",
+     "forca": 0.42000000000000004,
+     "raio": 605.0,
+     "prof": 40.0,
+     "tremor": 0.15,
+     "solar": false,
+     "plano": "FUNDO"
     }
    ],
    "emissores": [
@@ -172,6 +192,22 @@
      "periodo": 6.0,
      "frente": false,
      "plus": false
+    },
+    {
+     "tipo": "COLUNA",
+     "plano": "MEIO",
+     "x": 140,
+     "y": 300,
+     "a": 50,
+     "b": 14,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "n": 4,
+     "alfa": 0.22,
+     "seed": 3,
+     "periodo": 4.5,
+     "frente": false,
+     "plus": false
     }
    ],
    "reserva": [
@@ -185,6 +221,15 @@
   },
   "lazer": {
    "luzes": [
+    {
+     "x": 380.0,
+     "y": 110.0,
+     "raio": 100.0,
+     "cor": "#FFD8B0",
+     "forca": 0.4,
+     "tipo": "PULSO",
+     "plano": "LONGE"
+    },
     {
      "x": 0.0,
      "y": 72.0,
@@ -502,6 +547,17 @@
     }
    ],
    "fontes": [
+    {
+     "x": 380.0,
+     "y": 110.0,
+     "cor": "#FFD8B0",
+     "forca": 0.4,
+     "raio": 1300.0,
+     "prof": 60.0,
+     "tremor": 0.05,
+     "solar": true,
+     "plano": "LONGE"
+    },
     {
      "x": 0.0,
      "y": 72.0,
@@ -941,6 +997,38 @@
      "periodo": 6.0,
      "frente": false,
      "plus": false
+    },
+    {
+     "tipo": "COLUNA",
+     "plano": "MEIO",
+     "x": 60,
+     "y": 330,
+     "a": 60,
+     "b": 16,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "n": 4,
+     "alfa": 0.25,
+     "seed": 3,
+     "periodo": 4.2,
+     "frente": false,
+     "plus": false
+    },
+    {
+     "tipo": "PASSAROS",
+     "plano": "FUNDO",
+     "x": 0,
+     "y": 40,
+     "a": 3.0,
+     "b": 100,
+     "cor": "#16061A",
+     "cor2": "#16061A",
+     "n": 2,
+     "alfa": 1.0,
+     "seed": 3,
+     "periodo": 6.0,
+     "frente": false,
+     "plus": false
     }
    ],
    "reserva": [
@@ -969,6 +1057,15 @@
      "raio": 41.6,
      "cor": "#FF9A5A",
      "forca": 0.4,
+     "tipo": "PULSO",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 560.0,
+     "y": 170.0,
+     "raio": 100.0,
+     "cor": "#FFD070",
+     "forca": 0.3,
      "tipo": "PULSO",
      "plano": "FUNDO"
     },
@@ -1013,6 +1110,17 @@
      "tremor": 0.3,
      "solar": false,
      "plano": "FUNDO"
+    },
+    {
+     "x": 560.0,
+     "y": 170.0,
+     "cor": "#FFD070",
+     "forca": 0.315,
+     "raio": 550.0,
+     "prof": 40.0,
+     "tremor": 0.15,
+     "solar": false,
+     "plano": "FUNDO"
     }
    ],
    "emissores": [
@@ -1048,6 +1156,38 @@
      "periodo": 6.0,
      "frente": false,
      "plus": false
+    },
+    {
+     "tipo": "COLUNA",
+     "plano": "MEIO",
+     "x": 500,
+     "y": 340,
+     "a": 40,
+     "b": 10,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "n": 3,
+     "alfa": 0.18,
+     "seed": 3,
+     "periodo": 5,
+     "frente": false,
+     "plus": false
+    },
+    {
+     "tipo": "SOBE",
+     "plano": "MEIO",
+     "x": 100,
+     "y": 100,
+     "a": 800,
+     "b": 260,
+     "cor": "#FFD070",
+     "cor2": "#FFD070",
+     "n": 8,
+     "alfa": 0.7,
+     "seed": 4,
+     "periodo": 9,
+     "frente": false,
+     "plus": true
     }
    ],
    "reserva": [
@@ -1086,6 +1226,15 @@
      "cor": "#FF9A5A",
      "forca": 0.4,
      "tipo": "PULSO",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 155.0,
+     "y": 145.0,
+     "raio": 120.0,
+     "cor": "#FFB050",
+     "forca": 0.5,
+     "tipo": "CHAMA",
      "plano": "FUNDO"
     },
     {
@@ -1147,6 +1296,17 @@
      "raio": 252.0,
      "prof": 40.0,
      "tremor": 0.3,
+     "solar": false,
+     "plano": "FUNDO"
+    },
+    {
+     "x": 155.0,
+     "y": 145.0,
+     "cor": "#FFB050",
+     "forca": 0.525,
+     "raio": 660.0,
+     "prof": 40.0,
+     "tremor": 0.15,
      "solar": false,
      "plano": "FUNDO"
     },
@@ -1237,6 +1397,38 @@
      "periodo": 4.8,
      "frente": false,
      "plus": false
+    },
+    {
+     "tipo": "COLUNA",
+     "plano": "MEIO",
+     "x": 260,
+     "y": 310,
+     "a": 50,
+     "b": 14,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "n": 4,
+     "alfa": 0.22,
+     "seed": 5,
+     "periodo": 4.5,
+     "frente": false,
+     "plus": false
+    },
+    {
+     "tipo": "SOBE",
+     "plano": "MEIO",
+     "x": 100,
+     "y": 100,
+     "a": 800,
+     "b": 260,
+     "cor": "#FFD070",
+     "cor2": "#FFD070",
+     "n": 8,
+     "alfa": 0.7,
+     "seed": 6,
+     "periodo": 9,
+     "frente": false,
+     "plus": true
     }
    ],
    "reserva": [

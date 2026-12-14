@@ -11,6 +11,7 @@ import ceus, arq, chaos
 from props_base import *
 from props_dragoes import *
 from props_cenas_ping_slime import *
+from props_ping_slime_2 import *
 from props import crystal, crystal_cluster, rock
 from mundo import YH
 
@@ -58,6 +59,15 @@ def t_fundo(c):
     astrolabio_parede(c, 690, 224, 38)
     arq.tocha_parede(c, 180, 230, CIANO, 0.45, 36, ouro="#9ab4e0")
     arq.tocha_parede(c, 590, 230, CIANO, 0.45, 36, ouro="#9ab4e0")
+    friso(c, 16, 24, "#3a5a98", "#7fe8ff", 22, "ponto")
+    luzinhas(c, 222, 546, 30, 12, ("#7fe8ff", "#cfeaff", "#a08aff"), 14, 0.14)
+    quadro_arte(c, 130, 150, 46, 34, "estrelas", "#6a98c8", ("#0a1650", "#1a3a8a", "#ffe8a0"), seed=2)
+    quadro_arte(c, 620, 140, 52, 38, "paisagem", "#6a98c8", ("#0a1650", "#3a5ac0", "#7fe8ff"), seed=3)
+    prateleira(c, 28, 276, 92, ("#7fe8ff", "#a08aff", "#ffe8a0"), "#6a98c8", seed=2)
+    prateleira(c, 640, 276, 100, ("#cfeaff", "#7fe8ff", "#ff8a6a"), "#6a98c8", seed=3, tipo="caixas")
+    painel_controle(c, 590, 322, 120, 52, "#2a4a88", ("#58ff9a", "#ff5a4a", "#ffd04a", "#7fe8ff"), "#7fe8ff")
+    luz_janela(c, 384, 150, "#cfeaff", 160, 0.3)
+    sombra_parede(c, 0, 345, 0.3)
     arq.rodape(c, 322, 345, "#6a98c8")
     arq.teto_escuro(c, 60, 0.5)
 
@@ -65,6 +75,8 @@ def t_fundo(c):
 def t_chao(c):
     chaos.lajes(c, "#6a94c8", tile=92, seed=5, haze=("#14204a", 0.5, 60))
     chaos.aneis_runicos(c, (250, 512, 780), cor="#7fe8ff", cor2="#cfeaff")
+    desgaste_piso(c, "#14204a", 60, 350, 440, seed=2, rachaduras=3, manchas="#7fe8ff")
+    pegadas(c, 560, 700, 424, "#3a5a98", 8, seed=3)
 
 
 def t_meio(c):
@@ -78,6 +90,11 @@ def t_meio(c):
     cristais_gelo(c, 780, GY + 2, 1.2, 5, "#7fe8ff")
     esfera_armilar(c, 880, GY, r=22, aneis="#cfeaff", nucleo=CIANO, haste="#8ab4dc")
     bloco_gelo(c, 970, GY + 2, 40, 30, seed=2)
+    caneca(c, 296, ty - 1, "#7fe8ff"); papeis(c, 226, ty - 1, 3, "#d8ecff", 3)
+    radio_antigo(c, 200, ty - 1, 26, 16, "#4a68a0", "#7fe8ff")
+    caixa_suprimentos(c, 40, GY + 2, 32, 24, "#4a68a0", "#7fe8ff", 2)
+    pinguinhos(c, 430, 470, GY + 6, 2, 1.0, seed=3)
+    vaso_planta(c, 560, GY + 2, 30, "#4a68a0", "#58e8c0", "flor", 3)
     pix.outline(L, 0.3)
 
 
@@ -100,8 +117,12 @@ def l_fundo(c):
 
 
 def l_chao(c):
-    chao_liso(c, "#d0e6fa", "#6a94c8", seed=7, amp=14, rim="#ffffff", linhas=("#4a78b8", 30), pontos=("#ffffff", 200))
+    chao_liso(c, "#a8c8ec", "#5a84b8", seed=7, amp=14, rim="#e8f4ff", ruido=0.22, linhas=("#3a68a8", 60), pontos=("#e8f4ff", 220))
     chaos.poca(c, 520, 420, 220, 14, cor="#4aa8e0", brilho="#e8faff", seed=3)
+    trilha_neve(c, 404, 60, 600, 20, "#6a98c8", seed=3)
+    pegadas(c, 100, 520, 408, "#4a78b8", 18, seed=3)
+    for x, y, w in ((260, 384, 90), (700, 430, 100), (940, 396, 80)):
+        monte_neve(c, x, y, w, 12, "#b8d4f0", "#5a84b8", seed=x)
 
 
 def l_meio(c):
@@ -114,6 +135,12 @@ def l_meio(c):
     bloco_gelo(c, 630, GY + 2, 40, 30, seed=3)
     cristal_flutuante(c, 700, GY - 96, 30, "#a08aff")
     escorregador_gelo(c, 450, 560, GY + 2, 54)
+    foguete(c, 160, GY + 2, 90, "#cfe0f4", "#7a4ad0")
+    bandeira_polar(c, 40, GY + 4, 78, "#7a4ad0")
+    pinguinhos(c, 580, 620, GY + 4, 3, 1.0, seed=4)
+    caixa_suprimentos(c, 880, GY + 4, 32, 24, "#4a68a0", "#7fe8ff", 2)
+    antena(c, 1000, GY + 2, 100, "#9ab4e0", "#7fe8ff")
+    monte_neve(c, 360, GY + 8, 80, 12, "#c8dcf4", "#5a84b8", seed=5)
     pix.outline(L, 0.3)
 
 
@@ -137,11 +164,24 @@ def c_fundo(c):
     arq.rodape(c, 322, 345, "#6a98c8")
     lanterna_papel(c, 230, 100, 9, "#7fe8ff", fio=100, forca=0.35)
     lanterna_papel(c, 540, 100, 9, "#7fe8ff", fio=100, forca=0.35)
+    friso(c, 14, 22, "#24407a", "#7fe8ff", 20, "ponto")
+    nicho_gelo(c, 160, 220, 40, 30, ("#7fe8ff", "#ffe8a0"), luz="#7fe8ff")
+    nicho_gelo(c, 580, 230, 40, 30, ("#a08aff", "#cfeaff"), luz="#a08aff")
+    nicho_gelo(c, 700, 80, 34, 26, ("#7fe8ff", "#ff8a6a"))
+    quadro_arte(c, 460, 60, 56, 40, "estrelas", "#6a98c8", ("#0a1650", "#1a3a8a", "#ffe8a0"), seed=4)
+    quadro_arte(c, 40, 50, 46, 34, "peixe", "#6a98c8", ("#1a3a8a", "#5a84c8", "#ffb0c8"), seed=5)
+    cabides(c, 660, 160, 3, 18, ("#3a5ac0", "#7fe8ff", "#a08aff"), "#8ab4dc")
+    luzinhas(c, 20, 740, 34, 14, ("#7fe8ff", "#cfeaff", "#a08aff"), 20, 0.1)
+    prateleira(c, 40, 262, 110, ("#7fe8ff", "#a08aff", "#ffe8a0"), "#8ab4dc", seed=6)
+    luz_janela(c, 385, 150, "#cfeaff", 160, 0.3)
+    sombra_parede(c, 0, 345, 0.3)
 
 
 def c_chao(c):
     chaos.lajes(c, "#7aa8dc", tile=100, seed=6, haze=("#14204a", 0.45, 60))
-    chaos.tapete(c, 346, 436, 280, 744, cor="#2a4a98", borda="#cfeaff", faixa="#7fe8ff", losango=("#cfeaff", "#3a5ac0"), franjas="#e8f6ff", brilho=CIANO)
+    tapete_borda_tema(c, 346, 436, 280, 744, "#24409a", "#cfeaff", "estrelas", "#7fe8ff", 40, seed=3, franja="#e8f6ff")
+    c.L.glow(512, 392, 200, hx("#7fe8ff"), 0.08, ry=30)
+    desgaste_piso(c, "#14204a", 50, 350, 440, seed=4, rachaduras=2)
 
 
 def c_meio(c):
@@ -153,6 +193,9 @@ def c_meio(c):
     bau(c, 760, GY + 2, 44, 28, cor="#5a88b8", metal="#cfeaff")
     globo_terra(c, 870, GY, 20, "#3a7ac0", "#58a050", "#8ab4dc")
     peixe_gelo(c, 960, GY - 6, 18, "#ffb0c8")
+    caneca(c, 340, GY - 2, "#7fe8ff"); pinguinhos(c, 200, 240, GY + 6, 2, 1.1, seed=5)
+    vaso_planta(c, 700, GY + 2, 30, "#4a68a0", "#58e8c0", "flor", 2)
+    peixe_balde(c, 830, GY + 4, 20, "#5a88b8")
     pix.outline(L, 0.3)
 
 
@@ -172,10 +215,18 @@ def m_fundo(c):
     for x in (610, 700):
         pinheiro_nevado(c, x, 300, 80, "#2a5a7a", seed=int(x))
     lanterna_papel(c, 320, 170, 9, "#7fe8ff", fio=60, forca=0.35)
+    bandeirola(c, 60, 720, 150, 22, ("#7fe8ff", "#a08aff", "#ffe8a0", "#ff8ab8"), 18)
+    pinguinhos(c, 40, 260, 342, 6, 0.8, seed=3)
+    luzinhas(c, 200, 700, 190, 20, ("#7fe8ff", "#cfeaff"), 18, 0.12)
+    bandeira_polar(c, 420, 346, 70, "#7a4ad0")
 
 
 def m_chao(c):
-    chao_liso(c, "#c0dcf4", "#5a84b8", seed=9, amp=12, rim="#ffffff", linhas=("#4a78b8", 30), pontos=("#ffffff", 200))
+    chao_liso(c, "#a8c8ec", "#5a84b8", seed=9, amp=12, rim="#e8f4ff", ruido=0.22, linhas=("#3a68a8", 60), pontos=("#e8f4ff", 220))
+    trilha_neve(c, 404, 40, 980, 22, "#6a98c8", seed=5)
+    pegadas(c, 140, 330, 410, "#4a78b8", 10, seed=5)
+    for x, y, w in ((210, 424, 100), (880, 430, 110)):
+        monte_neve(c, x, y, w, 12, "#b8d4f0", "#5a84b8", seed=x)
 
 
 def m_meio(c):
@@ -192,6 +243,11 @@ def m_meio(c):
     peixe_espeto(c, 140, GY, 40); peixe_espeto(c, 172, GY, 34)
     brasa_fria(c, 560, GY, h=50)
     barril(c, 60, GY + 2, 30, 40, "#5a88b8")
+    peixe_balde(c, 400, GY + 4, 22, "#5a88b8"); peixe_balde(c, 430, GY + 6, 18, "#4a68a0")
+    caixa_suprimentos(c, 960, GY + 4, 34, 26, "#4a68a0", "#7fe8ff", 3)
+    pinguinhos(c, 600, 640, GY + 8, 2, 1.0, seed=6)
+    caneca(c, 740, ty - 1, "#7fe8ff")
+    esqui_par(c, 230, GY + 4, 58, "#7a4ad0")
     pix.outline(L, 0.3)
 
 

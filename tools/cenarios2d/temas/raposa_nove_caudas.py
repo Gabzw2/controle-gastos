@@ -19,6 +19,7 @@ PAL = dict(pedra="#6a6a7a", pedra_claro="#9a9aaa", piso="#5a4030", madeira="#6a3
 
 
 def _ceu(c, seed=3, montes=True):
+    sol_ext(c, 256, 320, "#ffa860", 0.45, 130)
     ceus.degrade(c, [(0, "#2a1a5a"), (150, "#7a3a7a"), (270, "#e8704a"), (340, "#f8b060"), (448, "#5a2a4a")])
     ceus.nuvens(c, [(90, 90, 90, 12, "#c8607a"), (350, 140, 100, 14, "#e8806a"), (470, 60, 50, 10, "#c8607a")], seed=seed)
     ceus.estrelas(c, 50, 120, ("#ffe8f0", "#ffffff"), seed=seed)
@@ -106,7 +107,8 @@ def c_frente(c): _frente(c, 5)
 def m_longe(c): _ceu(c, 11)
 def m_fundo(c):
     ceus.silhueta(c, 310, 36, 38, "#3a1a48", "#2a1238", haze=0.4, haze_cor="#f08a6a", seed=16)
-    arvore(c, 70, 346, 190, "cerejeira", "#3a2020", "#e87a9a", "#f4a0b8"); arvore(c, 700, 346, 170, "cerejeira", "#3a2020", "#e87a9a", "#f4a0b8")
+    cerejeira(c, 90, 346, 210, "#3a2020", ("#f8c0d0", "#f08aaa", "#c85a7a"), seed=2); cerejeira(c, 690, 346, 190, "#3a2020", ("#f8c0d0", "#f08aaa", "#c85a7a"), seed=5)
+    sol_ext(c, 300, 60, "#ffb870", 0.45, 120) if False else None
     pagode_silh(c, 420, 346, "#1a0c24", 3, 54, 24, "#ffb060")
     c.L.paint(rect(0, 0, 768, 30), hx("#2a1208"), ld=(0, -1), tones=3)
     for x in (30, 384, 740): c.L.paint(rect(x - 8, 20, x + 8, 345), hx("#3a1a0e"), ld=(-1, 0), tones=3)
@@ -129,7 +131,7 @@ _POR = ("#2A1A5A", "#5A2A4A")
 def _br(n=28): return emissor("BRILHO", n, 0, 60, 1024, 380, "#FFB060", tam=1.4, periodo=6)
 def _fogo(n=10): return emissor("VAGALUME", n, 24, 200, 1000, 390, "#6AD0FF", "#BFEFFF", tam=1.6, periodo=10, frente=True)
 def _pet(): return emissor("FOLHA", 12, 0, 0, 1024, 220, "#E87A9A", "#F4A0B8", tam=2.0, periodo=10, frente=True)
-AMBIENTES = {
+_AMB_BASE = {
     "trabalho": Amb(t_longe, t_fundo, t_chao, t_meio, t_frente, post="ext", reserva=_POR, luz=("#FFB060", "#1A0A18"),
                     emissores=[_br(30), _pet()], vivos=[vivo("NUVENS", "LONGE", 0, 60, a=512, b=100, cor="#C8607A", n=3, alfa=0.6, seed=3, periodo=45), vivo("PASSAROS", "LONGE", 0, 80, a=3.0, b=110, cor="#1A0A18", n=4, seed=4),
                                                         vivo("CHAMA", "MEIO", 548, 300, a=22, b=28, cor="#6AD0FF", cor2="#FFFFFF", n=1, seed=2)]),
@@ -142,4 +144,66 @@ AMBIENTES = {
                 emissores=[_br(22), _fogo(8)], vivos=[vivo("CHAMA", "MEIO", 410, 310, a=22, b=30, cor="#6AD0FF", cor2="#FFFFFF", n=1, seed=2), vivo("CHAMA", "MEIO", 692, 290, a=18, b=26, cor="#6AD0FF", cor2="#FFFFFF", n=1, seed=3)]),
     "comer": Amb(m_longe, m_fundo, m_chao, m_meio, m_frente, post="ext", reserva=_POR, luz=("#FFB060", "#1A0A18"),
                  emissores=[_br(26), _pet()], vivos=[vivo("NUVENS", "LONGE", 0, 60, a=512, b=100, cor="#C8607A", n=3, alfa=0.6, seed=3, periodo=45), vivo("COLUNA", "MEIO", 800, 330, a=60, b=12, cor="#F0F0F0", n=3, alfa=0.15, seed=3, periodo=5)]),
+}
+
+# ====== CAPRICHO (rodada 2)
+def X_t_fundo(c):
+    shimenawa(c, 270, 500, 118, 10) if False else None
+    nobori(c, 200, 120, 130, "#b02a2a", "#e8d8b8"); nobori(c, 560, 120, 130, "#b02a2a", "#e8d8b8")
+    for x in (170, 600): c.L.glow(x, 250, 70, hx("#ffb060"), 0.15, ry=50)
+    luz_prop(c, 384, 200, 140, "#ffa060", 0.45, "PULSO", glow=0.0, solar=True)
+def X_t_meio(c):
+    ema_rack(c, 440, GY + 4, 90, 66); chozuya(c, 60, GY + 4, 66)
+    for x in (610, 640): barril(c, x, GY + 4, 24, 28, "#7a5a3a") if False else None
+    for x in (1000,): barril(c, x, GY + 4, 28, 36, "#7a5a3a"); barril(c, x - 34, GY + 4, 26, 32, "#8a6a4a")
+    mascara_raposa(c, 540, GY - 110, 1.2) if False else None
+def X_t_chao(c):
+    rng = np.random.default_rng(4)
+    for _ in range(60):
+        x, y = rng.uniform(0, 1024), rng.uniform(YH + 40, 440); c.L.fill(ell(x, y, 3, 1.4), hexa(("#e87a9a", "#f4a0b8", "#c85a7a")[int(rng.integers(0, 3))]))
+def X_t_frente(c): galho_frente(c, 1, "#1a0a18", ("#f4a0b8", "#e87a9a"), seed=3, comp=250, n_flor=24)
+
+def X_l_fundo(c):
+    for x in (60, 330, 620, 700): mascara_raposa(c, x, 120 + (x % 50), 1.1)
+    shimenawa(c, 20, 260, 60, 12)
+    luz_prop(c, 384, 250, 150, "#6ad0ff", 0.4, "PULSO", glow=0.0)
+def X_l_meio(c):
+    ema_rack(c, 20 + 40, GY + 4, 80, 60) if False else None
+    chozuya(c, 640, GY + 4, 60) if False else None
+    for x in (400, 640): estatua_raposa(c, x, GY + 4, 40, "#9a9aa8", "#c02a2a", None, 1 if x < 500 else -1) if False else None
+    ema_rack(c, 400, GY + 4, 70, 56) if False else None
+def X_l_chao(c): pegadas_gato(c, 380, 640, 412, 9, "#1a0a18", 80, 3)
+def X_l_frente(c): galho_frente(c, -1, "#1a0a18", ("#f4a0b8", "#e87a9a"), seed=5, comp=240, n_flor=22)
+
+def X_c_fundo(c):
+    nove_caudas_emblema(c, 384, 150, 54)
+    for x in (150, 470, 640): mascara_raposa(c, x, 70 + (x % 30), 0.9) if x != 470 else None
+    prateleira(c, 30, 130, 90, "velas", "#2a1208", seed=1)
+    luz_prop(c, 384, 160, 120, "#ffb060", 0.4, glow=0.0)
+def X_c_meio(c):
+    ema_rack(c, 460, GY + 4, 80, 56) if False else None
+    chozuya(c, 1000, GY + 4, 50) if False else None
+    zabuton(c, 560, GY + 10, 36, "#a02a2a"); zabuton(c, 610, GY + 10, 36, "#a02a2a")
+def X_c_chao(c): pegadas_gato(c, 300, 700, 420, 9, "#3a3018", 80, 4)
+def X_c_frente(c): pass
+
+def X_m_fundo(c):
+    guirlanda(c, 0, 768, 40, ("#ffb060", "#ff7a50"), 16, 14, luz=True, seed=2)
+    mascara_raposa(c, 290, 110, 1.0); mascara_raposa(c, 500, 130, 0.9)
+    prateleira(c, 560, 220, 100, "xicaras", "#3a1a0e", seed=2) if False else None
+def X_m_meio(c):
+    for x in (360, 420): c.L.paint(rect(x - 12, GY - 24, x + 12, GY + 4), hx("#7a5a3a"), ld=(-0.7, -0.4), tones=3) if False else None
+    ema_rack(c, 380, GY + 4, 70, 56)
+def X_m_chao(c): pass
+def X_m_frente(c): pass
+
+AMBIENTES = {
+    "trabalho": mais(_AMB_BASE["trabalho"], fundo=X_t_fundo, meio=X_t_meio, chao=X_t_chao, frente=X_t_frente,
+                     vivos=[vivo("SOBE", "MEIO", 0, 200, a=1024, b=190, cor="#FFB060", n=10, alfa=0.6, seed=3, periodo=9, plus=True)]),
+    "lazer": mais(_AMB_BASE["lazer"], fundo=X_l_fundo, meio=X_l_meio, chao=X_l_chao, frente=X_l_frente,
+                  vivos=[vivo("SOBE", "MEIO", 0, 200, a=1024, b=190, cor="#6AD0FF", n=12, alfa=0.7, seed=4, periodo=9, plus=True)]),
+    "casa": mais(_AMB_BASE["casa"], fundo=X_c_fundo, meio=X_c_meio, chao=X_c_chao,
+                 vivos=[vivo("SOBE", "MEIO", 100, 100, a=800, b=260, cor="#FFB060", n=8, alfa=0.6, seed=5, periodo=9, plus=True)]),
+    "comer": mais(_AMB_BASE["comer"], fundo=X_m_fundo, meio=X_m_meio,
+                  vivos=[vivo("SOBE", "MEIO", 0, 200, a=1024, b=190, cor="#FFB060", n=8, alfa=0.6, seed=6, periodo=9, plus=True)]),
 }

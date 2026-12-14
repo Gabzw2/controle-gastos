@@ -10,6 +10,7 @@ from kit import Amb, emissor, vivo, GY, hexa
 import ceus, arq, chaos
 from props_base import *
 from props_cao_coruja import *
+from props_cao_coruja_2 import *
 
 NOME = "Coruja Contadora"
 PAL = dict(pedra="#5a6a7a", pedra_claro="#9aaabb", piso="#6a7a88", madeira="#6a5038", metal="#aab4c0", ouro="#d8b858",
@@ -55,7 +56,7 @@ def t_fundo(c):
 
 def t_chao(c):
     chaos.lajes(c, "#7a8896", tile=92, seed=3, haze=("#1a2a3a", 0.4, 60))
-    chaos.tapete(c, y0=356, y1=430, x0=420, x1=900, cor="#2a4a6a", borda="#d8b858", faixa="#3a6a8a", losango=("#d8b858", "#1a3a5a"), franjas="#d8b858")
+    tapete_motivos(c, "moeda", y0=356, y1=430, x0=380, x1=940, cor="#24405a", borda="#d8b858", motivo_cor="#d8b858", motivo_cor2="#24405a", faixa="#3a6a8a", passo=56, franjas="#d8b858")
 
 
 def t_meio(c):
@@ -132,7 +133,7 @@ def c_fundo(c):
 
 def c_chao(c):
     chaos.tabuas(c, "#b89a6a", seed=3, tile=300, haze=("#6a5a3a", 0.3, 60))
-    chaos.tapete(c, y0=352, y1=426, x0=100, x1=520, cor="#4a6a8a", borda="#e8e0d0", faixa="#6a8aaa", losango=("#e8e0d0", "#3a5a7a"), franjas="#e8e0d0")
+    tapete_motivos(c, "livro", y0=352, y1=426, x0=100, x1=520, cor="#4a6a8a", borda="#e8e0d0", motivo_cor="#e8e0d0", motivo_cor2="#3a5a7a", faixa="#6a8aaa", passo=52, franjas="#e8e0d0")
 
 
 def c_meio(c):
@@ -209,3 +210,161 @@ AMBIENTES = {
                  vivos=[vivo("COLUNA", "MEIO", 360, 330, a=40, b=8, cor="#FFFFFF", n=3, alfa=0.14, seed=7, periodo=5),
                         vivo("NUVENS", "LONGE", 0, 60, a=512, b=100, cor="#FFFFFF", n=2, alfa=0.6, seed=8, periodo=60)]),
 }
+
+
+# ================================================================================================ CAPRICHO (extras por camada)
+def x_t_fundo(c):
+    L = c.L
+    # persianas, organograma, estante de pastas e quadro de metas
+    for yy in range(56, 170, 12):
+        L.fill(rect(24, yy, 256, yy + 2), hx("#aab4c0"), 150)
+    prateleira_pastas(c, 300, 200, 150, 40, seed=2)
+    prateleira_pastas(c, 300, 262, 150, 40, seed=5)
+    quadro_metas(c, 600, 215, 130, 80, seed=3)
+    placa_nome(c, 330, 168, 90, 12, "#2a4a6a", "#e8e0d0")
+    quadro_fotos(c, 470, 215, 2, "#3a3a44", seed=4, tema="coruja")
+    post_its(c, 540, 100, 6, 3)
+    post_its(c, 300, 100, 4, 5)
+    fiacao(c, 260, 330, 20, 12, "#6a7a88", 2, n=2, seed=2)
+    for x in (120, 520):
+        L.paint(rect(x, 6, x + 90, 14), hx("#ffffff"), ld=(0, -1), tones=3)
+    manchas(c, 300, 330, "#4a5a6a", 8, seed=2, k=0.12)
+    rodape_sombra(c, 330, 14, "#4a5a6a", 0.3)
+    c.ilumina(140, 160, 170, "#CFE8FF", 0.4, "PULSO", prof=50, tremor=0.05, glow=0.2, solar=True)
+    c.ilumina(165, 12, 130, "#FFFFFF", 0.25, "PULSO", prof=40)
+    c.ilumina(565, 12, 130, "#FFFFFF", 0.25, "PULSO", prof=40)
+    c.ilumina(665, 255, 110, "#7AFFC0", 0.2, "PULSO", prof=40, tremor=0.3)
+
+
+def x_t_chao(c):
+    riscos_piso(c, 348, 446, 50, seed=3, claro_="#c8d4e0", escuro_="#1a2a3a", k=0.15)
+    manchas(c, 350, 446, "#1a2a3a", 6, seed=4, k=0.2, rx=(30, 90), ry=(6, 14))
+    pegadas_pena(c, 80, 330, 436, 6, "#1a2a3a", 0.3)
+    pegadas_pena(c, 560, 700, 438, 4, "#1a2a3a", 0.3)
+
+
+def x_t_meio(c):
+    ty = GY + 4 - 42
+    caneca(c, 700, ty, "#d8503a"); carimbo(c, 790, ty); pilha_papeis(c, 840, ty, 3, 22)
+    livro_caixa(c, 420, GY + 6, 66, 50)
+    pilha_caixas(c, 30, GY + 4, 3, 34, 20, "#b8905a", seed=2)
+    lata(c, 560, GY + 6, 10, "#d8b858")
+    tinteiro_pena(c, 340, GY + 6)
+    pena(c, 480, GY + 14, 0.2, 14, "#7a8aa8", "#e8e0d0")
+    moedas_chao(c, 640, GY + 14, 5, seed=2, cor="#d8b858")
+    c.ilumina(240, GY - 20, 60, "#9AE8B0", 0.15, "PULSO", prof=20)
+
+
+def x_t_frente(c):
+    frente_pendentes(c, "cabos", seed=2, cor="#0c1620", cor2="#1c2e40", luz="#7affc0", n=4)
+
+
+def x_l_fundo(c):
+    L = c.L
+    for x in range(30, 760, 120):
+        L.fill(ell(x, 290, 2), hx("#ffe8a0")); L.glow(x, 290, 12, hx("#ffe8a0"), 0.4)
+    fiacao(c, 0, 767, 286, 24, "#1a1a28", 1, n=1, seed=3)
+    for x in (80, 220, 680):
+        L.paint(rect(x - 10, 322, x + 10, 332), hx("#6a3a28"), ld=(0, -1), tones=3)
+        for k in (-6, 0, 6):
+            L.paint(ell(x + k, 318, 6, 7), hx("#3a8a4a"), ld=(-0.4, -0.8), tones=3)
+    c.ilumina(330, 250, 220, "#FFB868", 0.4, "PULSO", prof=70, tremor=0.05, solar=True)
+    c.ilumina(380, 290, 120, "#FFE8A0", 0.25, "PULSO", prof=50)
+    c.ilumina(100, 290, 100, "#FFE8A0", 0.22, "PULSO", prof=50)
+
+
+def x_l_chao(c):
+    riscos_piso(c, 348, 446, 40, seed=5, claro_="#c8c8d0", escuro_="#2a1a2a", k=0.16)
+    manchas(c, 350, 446, "#2a1a2a", 6, seed=6, k=0.22)
+    pegadas_pena(c, 60, 300, 436, 6, "#2a1a2a", 0.3)
+    pegadas_pena(c, 700, 940, 438, 6, "#2a1a2a", 0.3)
+
+
+def x_l_meio(c):
+    caneca(c, 160, GY - 36, "#d8503a", r=4)
+    pena(c, 440, GY + 12, 0.2, 14, "#7a8aa8", "#e8e0d0")
+    pilha_papeis(c, 330, GY - 36, 2, 16)
+    lata(c, 620, GY + 8, 10, "#d8b858")
+    vaso_flor_pequeno(c, 400, GY + 6, 18, "#a05a3a", "#ff7a98", "#3a8a4a")
+    livro_caixa(c, 40, GY + 6, 50, 40)
+    placa(c, 520, GY + 6, 40, 20, "#2a3a5a", "#e8c880", poste_h=20)
+    moedas_chao(c, 880, GY + 14, 4, seed=3, cor="#d8b858")
+
+
+def x_l_frente(c):
+    frente_pendentes(c, "lampioes", seed=4, cor="#1a2a20", cor2="#2a4030", luz="#ffd890", n=5)
+
+
+def x_c_fundo(c):
+    L = c.L
+    prateleira_pastas(c, 120, 170, 170, 40, seed=3)
+    quadro_fotos(c, 330, 215, 2, "#3a3a44", seed=5, tema="coruja")
+    post_its(c, 240, 140, 4, 2)
+    colar_pendurado(c, 60, 230, "#4a6a8a", "#d8b858")
+    cartaz(c, 20, 100, 30, 42, "#f0ece0", "estrela", "#4a6a8a")
+    placa_nome(c, 560, 308, 120, 12, "#4a6a8a", "#f4f0e8")
+    manchas(c, 20, 330, "#8a8270", 8, seed=2, k=0.12)
+    rodape_sombra(c, 330, 14, "#8a8270", 0.3)
+    c.ilumina(590, 170, 200, "#FFF0D0", 0.45, "PULSO", prof=60, tremor=0.05, glow=0.2, solar=True)
+    c.ilumina(200, 260, 90, "#FFE8B0", 0.2, "PULSO", prof=40)
+
+
+def x_c_chao(c):
+    riscos_piso(c, 348, 446, 40, seed=8, claro_="#f0e0b8", escuro_="#6a5a3a", k=0.18)
+    manchas(c, 350, 446, "#6a5a3a", 6, seed=9, k=0.18)
+    pegadas_pena(c, 540, 700, 436, 5, "#6a5a3a", 0.3)
+
+
+def x_c_meio(c):
+    caneca(c, 600, GY - 38, "#d8503a")
+    livros_chao(c, 380, GY + 8, 3, seed=2, cores=("#4a6a8a", "#d8b858", "#3a8a5a"))
+    pena(c, 520, GY + 14, 0.2, 14, "#7a8aa8", "#e8e0d0")
+    vaso_flor_pequeno(c, 340, GY + 6, 18, "#e8e0d0", "#ff7a98", "#3a8a4a")
+    lata(c, 1000, GY + 6, 10, "#d8b858")
+    carimbo(c, 640, GY - 38)
+    pilha_papeis(c, 560, GY - 38, 3, 20)
+
+
+def x_c_frente(c):
+    frente_pendentes(c, "vinhas", seed=6, cor="#a8a290", cor2="#c8c2b0", n=3)
+
+
+def x_m_fundo(c):
+    L = c.L
+    cartaz(c, 20, 200, 34, 44, "#f4f0e8", "listras", "#c83a3a")
+    cartaz(c, 62, 210, 30, 40, "#f4f0e8", "texto", "#3a6a9a")
+    calendario(c, 420, 190, 34, 46)
+    quadro_fotos(c, 440, 260, 3, "#6a4a30", seed=5, tema="coruja")
+    post_its(c, 620, 200, 6, 3)
+    fiacao(c, 400, 520, 24, 14, "#5a6a5a", 2, n=1, seed=3)
+    manchas(c, 20, 330, "#4a5a4a", 8, seed=2, k=0.14)
+    rodape_sombra(c, 330, 14, "#4a5a4a", 0.3)
+    c.ilumina(240, 160, 120, "#E8F4FF", 0.25, "PULSO", prof=50)
+    c.ilumina(560, 140, 120, "#E8F4FF", 0.25, "PULSO", prof=50)
+
+
+def x_m_chao(c):
+    riscos_piso(c, 348, 446, 50, seed=3, claro_="#ffffff", escuro_="#5a5a52", k=0.16)
+    manchas(c, 350, 446, "#5a5a52", 6, seed=4, k=0.2)
+    pegadas_pena(c, 400, 640, 438, 6, "#5a5a52", 0.25)
+
+
+def x_m_meio(c):
+    pilha_caixas(c, 1000, GY + 4, 2, 28, 18, "#b8905a", seed=3)
+    moedas_chao(c, 160, GY + 14, 5, seed=2, cor="#d8b858")
+    pena(c, 560, GY + 14, 0.2, 14, "#7a8aa8", "#e8e0d0")
+    lata(c, 260, GY + 6, 10, "#c83a3a"); lata(c, 275, GY + 6, 10, "#d8b858")
+    vaso_flor_pequeno(c, 780, GY + 6, 18, "#a05a3a", "#ffd05a", "#3a8a4a")
+    caixa_papelao(c, 40, GY + 4, 24, 18, "#b8905a")
+
+
+def x_m_frente(c):
+    frente_pendentes(c, "vinhas", seed=8, cor="#1a2a24", cor2="#2a4034", n=4)
+
+
+aplicar(AMBIENTES, {
+    "trabalho": dict(fundo=x_t_fundo, chao=x_t_chao, meio=x_t_meio, frente=x_t_frente),
+    "lazer": dict(fundo=x_l_fundo, chao=x_l_chao, meio=x_l_meio, frente=x_l_frente),
+    "casa": dict(fundo=x_c_fundo, chao=x_c_chao, meio=x_c_meio, frente=x_c_frente),
+    "comer": dict(fundo=x_m_fundo, chao=x_m_chao, meio=x_m_meio, frente=x_m_frente),
+})

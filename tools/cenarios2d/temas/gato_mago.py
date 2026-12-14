@@ -128,7 +128,7 @@ def m_frente(c): _frente(c, 6)
 
 _NOITE = ("#0A0626", "#4A2A80")
 def _est(): return vivo("ESTRELAS", "LONGE", 0, 0, a=512, b=300, cor="#FFFFFF", n=34, alfa=0.9, seed=3, periodo=4)
-AMBIENTES = {
+_AMB_BASE = {
     "trabalho": Amb(t_longe, t_fundo, t_chao, t_meio, t_frente, post="int", reserva=_NOITE, luz=("#C8A0FF", "#0E0A24"),
                     emissores=[emissor("RUNA", 14, 380, 330, 650, 392, "#7AFFC8", tam=1.4, periodo=7), emissor("BRILHO", 22, 0, 60, 1024, 370, "#C8A0FF", tam=1.3, periodo=6)],
                     vivos=[vivo("SOBE", "MEIO", 850, 300, a=60, b=70, cor="#7AFFC8", n=8, alfa=0.7, seed=3, plus=True), vivo("CRISTAL", "FUNDO", 110, 100, a=200, b=120, cor="#FFFFFF", n=8, seed=4)]),
@@ -141,4 +141,76 @@ AMBIENTES = {
     "comer": Amb(m_longe, m_fundo, m_chao, m_meio, m_frente, post="int", reserva=_NOITE, luz=("#7AFFC8", "#0E0A24"),
                  emissores=[emissor("BRILHO", 22, 0, 60, 1024, 370, "#7AFFC8", tam=1.3, periodo=6), emissor("FAISCA", 8, 180, 280, 270, 360, "#7AFFC8", tam=1.2, periodo=3)],
                  vivos=[vivo("COLUNA", "MEIO", 220, 290, a=70, b=24, cor="#9AFFD8", n=6, alfa=0.25, seed=6, periodo=4.5)]),
+}
+
+# ====== CAPRICHO (rodada 2)
+def X_t_fundo(c):
+    mapa_estelar(c, 450, 235, 32); relogio_parede(c, 20, 60, 14, "#c8c0e0", "#4a3a7a") if False else None
+    quadro_pequeno(c, 345, 275, 34, 28, "#4a3050", "#6a2a9a", "estrela")
+    for x in (190, 480): c.L.fill(line([(x, 0), (x, 30)], 1), hx("#c8a850")); c.L.fill(poly([(x - 8, 30), (x + 8, 30), (x, 48)]), hx("#c8a850")) if False else None
+    prateleira(c, 430, 150, 70, "livros", "#4a3050", seed=3)
+    velas_flutuantes(c, [(110, 80), (250, 60), (330, 100), (520, 100), (560, 60), (700, 70), (60, 100)], "#ffd890", 0.25)
+    for x, k in ((30, "#7affc8"), (740, "#c8a0ff")): c.L.glow(x, 250, 50, hx(k), 0.12, ry=90)
+def X_t_meio(c):
+    livros_voando(c, [(430, GY - 150), (470, GY - 130), (560, GY - 160)])
+    cajado(c, 40, GY + 4, 130); chapeu_mago(c, 1000, GY + 4)
+    bola_cristal(c, 330, GY - 36, 10, "#c8a0ff") if False else None
+    sacos(c, 1000, GY + 4, 1) if False else None
+def X_t_chao(c):
+    tapete_estilo(c, "runas", 356, 428, 360, 660, "#2a1a5a", "#7affc8", "#e8c050", cor3="#7affc8", franjas=False) if False else None
+def X_t_frente(c):
+    cortina_frente(c, 1, "#3a1a6a", "#c8a850", 110, 260, 1); cortina_frente(c, -1, "#3a1a6a", "#c8a850", 110, 260, 2)
+
+def X_l_fundo(c):
+    velas_flutuantes(c, [(120, 190), (210, 150), (330, 220), (470, 180), (610, 160), (700, 210)], "#7affc8", 0.2)
+    livros_voando(c, [(280, 120), (420, 90), (540, 130)])
+    for x in (60, 700): c.L.glow(x, 300, 70, hx("#c8a0ff"), 0.1, ry=50)
+def X_l_meio(c):
+    mapa_estelar(c, 40, GY - 60, 0) if False else None
+    cajado(c, 1000, GY + 4, 110, "#4a3050", "#c8a0ff")
+    bola_cristal(c, 640, GY + 4, 11, "#7affc8") if False else None
+    for x in (60, 1010): c.L.fill(ell(x, GY + 6, 14, 4), hx("#1a1048"))
+def X_l_chao(c):
+    pegadas_gato(c, 380, 660, 410, 9, "#7affc8", 60, 3)
+def X_l_frente(c): cortina_frente(c, 1, "#1e1058", "#c8a850", 90, 200, 4) if False else None
+
+def X_c_fundo(c):
+    velas_flutuantes(c, [(330, 70), (400, 110), (470, 70), (540, 120), (600, 60)], "#ffd890", 0.25)
+    mapa_estelar(c, 420, 220, 34)
+    prateleira(c, 40, 120, 130, "livros", "#2a1a48", seed=5); prateleira(c, 40, 170, 130, "frascos", "#2a1a48", seed=6)
+    quadro_pequeno(c, 480, 130, 40, 50, "#e8c050", "#2a1a60", "estrela")
+    relogio_parede(c, 330, 170, 14, "#c8c0e0", "#4a3a7a")
+    luz_prop(c, 670, 170, 80, "#c8a0ff", 0.3, glow=0.0)
+def X_c_meio(c):
+    livros_voando(c, [(560, GY - 110), (600, GY - 150)])
+    chapeu_mago(c, 380, GY - 28) if False else None
+    cajado(c, 960, GY + 4, 130); chapeu_mago(c, 330, GY + 4)
+    cama_gato(c, 610, GY + 8, 50, "#4a1a7a", "#e8c050")
+def X_c_chao(c): tapete_estilo(c, "runas", 350, 432, 180, 880, "#4a1a7a", "#e8c050", "#e8c050", cor3="#c8a0ff", franjas=True)
+def X_c_frente(c): pass
+
+def X_m_fundo(c):
+    c.L.fill(rect(0, 100, 768, 102), hx("#6a4a30"))
+    for x in (60, 270, 440, 560, 700):
+        c.L.fill(line([(x, 102), (x, 114)], 1), hx("#8a8e9a")); c.L.paint(ell(x, 126, 12, 12), hx("#7a7a88"), ld=(-0.6, -0.6), tones=3)
+    velas_flutuantes(c, [(430, 160), (500, 200), (570, 150)], "#7affc8", 0.2)
+    prateleira(c, 480, 232, 80, "pergaminhos", "#4a3050", seed=2)
+    quadro_pequeno(c, 600, 260, 36, 28, "#4a3050", "#3a6a4a", "peixe") if False else None
+    luz_prop(c, 400, 200, 80, "#7affc8", 0.3, glow=0.0)
+def X_m_meio(c):
+    for x in (460, 540): c.L.fill(rect(x - 9, GY - 16, x + 9, GY + 4), hx("#6a4a30")) if False else None
+    cajado(c, 40, GY + 4, 100, "#4a3050", "#7affc8")
+    sacos(c, 330, GY + 4, 2, "#8a6a50", 26, 30)
+def X_m_chao(c): pegadas_gato(c, 360, 640, 414, 8, "#7affc8", 55, 2)
+def X_m_frente(c): cortina_frente(c, -1, "#3a1a6a", "#c8a850", 100, 220, 5)
+
+AMBIENTES = {
+    "trabalho": mais(_AMB_BASE["trabalho"], fundo=X_t_fundo, meio=X_t_meio, chao=X_t_chao, frente=X_t_frente,
+                     vivos=[vivo("SOBE", "FUNDO", 60, 120, a=640, b=200, cor="#FFD890", n=8, alfa=0.7, seed=9, periodo=9, plus=True)]),
+    "lazer": mais(_AMB_BASE["lazer"], longe=lambda c: lua_ext(c, 300, 90, "#c8a0ff", 0.45, 120), fundo=X_l_fundo, meio=X_l_meio, chao=X_l_chao,
+                  vivos=[vivo("SOBE", "MEIO", 80, 200, a=860, b=180, cor="#7AFFC8", n=10, alfa=0.7, seed=9, periodo=9, plus=True)]),
+    "casa": mais(_AMB_BASE["casa"], fundo=X_c_fundo, meio=X_c_meio, chao=X_c_chao,
+                 vivos=[vivo("SOBE", "FUNDO", 300, 50, a=300, b=150, cor="#FFD890", n=8, alfa=0.7, seed=9, periodo=9, plus=True)]),
+    "comer": mais(_AMB_BASE["comer"], fundo=X_m_fundo, meio=X_m_meio, chao=X_m_chao, frente=X_m_frente,
+                  vivos=[vivo("SOBE", "FUNDO", 400, 120, a=250, b=140, cor="#7AFFC8", n=8, alfa=0.7, seed=9, periodo=9, plus=True)]),
 }

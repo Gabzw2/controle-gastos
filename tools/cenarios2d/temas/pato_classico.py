@@ -2,6 +2,7 @@
 Lazer = lagoa com salgueiro e pier; Casa = sala da casa de fazenda; Comer = mesa de piquenique diante do celeiro."""
 from __future__ import annotations
 
+import math
 import numpy as np
 
 import pix
@@ -75,12 +76,26 @@ def t_fundo(c):
     lanterna_papel(c, 520, 160, 10, "#ffcf70", fio=120, forca=0.4)
     ferramentas_parede(c, 640, 210)
     arq.rodape(c, 322, 345, "#4a2a1a")
+    friso_topo(c, 0, 12, "#3a1a10", "#c89a3a", dentes=False)
+    lambril(c, 276, 345, "#5a2a1a", "painel", topo="#8a5a30", seed=3, passo=64)
+    prateleira(c, 30, 250, 120, ("caneca", "ovo", "pote", "livro"), "#4a2a1a")
+    prateleira(c, 610, 160, 120, ("vaso", "relogio", "caneca"), "#4a2a1a") if False else None
+    quadro_moldura(c, 60, 180, 112, 224, "paisagem", "#8a5a30")
+    quadro_moldura(c, 660, 90, 720, 140, "retrato", "#8a5a30") if False else None
+    cata_vento(c, 700, 345, 0) if False else None
+    luz_janela(c, 384, 180, 170, "#ffe8a0", 0.6, solar=True, prof=100)
 
 
 def t_chao(c):
     chaos.tabuas(c, "#8a6a3a", seed=4, tile=260)
     chaos.terreno(c, "#c8a850", "#a88a3a", "terra", seed=8, amp=12, rim=None, bias=0.6) if False else None
     c.L.paint(ell(512, 398, 250, 26), hx("#d8b858"), ld=(0, -1), tones=3, grain=0.8, seed=6)
+    c.L.shade_add(poly([(300, YH + 4), (470, YH + 4), (600, 440), (240, 440)]), (255, 232, 160), 0.2)
+    for _ in range(0):
+        pass
+    chao_detalhes(c, "terra", seed=4, cor="#d8b048", n=0.8)
+    desgaste_piso(c, "#3a1a08", 0.22, seed=4)
+    sombra_chao(c, [(250, GY + 4, 190), (840, GY + 8, 130), (690, GY + 8, 40)])
 
 
 def t_meio(c):
@@ -97,11 +112,18 @@ def t_meio(c):
     caixote(c, 90, GY + 6, 36, 30, "#a87a48")
     # galinheiro-balde
     P(c, poly([(560, GY + 8), (570, GY - 14), (590, GY - 14), (600, GY + 8)]), "#8a8a96", ld=(-0.6, -0.5), tones=4)
+    galinha(c, 470, GY + 10, 1); galinha(c, 620, GY + 12, -1, "#e8c890", "#d03a3a")
+    carrinho_mao(c, 960, GY + 8) if False else None
+    miudeza(c, "ovo", 540, GY + 14); miudeza(c, "caneca", 300, ty, "#c8c0b0") if False else None
+    planta_vaso(c, 40, GY + 8, 44, "girassol", "#a8602a")
+    miudeza(c, "garrafa", 214, ty - 0, "#e8f0f8", 0.9) if False else None
+    miudeza(c, "papel", 150, GY + 12) if False else None
     pix.outline(L, 0.3)
 
 
 def t_frente(c):
     _frente_celeiro(c, 5)
+    frente_particulas_luz(c, 14, "#ffe890", seed=9, k=(0.1, 0.22))
 
 
 # ================================================================================================ LAZER: lagoa
@@ -116,12 +138,23 @@ def l_fundo(c):
     cerca(c, 60, 480, 304, 22, "#e8e0d0", 30)
     trigal(c, 0, 768, 300, 20, "#d8b048", seed=2)
     c.L.paint_v(rect(0, 290, 768, 304), hx("#6aa84a"), hx("#4a8a3a"), y0=290, y1=304)
+    cata_vento(c, 40, 304, 80)
+    for x in (260, 420):
+        cabana(c, x, 304, 60, 40, "#a83a2a", "#5a4a44", None, False) if False else None
+    nevoa(c, ys=(296, 308), cor="#f0f8e0", k=0.16, passo=100, raio=110, ry=10, x1=768)
+    luz_janela(c, 384, 110, 200, "#fff4c0", 0.6, solar=True, prof=160)
+    c.L.glow(384, 110, 80, hx("#fff4c0"), 0.5)
+    luz_janela(c, 130, 300, 80, "#ffd070", 0.4)
 
 
 def l_chao(c):
     chaos.terreno(c, "#6aa84a", "#4a8a3a", "grama", seed=7, amp=14, rim="#b0e080", bias=0.2)
     chaos.poca(c, 480, 418, 470, 44, cor="#2a88c0", brilho="#d8f4ff", seed=5)
     chaos.poca(c, 480, 422, 390, 30, cor="#3a98d0", brilho="#ffffff", seed=6)
+    chao_detalhes(c, "grama", seed=7, cor="#fff0a0", n=1.3)
+    for x in (300, 520, 420):
+        c.L.shade_add(ell(x, 428, 90, 10), (255, 255, 255), 0.18)
+    sombra_chao(c, [(110, GY + 4, 130), (800, GY + 18, 150)])
 
 
 def l_meio(c):
@@ -136,11 +169,23 @@ def l_meio(c):
     moita(c, 960, GY + 4, 40, 24, "#3a8a3a", "#5aa84a", flores="#ffd0e0", seed=4)
     canoa(c, 420, 418, 90, "#a8603a")
     rock(L, 560, GY + 12, 24, 10, "#8a8a7a", 3)
+    for x, y in ((380, 420), (400, 424), (355, 428)):
+        patinho(c, x, y, 1.0)
+    colmeia(c, 560, GY + 12)
+    lampiao(c, 760, GY - 30, "#ffd890", 0, 0.4)
+    F(c, line([(760, GY - 18), (760, GY + 12)], 2), "#5a3a22")
+    lampiao(c, 880, GY - 30, "#ffd890", 0, 0.4)
+    F(c, line([(880, GY - 18), (880, GY + 12)], 2), "#5a3a22")
+    cata_vento(c, 940, GY + 6, 50) if False else None
+    miudeza(c, "papel", 700, GY + 22, "#ffffff") if False else None
+    planta_vaso(c, 990, GY + 8, 40, "girassol", "#a8602a")
+    galinha(c, 1000, GY + 12, -1) if False else None
     pix.outline(L, 0.3)
 
 
 def l_frente(c):
     _frente_capim(c, 6)
+    frente_folhas(c, "#2a5a2a", "#3a7a3a", seed=6, alto=True, baixo=False, lados=False)
 
 
 # ================================================================================================ CASA: sala da fazenda
@@ -159,12 +204,24 @@ def c_fundo(c):
         P(c, rect(x - 14, y - 14, x + 14, y + 14), "#6a4428", ld=(-0.4, -0.8), tones=3)
         F(c, rect(x - 11, y - 11, x + 11, y + 11), ["#a8d078", "#e8b078", "#a8c8e8"][int(x) % 3])
     arq.rodape(c, 322, 345, "#8a5a30")
+    lambril(c, 276, 345, "#8a5a30", "painel", topo="#c8a060", seed=3, passo=96)
+    friso_topo(c, 0, 10, "#a87a48", "#c83a3a", dentes=False)
+    prateleira(c, 470, 180, 100, ("vaso", "ovo", "pote"), "#8a5a30")
+    prateleira(c, 40, 210, 70, ("livro", "caneca"), "#8a5a30")
+    quadro_moldura(c, 50, 80, 110, 130, "paisagem", "#8a5a30")
+    luz_janela(c, 385, 170, 150, "#fff0b0", 0.55, solar=True, prof=100)
+    luz_janela(c, 120, 250, 90, "#ffc060", 0.5)
+    luz_janela(c, 700, 262, 90, "#ff9a40", 0.55)
+    quadro_grupo(c, 760, 70, ("paisagem", "retrato"), "#8a5a2a", 0.8) if False else None
+    prateleira(c, 560, 230, 80, ("vaso", "livro"), "#6a4428") if False else None
+    canto_teia(c, 12, 4, 1, 30)
 
 
 def c_chao(c):
     chaos.tabuas(c, "#9a6a3a", seed=7, tile=260)
-    c.L.paint(ell(512, 400, 250, 28), hx("#c8603a"), ld=(0, -1), tones=3, grain=0.3, seed=4)
-    c.L.paint(ell(512, 400, 190, 20), hx("#e8c880"), ld=(0, -1), tones=3, grain=0.3, seed=5)
+    tapete_tema(c, 352, 436, 250, 780, "oval", "#c8603a", "#e8c880", "#7a2a18")
+    desgaste_piso(c, "#3a1a08", 0.2, seed=7)
+    sombra_chao(c, [(180, GY + 6, 180), (760, GY + 6, 130), (640, GY + 8, 50)])
 
 
 def c_meio(c):
@@ -178,11 +235,22 @@ def c_meio(c):
     jarra(c, 330, GY - 34, 16, "#6a8aa0")
     bau(c, 330, GY + 8, 40, 26, "#7a4a2a", "#e8c050")
     moita(c, 960, GY + 6, 34, 24, "#3a8a3a", "#5aa84a", flores="#ffd0e0", seed=2)
+    planta_vaso(c, 40, GY + 8, 44, "girassol", "#a8602a") if False else None
+    miudeza(c, "vela", 410, GY - 0) if False else None
+    miudeza(c, "caneca", 330, GY - 34, "#e8e0d0") if False else None
+    miudeza(c, "relogio", 340, GY - 38, "#6a4428") if False else None
+    miudeza(c, "ovo", 560, GY + 12)
+    galinha(c, 520, GY + 12, 1) if False else None
+    miudeza(c, "livro", 330, GY - 32, "#3a5a8a")
+    planta_vaso(c, 560, GY + 8, 46, "girassol") if False else None
+    miudeza(c, "vela", 440, GY + 8, "#e8dcc0") if False else None
+    sombra_chao(c, [(180, GY + 8, 90), (830, GY + 8, 60)])
     pix.outline(L, 0.3)
 
 
 def c_frente(c):
     _frente_celeiro(c, 7)
+    frente_particulas_luz(c, 12, "#ffd890", seed=9, k=(0.1, 0.22))
 
 
 # ================================================================================================ COMER: piquenique no celeiro
@@ -198,11 +266,20 @@ def m_fundo(c):
     cerca(c, 480, 768, 306, 24, "#e8e0d0", 30)
     espantalho(c, 640, 306, 80)
     trigal(c, 470, 768, 302, 22, "#d8b048", seed=4)
+    cata_vento(c, 600, 306, 70) if False else None
+    colmeia(c, 560, 308) if False else None
+    nevoa(c, ys=(296, 308), cor="#f0f8e0", k=0.14, passo=100, raio=110, ry=10, x1=768)
+    luz_janela(c, 400, 90, 200, "#ffe8a0", 0.6, solar=True, prof=160)
+    luz_janela(c, 280, 220, 110, "#ffe090", 0.55)
+    luz_janela(c, 760, 262, 90, "#ffc060", 0.5)
+    luz_janela(c, 560, 300, 80, "#ffd070", 0.4)
 
 
 def m_chao(c):
     chaos.terreno(c, "#6aa84a", "#4a8a3a", "grama", seed=9, amp=12, rim="#b0e080", bias=0.2)
     chaos.pedras_caminho(c, 408, 60, 960, 66, "#c8b890", seed=2)
+    chao_detalhes(c, "grama", seed=9, cor="#fff0a0", n=1.2)
+    sombra_chao(c, [(520, GY + 6, 330), (120, GY + 8, 60), (890, GY + 8, 80)])
 
 
 def m_meio(c):
@@ -220,11 +297,17 @@ def m_meio(c):
     fardo_feno(c, 120, GY + 8, 40); fardo_feno(c, 120, GY - 18, 36)
     barril(c, 860, GY + 8, 30, 40, "#7a4a2a"); caixote(c, 920, GY + 8, 36, 30, "#a87a48")
     moita(c, 960, GY + 4, 40, 26, "#3a8a3a", "#5aa84a", flores="#fff0a0", seed=7)
+    galinha(c, 250, GY + 12, 1); galinha(c, 300, GY + 14, -1, "#e8c890")
+    carrinho_mao(c, 200, GY + 8) if False else None
+    lampiao(c, 760, GY - 30, "#ffd890", 0, 0.4); F(c, line([(760, GY - 18), (760, GY + 12)], 2), "#5a3a22")
+    miudeza(c, "ovo", 700, GY + 12); miudeza(c, "caneca", 480, ty, "#c8c0b0")
+    planta_vaso(c, 1000, GY + 8, 40, "girassol", "#a8602a")
     pix.outline(L, 0.3)
 
 
 def m_frente(c):
     _frente_capim(c, 8)
+    frente_particulas_luz(c, 14, "#ffe890", seed=9, k=(0.1, 0.22))
 
 
 _DIA = ("#5AB0E8", "#C8E0A0")

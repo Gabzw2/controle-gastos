@@ -2,6 +2,7 @@
 Lazer = estacionamento do motel com letreiro neon; Casa = quarto de motel; Comer = posto de beira de estrada com maquinas."""
 from __future__ import annotations
 
+import math
 import numpy as np
 
 import pix
@@ -72,12 +73,28 @@ def t_fundo(c):
         F(c, line([(x, 0), (x, 60)], 3), "#2a2230")
     F(c, line([(0, 40), (768, 56)], 1), "#14101a")
     arq.rodape(c, 322, 345, "#1a1218")
+    # camadas extras: tubulacao, arame farpado, cartazes, grafites, varal, caixa de luz, letreiro lateral
+    cano_vertical(c, 40, 0, 330, 7, "#3a3a46"); cano_vertical(c, 470, 0, 330, 6, "#4a4a56")
+    F(c, rect(40, 120, 470, 124), "#3a3a46"); F(c, rect(40, 200, 120, 204), "#3a3a46")
+    arame_farpado(c, 0, 768, 6, "#6a6a76")
+    cartaz_procurado(c, 255, 140, 34, 46); cartaz_procurado(c, 296, 170, 30, 40)
+    grafite(c, 560, 250, "#58e88a", "espiral", 1.0); grafite(c, 90, 270, "#ff3a8a", "olho", 0.8); grafite(c, 660, 240, "#58e8ff", "setas", 0.8)
+    P(c, rect(700, 130, 740, 180), "#2a3038", ld=(-0.5, -0.8), tones=3); F(c, rect(706, 138, 734, 146), "#58e88a")
+    varal(c, 140, 330, 36, ("camisa", "meia", "meia", "camisa"), 10)
+    neon_aberto(c, 450, 96, "#ff3a5a", 40, 18, 0.45)
+    lambril(c, 292, 345, "#2a1e24", "tijolo", topo="#4a3a44", seed=3)
+    luz_janela(c, 600, 108, 100, "#58e88a", 0.35, prof=60)
 
 
 def t_chao(c):
     chaos.lajes(c, "#2e2e38", tile=90, seed=5, haze=("#140c1a", 0.45, 60), joint=0.5)
     chaos.poca(c, 250, 414, 130, 12, cor="#10101a", brilho="#58e88a", seed=3)
     chaos.poca(c, 780, 426, 140, 12, cor="#10101a", brilho="#ff3a5a", seed=5)
+    chao_detalhes(c, "asfalto", seed=5, n=1.2)
+    fumaca_bueiro(c, 590, 420)
+    desgaste_piso(c, "#05030a", 0.3, seed=5)
+    c.L.shade_add(ell(130, 404, 90, 18), (255, 224, 144), 0.22)
+    c.L.shade_add(ell(800, 404, 70, 16), (255, 140, 60), 0.2)
 
 
 def t_meio(c):
@@ -90,11 +107,17 @@ def t_meio(c):
     fogueira(c, 800, GY + 8, 20, "#ff9a40", 0.4, 30) if False else None
     ventilacao(c, 900, GY + 8, 60, 44)
     P(c, rect(960, GY - 6, 1010, GY + 8), "#3a3a44", ld=(0, -1), tones=3)
+    lata_lixo_fogo(c, 820, GY + 8, 34, 22)
+    pilha_pneus(c, 580, GY + 8, 4, 15)
+    miudeza(c, "garrafa", 610, GY + 8, "#3a5a3a", 0.9); miudeza(c, "papel", 520, GY + 10); miudeza(c, "papel", 600, GY + 12, s=0.8)
+    cabine_telefone(c, 60, GY + 8, 90, "#2a3a4a")
+    F(c, ell(500, GY + 10, 6, 2), "#ffe090")
     pix.outline(L, 0.3)
 
 
 def t_frente(c):
     _frente_sujo(c, 5)
+    frente_particulas_luz(c, 10, "#ffe090", seed=9, k=(0.06, 0.12))
 
 
 # ================================================================================================ LAZER: estacionamento do motel
@@ -111,6 +134,15 @@ def l_fundo(c):
         F(c, rect(x, 210, x + 4, 304), "#2a2430")
     ceus.arvores_silh(c, 304, "#120c18", n=6, h=(60, 110), larg=(26, 40), tipo="pinheiro", seed=4, x0=560, x1=768)
     F(c, rect(0, 300, 768, 304), "#0e0a14")
+    # letreiro de cobertura, escada, maquina de gelo e arvores de borda
+    neon_aberto(c, 90, 150, "#ff3a8a", 60, 20, 0.5)
+    for x in (130, 260, 390, 500):
+        c.L.glow(x, 262, 44, hx("#ffd890"), 0.3)
+    escada_incendio(c, 560, 150, 300, 70)
+    F(c, rect(20, 296, 540, 300), "#1a1620")
+    for x in (80, 210, 340, 460):
+        miudeza(c, "vaso", x, 304, "#4a3a4a", 1.2)
+    luz_janela(c, 520, 120, 130, "#e8d8c0", 0.3, prof=100)
 
 
 def l_chao(c):
@@ -118,6 +150,9 @@ def l_chao(c):
     for x in range(60, 1024, 150):
         c.L.fill(poly([(x, YH + 10), (x + 6, YH + 10), (x + 22, 440), (x + 10, 440)]), hx("#c8b050"))
     chaos.poca(c, 520, 420, 170, 12, cor="#10101a", brilho="#ff3a8a", seed=4)
+    chao_detalhes(c, "asfalto", seed=6, n=1.3)
+    desgaste_piso(c, "#05030a", 0.28, seed=6)
+    c.L.shade_add(ell(250, 406, 120, 18), (255, 160, 160), 0.14)
 
 
 def l_meio(c):
@@ -128,11 +163,18 @@ def l_meio(c):
     lixeira(c, 440, GY + 8, 24, 32, "#4a525a")
     vending(c, 940, GY + 10, 42, 84, "#2a4a6a", "#bfe8ff") if False else None
     P(c, rect(630, GY - 4, 660, GY + 8), "#4a4a56", ld=(0, -1), tones=3)
+    cabine_telefone(c, 60, GY + 10, 90, "#4a2a4a")
+    vending(c, 330, GY + 10, 42, 84, "#2a4a6a", "#bfe8ff")
+    banco(c, 600, GY + 12, 56, "#4a4a56")
+    lata_lixo_fogo(c, 980, GY + 10, 34, 22, "#ff5a8a")
+    miudeza(c, "papel", 380, GY + 14); miudeza(c, "garrafa", 650, GY + 12, "#3a5a3a", 0.9)
+    arame_farpado(c, 700, 780, GY - 20) if False else None
     pix.outline(L, 0.3)
 
 
 def l_frente(c):
     _frente_sujo(c, 6)
+    frente_particulas_luz(c, 10, "#ff9ac8", seed=9, k=(0.06, 0.12))
 
 
 # ================================================================================================ CASA: quarto de motel
@@ -158,11 +200,22 @@ def c_fundo(c):
     F(c, line([(300, 150), (320, 158)], 1), "#c8a050")
     F(c, ell(326, 200, 3, 3), "#c8a050")
     arq.rodape(c, 322, 345, "#2a2218")
+    lambril(c, 262, 345, "#3a2a22", "painel", topo="#6a4a38", seed=4, passo=96)
+    friso_topo(c, 0, 10, "#2a2218", "#c8a050", dentes=False)
+    friso_parede(c, 250, "#c8a050", "#2a2218", "greca")
+    # luminarias de parede, porta do banheiro entreaberta com luz, quadro duplo
+    tocha_parede(c, 215, 170, "#ffcf70", 0.4, 34, "#c8a050") if False else None
+    c.L.glow(215, 150, 40, hx("#ffcf70"), 0.5); c.luz(215, 150, 60, hx("#ffcf70"), 0.4, "PULSO"); c.fonte(215, 150, hx("#ffcf70"), 0.45, 240, prof=40, tremor=0.2)
+    P(c, poly([(205, 150), (225, 150), (219, 138), (211, 138)]), "#c8a050", ld=(0, -1), tones=3)
+    quadro_grupo(c, 400, 80, ("paisagem", "retrato"), "#c8a050", 1.0)
+    luz_janela(c, 120, 120, 80, "#bfe8c8", 0.3, prof=50)
 
 
 def c_chao(c):
     chaos.tabuas(c, "#4a3a32", seed=7, tile=280, haze=("#140c1a", 0.4, 50))
-    chaos.tapete(c, 340, 436, 320, 760, "#4a2a3a", "#c8a050", "#2a1620", ("#c8a050", "#2a1620"), 44, "#a89060")
+    tapete_tema(c, 340, 436, 300, 780, "persa", "#5a2a3a", "#c8a050", "#2a1620", franjas="#a89060")
+    desgaste_piso(c, "#0a060a", 0.3, seed=7)
+    sombra_chao(c, [(760, GY + 6, 180), (160, GY + 6, 110), (620, GY + 6, 60), (330, GY + 8, 66)])
 
 
 def c_meio(c):
@@ -175,11 +228,20 @@ def c_meio(c):
     abajur(c, 620, ty2 + 2, 26, "#c8a050", "#ffcf70", 0.45)
     telefone(c, 330, GY - 2) if False else None
     poltrona(c, 330, GY + 8, 66, "#3a5a4a", 1)
+    mala(c, 480, GY + 10, 40, 26, "#5a3a2a")
+    radio_antigo(c, 400, GY + 10) if False else None
+    lampada_pendente(c, 470, 70, 40, "#ffd070", 0.5, True, "#6a2a3a", 80)
+    ty3 = GY - 28
+    miudeza(c, "garrafa", 180, ty3 - 2, "#3a5a3a", 0.9) if False else None
+    miudeza(c, "caneca", 130, GY - 36, "#e8e0d0")
+    planta_vaso(c, 40, GY + 8, 54, "samambaia", "#6a3a2a", "#2a6a3a", "#4a8a4a")
+    miudeza(c, "cartas", 600, GY - 36)
     pix.outline(L, 0.3)
 
 
 def c_frente(c):
     _frente_sujo(c, 7)
+    frente_particulas_luz(c, 10, "#ffcf70", seed=9, k=(0.06, 0.12))
 
 
 # ================================================================================================ COMER: posto de beira de estrada
@@ -207,6 +269,20 @@ def m_fundo(c):
     c.fonte(470, 240, hx("#c8f0d8"), 0.45, 280, prof=60, tremor=0.5)
     neon_placa(c, 410, 150, 100, 34, "#58e88a", "barras", 0.5)
     F(c, rect(0, 300, 768, 304), "#0e0a14")
+    # elementos do posto: tubos fluorescentes, placa de precos, faixas, ceu mais rico
+    for x in (120, 360, 600):
+        F(c, rect(x - 28, 140, x + 28, 144), "#e8f0e8")
+        c.L.glow(x, 146, 40, hx("#c8f0d8"), 0.35, ry=20)
+    P(c, rect(40, 40, 110, 110), "#2a2a32", ld=(0, -1), tones=3)
+    for k in range(3):
+        F(c, rect(46, 50 + k * 18, 76, 58 + k * 18), "#ff4a5a" if k == 0 else "#58e88a" if k == 1 else "#ffd860")
+        for d in range(3):
+            F(c, rect(82 + d * 8, 50 + k * 18, 88 + d * 8, 58 + k * 18), "#e8f0e8")
+    F(c, rect(74, 110, 78, 296), "#6a6a76")
+    c.L.glow(75, 80, 50, hx("#ffd860"), 0.4)
+    c.luz(75, 80, 70, hx("#ffd860"), 0.3, "PULSO")
+    lousa_cardapio(c, 570, 190, 60, 44) if False else None
+    P(c, rect(0, 282, 768, 304), "#1e1c26", ld=(0, -1), tones=3)
 
 
 def m_chao(c):
@@ -214,6 +290,9 @@ def m_chao(c):
     for x in (60, 360, 660, 960):
         c.L.fill(poly([(x, YH + 14), (x + 6, YH + 14), (x + 22, 444), (x + 8, 444)]), hx("#c8b050"))
     chaos.poca(c, 700, 424, 150, 12, cor="#10101a", brilho="#58e88a", seed=3)
+    chao_detalhes(c, "asfalto", seed=8, n=1.3)
+    desgaste_piso(c, "#05030a", 0.26, seed=8)
+    c.L.shade_add(ell(520, 410, 200, 20), (200, 255, 224), 0.12)
 
 
 def m_meio(c):
@@ -225,11 +304,19 @@ def m_meio(c):
     banco(c, 860, GY + 12, 50, "#6a6a72")
     lixeira(c, 280, GY + 8, 26, 34, "#4a525a")
     caixote(c, 330, GY + 8, 34, 28, "#5a4a38")
+    pilha_pneus(c, 215, GY + 10, 4, 16)
+    prateleira_oleo(c, 345, GY + 10, 76, 70)
+    miudeza(c, "caneca", 900, GY - 40, "#e8e0d0"); miudeza(c, "papel", 920, GY - 40)
+    jukebox(c, 640, GY + 10, 80, "#c83a4a") if False else None
+    neon_aberto(c, 700, 120, "#58e88a", 44, 16, 0.4) if False else None
+    cabine_telefone(c, 40, GY + 10, 90, "#4a3a5a") if False else None
+    lata_lixo_fogo(c, 560, GY + 10, 30, 20, "#ffb050") if False else None
     pix.outline(L, 0.3)
 
 
 def m_frente(c):
     _frente_sujo(c, 8)
+    frente_particulas_luz(c, 10, "#c8f0d8", seed=9, k=(0.06, 0.12))
 
 
 _FUM = ("#0E0A1A", "#5A2A3A")

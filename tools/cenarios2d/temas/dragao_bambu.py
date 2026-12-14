@@ -12,6 +12,7 @@ from props_base import *
 from props_dragoes import *
 from props import crystal, crystal_cluster, book_rows, rock
 from mundo import YH
+import props_dragoes_2 as D2
 
 NOME = "Dragão Bambu"
 PAL = dict(pedra="#7a8a6a", pedra_claro="#aab890", piso="#8aa050", madeira="#8a6a3a", metal="#a8a070", ouro="#d8b858",
@@ -66,7 +67,7 @@ def t_fundo(c):
 
 def t_chao(c):
     chaos.tabuas(c, "#a88a50", seed=4, tile=300)
-    chaos.tapete(c, cor="#3a6a3a", borda="#d8b858", faixa="#6a9a4a", losango=("#d8b858", "#2a4a2a"), franjas="#e8d890", brilho="#fff0b0")
+    D2.tapete_tema(c, kind="bambu", cor="#3a6a3a", borda="#d8b858", faixa="#6a9a4a", losango=("#d8b858", "#2a4a2a"), franjas="#e8d890", brilho="#fff0b0")
 
 
 def t_meio(c):
@@ -165,7 +166,7 @@ def m_fundo(c):
 
 def m_chao(c):
     chaos.tabuas(c, "#a88a50", seed=7, tile=300)
-    chaos.tapete(c, y0=346, y1=420, x0=210, x1=830, cor="#3a6a3a", borda="#d8b858", faixa="#6a9a4a", losango=("#d8b858", "#2a4a2a"), brilho="#fff0b0")
+    D2.tapete_tema(c, kind="bambu", y0=346, y1=420, x0=210, x1=830, cor="#3a6a3a", borda="#d8b858", faixa="#6a9a4a", losango=("#d8b858", "#2a4a2a"), brilho="#fff0b0")
 
 
 def m_meio(c):
@@ -187,6 +188,131 @@ def m_frente(c): _frente(c, 6)
 
 _DIA = ("#8AC0C8", "#E8ECC0")
 def _folha(): return emissor("FOLHA", 14, 0, 0, 1024, 220, "#5AA04A", "#B8E070", tam=2.0, periodo=10, frente=True)
+# ------------------------------------------------------------------------------------------------ CAPRICHO (rodada 2)
+_FU = dict(a="#d8b858", b="#2a4a2a", fundo="#2a3a1e")
+_BV = "#6a9a4a"
+
+
+def t_fundo_x(c):
+    D2.friso(c, 300, 316, "bambu", **_FU)
+    D2.tapecaria(c, 226, 70, 50, 160, cor="#e8dcb0", trim="#6a4a2a", kind="bambu")
+    D2.tapecaria(c, 496, 60, 56, 150, cor="#e8dcb0", trim="#6a4a2a", kind="folha")
+    D2.prateleira(c, 492, 240, 72, madeira="#5a3c28", itens=("vaso", "caneca", "livros"), seed=3)
+    D2.quadro(c, 740, 30, 26, 60, moldura="#5a3c28", tela="#e8dcb0", kind="montanha", cor="#2a4a2a")
+    D2.relogio_parede(c, 16, 30, 11, cor="#c89a3a")
+    D2.manchar(c, 0, 345, "#0e2a0e", 0.25, seed=3, lum_max=150)
+    D2.pontos_luz(c, 26, 20, 330, "#fff0b0", 0.25, seed=3)
+
+
+def t_meio_x(c):
+    D2.vaso_planta(c, 36, GY, 30, cor="#6a5a3a", folha="#3a7a2a", folha2="#6ab04a")
+    D2.item(c, "pena", 350, GY - 22); D2.caneca(c, 190, GY - 22, "#e8e0d0"); D2.papeis(c, 160, GY - 22, 2, seed=1)
+    D2.item(c, "vaso", 440, GY, 1, cor="#3a7a5a")
+    D2.caixote(c, 900, GY, 32, 22, cor="#6a4a2a"); D2.saco(c, 936, GY, 22, 22, cor="#e8dcb0")
+    D2.cesta(c, 990, GY, 24, 16, conteudo=["#6ab04a", "#e8dcb0"])
+    D2.pedras_soltas(c, 760, GY + 8, 3, "#9aa890", 2)
+    D2.balde(c, 700, GY, 18, 16, cor="#8a6a3a", agua="#7fb8ff")
+
+
+def t_chao_x(c):
+    D2.desgaste_piso(c, cor="#0e2a0e", k=0.25, seed=3, pedrinhas="#9aa890", n_pedras=8, rach="#2a4a2a")
+
+
+def t_frente_x(c):
+    D2.moldura_frente(c, "bambu", seed=3, cor="#102a14", cor2="#2a5a2a")
+
+
+def l_fundo_x(c):
+    D2.pontos_luz(c, 28, 60, 300, "#fff0b0", 0.3, seed=3)
+    for x in (80, 350, 620):
+        moita(c, x, 308, 50, 26, flores="#ff9ac0", seed=x)
+    ceus.nuvens(c, [(180, 60, 60, 10, "#ffffff"), (560, 44, 70, 12, "#ffffff")], seed=3)
+
+
+def l_meio_x(c):
+    D2.flores_chao(c, 130, GY + 6, ("#ff9ac0", "#ffffff"), 7, seed=1); D2.flores_chao(c, 880, GY + 6, ("#ff9ac0", "#ffe060"), 6, seed=2)
+    for x in (230, 790):
+        cogumelo(c, x, GY + 2, 18, cor="#c03a5a")
+    D2.capim(c, 330, GY + 6, 10, "#4a8a3a", 14, 2); D2.capim(c, 700, GY + 6, 10, "#4a8a3a", 14, 5)
+    D2.pedras_soltas(c, 120, GY + 8, 3, "#9aa890", 4); D2.pedras_soltas(c, 960, GY + 8, 3, "#9aa890", 7)
+    lanterna_pedra(c, 240, GY, 40, cor="#c8c0b0", luz_cor="#ffcf80", forca=0.35)
+    D2.item(c, "vaso", 600, GY + 4, 2, cor="#3a7a5a"); D2.cesta(c, 840, GY, 24, 16, conteudo=["#6ab04a", "#e8dcb0"])
+    D2.ferramenta(c, 920, GY, "pa", cabo="#8a6a3a")
+
+
+def l_chao_x(c):
+    rng = np.random.default_rng(4)
+    for _ in range(40):
+        x, y = rng.uniform(10, 1010), rng.uniform(YH + 12, 440)
+        c.L.fill(line([(x, y), (x + rng.uniform(-2, 2), y - rng.uniform(4, 9))], 1), (60, 140, 50))
+    for _ in range(26):
+        x, y = rng.uniform(10, 1010), rng.uniform(YH + 14, 440)
+        c.L.fill(ell(x, y, 2, 1), (255, 200, 216))
+
+
+def l_frente_x(c):
+    D2.moldura_frente(c, "bambu", seed=4, cor="#102a14", cor2="#2a5a2a")
+
+
+def c_fundo_x(c):
+    D2.friso(c, 300, 316, "bambu", **_FU)
+    D2.tapecaria(c, 338, 70, 38, 140, cor="#e8dcb0", trim="#6a4a2a", kind="bambu")
+    D2.quadro(c, 398, 70, 54, 44, moldura="#5a3c28", tela="#e8dcb0", kind="montanha", cor="#2a4a2a")
+    D2.prateleira(c, 396, 160, 80, madeira="#5a3c28", itens=("vaso", "caneca", "vela"), seed=4)
+    D2.tapecaria(c, 690, 60, 44, 150, cor="#e8dcb0", trim="#6a4a2a", kind="folha")
+    D2.quadro(c, 20, 60, 44, 56, moldura="#5a3c28", tela="#e8dcb0", kind="onda", cor="#2a4a6a")
+    D2.manchar(c, 0, 345, "#0e2a0e", 0.25, seed=5, lum_max=150)
+    D2.pontos_luz(c, 26, 20, 330, "#fff0b0", 0.25, seed=5)
+
+
+def c_meio_x(c):
+    D2.vaso_planta(c, 330, GY, 28, cor="#6a5a3a", folha="#3a7a2a", folha2="#6ab04a", flor="#ff9ac0")
+    D2.item(c, "vela", 700, GY, 1); D2.caneca(c, 730, GY, "#e8e0d0")
+    D2.tapete_redondo(c, 110, GY + 22, 44, 7, cor="#2a4a2a", borda="#d8b858")
+    D2.saco(c, 960, GY, 24, 26, cor="#e8dcb0"); D2.cesta(c, 990, GY, 22, 14, conteudo=["#6ab04a"])
+    D2.pedras_soltas(c, 880, GY + 8, 2, "#9aa890", 3); D2.item(c, "livros", 440, GY, 2)
+
+
+def c_chao_x(c):
+    D2.desgaste_piso(c, cor="#0e2a0e", k=0.25, seed=7, pedrinhas="#9aa890", n_pedras=6, rach="#2a4a2a")
+
+
+def c_frente_x(c):
+    D2.moldura_frente(c, "bambu", seed=5, cor="#102a14", cor2="#2a5a2a")
+
+
+def m_fundo_x(c):
+    for x in (110, 300, 480, 650):
+        lanterna_papel(c, x, 80 + (x % 3) * 12, 11, "#ffcf70", fio=80 + (x % 3) * 12)
+    D2.pontos_luz(c, 28, 20, 330, "#fff0b0", 0.25, seed=8)
+    for x in (60, 360, 620):
+        moita(c, x, 308, 48, 24, flores="#ffe060", seed=x)
+
+
+def m_meio_x(c):
+    D2.vaso_planta(c, 90, GY, 30, cor="#6a5a3a", folha="#3a7a2a", folha2="#6ab04a", flor="#ff9ac0")
+    D2.cesta(c, 860, GY, 26, 16, conteudo=["#e8dcb0", "#6ab04a", "#e0b050"])
+    D2.item(c, "vaso", 905, GY, 2, cor="#3a7a5a"); D2.saco(c, 950, GY, 22, 24, cor="#e8dcb0")
+    D2.item(c, "caneca", 300, GY + 2, 1, cor="#e8e0d0"); D2.item(c, "vela", 740, GY + 2, 2)
+    D2.pedras_soltas(c, 220, GY + 8, 2, "#9aa890", 4)
+    D2.balde(c, 990, GY, 18, 16, cor="#8a6a3a", agua="#7fb8ff")
+    D2.flores_chao(c, 160, GY + 8, ("#ff9ac0", "#ffffff"), 4, seed=3)
+
+
+def m_chao_x(c):
+    D2.desgaste_piso(c, cor="#0e2a0e", k=0.25, seed=9, pedrinhas="#9aa890", n_pedras=8, rach="#2a4a2a")
+
+
+def m_frente_x(c):
+    D2.moldura_frente(c, "bambu", seed=6, cor="#102a14", cor2="#2a5a2a")
+
+
+t_fundo = D2.mais(t_fundo, t_fundo_x); t_meio = D2.mais(t_meio, t_meio_x, outline=True); t_chao = D2.mais(t_chao, t_chao_x); t_frente = D2.mais(t_frente, t_frente_x)
+l_fundo = D2.mais(l_fundo, l_fundo_x); l_meio = D2.mais(l_meio, l_meio_x, outline=True); l_chao = D2.mais(l_chao, l_chao_x); l_frente = D2.mais(l_frente, l_frente_x)
+c_fundo = D2.mais(c_fundo, c_fundo_x); c_meio = D2.mais(c_meio, c_meio_x, outline=True); c_chao = D2.mais(c_chao, c_chao_x); c_frente = D2.mais(c_frente, c_frente_x)
+m_fundo = D2.mais(m_fundo, m_fundo_x); m_meio = D2.mais(m_meio, m_meio_x, outline=True); m_chao = D2.mais(m_chao, m_chao_x); m_frente = D2.mais(m_frente, m_frente_x)
+
+
 AMBIENTES = {
     "trabalho": Amb(t_longe, t_fundo, t_chao, t_meio, t_frente, post="int", reserva=_DIA, luz=("#FFF0B0", "#1A3A1E"),
                     emissores=[emissor("BRILHO", 26, 0, 60, 1024, 370, "#FFF0A0", tam=1.4, periodo=6), _folha()],
@@ -207,3 +333,14 @@ AMBIENTES = {
                  vivos=[vivo("COLUNA", "MEIO", 520, 330, a=70, b=10, cor="#F0F0E0", n=5, alfa=0.18, seed=6, periodo=4.8),
                         vivo("FEIXE", "FUNDO", 300, 0, a=70, b=340, cor="#FFF8C0", n=1, alfa=0.25, seed=4)]),
 }
+
+
+# EXTRA_VIVOS (capricho): garante 3+ elementos vivos por ambiente
+for _k, _a in AMBIENTES.items():
+    _n = len(_a.vivos)
+    if _n < 3:
+        _a.vivos.append(vivo("SOBE", "MEIO", 0, 150, a=1024, b=230, cor="#D0FFB0", cor2="#FFFFFF", n=14, alfa=0.55, seed=31, periodo=9, plus=True))
+    if len(_a.vivos) < 3:
+        _a.vivos.append(vivo("PASSAROS", "LONGE", 0, 90, a=3.0, b=110, cor="#303040", n=3, alfa=1.0, seed=41))
+    if len(_a.vivos) < 3:
+        _a.vivos.append(vivo("FEIXE", "FUNDO", 380, 0, a=60, b=330, cor="#D0FFB0", n=1, alfa=0.2, seed=51))

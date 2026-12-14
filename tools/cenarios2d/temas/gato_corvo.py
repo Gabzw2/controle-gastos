@@ -151,7 +151,7 @@ def m_frente(c): _corvos_frente(c, 6)
 _NOITE = ("#10040C", "#4A1424")
 def _br(n=28): return emissor("BRILHO", n, 0, 60, 1024, 380, "#FF6A4A", tam=1.3, periodo=6)
 def _pas(): return vivo("PASSAROS", "LONGE", 0, 60, a=3.5, b=120, cor="#0A0306", n=6, seed=3)
-AMBIENTES = {
+_AMB_BASE = {
     "trabalho": Amb(t_longe, t_fundo, t_chao, t_meio, t_frente, post="ext", reserva=_NOITE, luz=("#FF7A5A", "#12060C"),
                     emissores=[_br(30), emissor("FOLHA", 8, 0, 0, 1024, 220, "#5A2A2A", "#8A3A2A", tam=1.8, periodo=10, frente=True)],
                     vivos=[_pas(), vivo("NUVENS", "LONGE", 0, 80, a=512, b=120, cor="#3A1020", n=3, alfa=0.6, seed=3, periodo=45)]),
@@ -164,4 +164,77 @@ AMBIENTES = {
     "comer": Amb(m_longe, m_fundo, m_chao, m_meio, m_frente, post="ext", reserva=_NOITE, luz=("#FF8A50", "#12060C"),
                  emissores=[_br(26), emissor("FAISCA", 6, 300, 280, 360, 340, "#FFB060", tam=1.2, periodo=3)],
                  vivos=[_pas(), vivo("COLUNA", "MEIO", 330, 320, a=80, b=18, cor="#F0F0F0", n=6, alfa=0.25, seed=6, periodo=4.5)]),
+}
+
+# ====== CAPRICHO (rodada 2)
+def X_t_fundo(c):
+    for x, y in ((60, 296), (330, 294), (520, 298), (700, 296)): _corvo(c, x, y, 1.0, 1 if x % 2 else -1)
+    for x in (240, 440): nobori(c, x, 130, 120)
+    c.L.glow(384, 330, 300, hx("#8a2a3a"), 0.12, ry=26)
+    luz_prop(c, 130, 200, 60, "#ff7a40", 0.3, glow=0.0); luz_prop(c, 640, 200, 60, "#ff7a40", 0.3, glow=0.0)
+def X_t_meio(c):
+    poco_pedra(c, 40, GY + 4, 22)
+    sacos(c, 620 + 60, GY + 4, 2, "#8a7a5a", 26, 30) if False else None
+    for x in (1000, 1018): higanbana(c, x, GY + 6, 38, n=2)
+    higanbana(c, 400 - 120, GY + 8, 36, n=2)
+    ofuda(c, 400, GY - 60) if False else None
+def X_t_chao(c):
+    rng = np.random.default_rng(3)
+    for _ in range(70):
+        x, y = rng.uniform(0, 1024), rng.uniform(YH + 30, 440)
+        c.L.fill(ell(x, y, 3, 1.4), hexa(("#8a2a2a", "#5a2a1a", "#a0402a")[int(rng.integers(0, 3))]))
+def X_t_frente(c): pass
+
+def X_l_fundo(c):
+    for x in (250, 380, 520): _corvo(c, x, 230 + (x % 40), 1.0, -1)
+    for x in range(40, 740, 80): higanbana(c, x + (x * 7) % 30, 346, 28, n=2)
+    c.L.glow(384, 340, 300, hx("#8a2a3a"), 0.14, ry=24)
+def X_l_meio(c):
+    for x in range(120, 300, 30): higanbana(c, x, GY + 8, 34, n=2)
+    for x in (560, 600, 640, 960, 1000): higanbana(c, x, GY + 8, 32, n=2)
+    lapide(c, 760, GY + 4, 34, 52) if False else None
+    ofuda(c, 100, GY - 70)
+    for x in (200, 700): c.L.paint(rect(x - 8, GY - 44, x + 8, GY + 4), hx("#4a3a44"), ld=(-0.7, -0.4), tones=3); c.L.fill(rect(x - 6, GY - 40, x + 6, GY - 38), hx("#2a1a20"))
+def X_l_chao(c):
+    rng = np.random.default_rng(4)
+    for _ in range(60):
+        x, y = rng.uniform(0, 1024), rng.uniform(YH + 40, 440); c.L.fill(ell(x, y, 3, 1.3), hexa(("#a02a2a", "#e03a3a", "#5a2a2a")[int(rng.integers(0, 3))]))
+def X_l_frente(c): pass
+
+def X_c_fundo(c):
+    katana_rack(c, 320, 90, 70) if False else None
+    for i, x in enumerate((20, 250, 420, 740)): ofuda(c, x + 10, 160 + (i % 2) * 10)
+    prateleira(c, 280, 250, 90, "pergaminhos", "#2a1810", seed=2); prateleira(c, 420, 250, 80, "xicaras", "#2a1810", seed=3)
+    for x, y in ((120, 70), (680, 60)): _corvo(c, x, y + 8, 1.0, 1)
+    luz_prop(c, 150, 190, 90, "#ff7a5a", 0.4, glow=0.0, solar=True); luz_prop(c, 610, 190, 90, "#ff7a5a", 0.4, glow=0.0, solar=True)
+def X_c_meio(c):
+    andon(c, 400, GY + 6, 60, "#2a1810", "#ffb890", 0.4); zabuton(c, 640, GY + 10, 34)
+    zabuton(c, 700, GY + 10, 34) if False else None
+    katana_rack(c, 920, GY - 60, 60) if False else None
+    c.L.paint(rect(980, GY - 32, 1018, GY + 4), hx("#3a2418"), ld=(-0.7, -0.4), tones=3)
+    for x in (990, 1005): higanbana(c, x, GY - 32, 26, n=1)
+def X_c_chao(c): pegadas_gato(c, 300, 640, 420, 8, "#2a2010", 90, 7)
+def X_c_frente(c): pass
+
+def X_m_fundo(c):
+    for x, y in ((60, 280), (300, 270), (690, 280)): _corvo(c, x, y, 1.0, -1)
+    for x in (30, 720): nobori(c, x, 150, 110)
+    guirlanda(c, 0, 768, 70, ("#ff6a3a", "#ffb060"), 16, 14, luz=True, seed=4)
+    c.L.glow(384, 330, 300, hx("#8a2a3a"), 0.12, ry=26)
+def X_m_meio(c):
+    sacos(c, 560, GY + 4, 2, "#8a7a5a", 26, 30) if False else None
+    for x in (400, 1000): higanbana(c, x, GY + 8, 34, n=2)
+    for x in (470, 480): garrafa_sake(c, x, GY + 4, 22, "#c8a060", "#a02a2a") if False else None
+def X_m_chao(c): pass
+def X_m_frente(c): pass
+
+AMBIENTES = {
+    "trabalho": mais(_AMB_BASE["trabalho"], longe=lambda c: lua_ext(c, 330, 150, "#ff6a5a", 0.5, 130), fundo=X_t_fundo, meio=X_t_meio, chao=X_t_chao,
+                     vivos=[vivo("SOBE", "MEIO", 0, 250, a=1024, b=150, cor="#FF6A4A", n=10, alfa=0.6, seed=3, periodo=8, plus=True)]),
+    "lazer": mais(_AMB_BASE["lazer"], longe=lambda c: lua_ext(c, 200, 120, "#ff6a5a", 0.5, 130), fundo=X_l_fundo, meio=X_l_meio, chao=X_l_chao,
+                  vivos=[vivo("SOBE", "MEIO", 0, 250, a=1024, b=150, cor="#FF6A4A", n=10, alfa=0.6, seed=4, periodo=8, plus=True)]),
+    "casa": mais(_AMB_BASE["casa"], fundo=X_c_fundo, meio=X_c_meio, chao=X_c_chao,
+                 vivos=[vivo("SOBE", "MEIO", 100, 100, a=800, b=260, cor="#FF9A5A", n=8, alfa=0.6, seed=5, periodo=9, plus=True)]),
+    "comer": mais(_AMB_BASE["comer"], longe=lambda c: lua_ext(c, 400, 130, "#ff6a5a", 0.45, 110), fundo=X_m_fundo, meio=X_m_meio,
+                  vivos=[vivo("SOBE", "MEIO", 0, 250, a=1024, b=150, cor="#FF6A4A", n=8, alfa=0.6, seed=6, periodo=8, plus=True)]),
 }

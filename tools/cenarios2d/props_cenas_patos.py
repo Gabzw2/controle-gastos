@@ -1336,3 +1336,1327 @@ def limusine(c, x, yb, w=230, cor="#14141c"):
     for dx in (-0.32, 0.32):
         P(c, ell(x + dx * w, yb - 8, 13, 13), "#0a0a10", ld=(-0.4, -0.9), tones=3); F(c, ell(x + dx * w, yb - 8, 6, 6), "#c8c8d0")
     F(c, ell(x + w * 0.46, yb - 24, 4, 3), "#ffe8a0"); F(c, rect(x - w / 2, yb - 12, x + w / 2, yb - 10), "#c8a050")
+
+
+# ================================================================================================ CAPRICHO (rodada 2)
+def _rng(seed):
+    return np.random.default_rng(abs(int(seed)) % (2 ** 31))
+
+
+def lambril(c, y0=262, y1=345, cor="#5a3a22", tipo="painel", topo=None, seed=1, passo=64):
+    """Barra de parede (lambri/azulejo/ripado) entre y0 e y1 com guarda-po no topo e rodape escuro."""
+    w = pix.W
+    P(c, rect(0, y0, w, y1), cor, ld=(0, -1), tones=3, grain=0.35, seed=seed)
+    if tipo == "painel":
+        for x in range(0, w, passo):
+            F(c, rect(x, y0 + 6, x + 1, y1 - 8), escuro(hexa(cor), 0.55))
+            P(c, rect(x + 6, y0 + 12, x + passo - 6, y1 - 14), claro(hexa(cor), 1.06), ld=(-0.4, -0.8), tones=3, grain=0.25, seed=x + seed)
+            F(c, rect(x + 6, y1 - 14, x + passo - 6, y1 - 13), escuro(hexa(cor), 0.5))
+    elif tipo == "ripado":
+        for x in range(0, w, 7):
+            F(c, rect(x, y0 + 4, x, y1 - 6), escuro(hexa(cor), 0.6))
+            F(c, rect(x + 1, y0 + 4, x + 1, y1 - 6), claro(hexa(cor), 1.12))
+    elif tipo == "azulejo":
+        for x in range(0, w, 16):
+            F(c, rect(x, y0, x, y1), escuro(hexa(cor), 0.78))
+        for y in range(int(y0), int(y1), 16):
+            F(c, rect(0, y, w, y), escuro(hexa(cor), 0.78))
+        r = _rng(seed)
+        for _ in range(26):
+            x = int(r.integers(0, w // 16)) * 16; y = y0 + int(r.integers(0, max(1, (y1 - y0) // 16))) * 16
+            F(c, rect(x + 3, y + 3, x + 12, y + 12), claro(hexa(cor), 1.2))
+    elif tipo == "tijolo":
+        for y in range(int(y0), int(y1), 10):
+            F(c, rect(0, y, w, y), escuro(hexa(cor), 0.6))
+            for x in range(((y // 10) % 2) * 12, w, 24):
+                F(c, rect(x, y, x, y + 10), escuro(hexa(cor), 0.6))
+    P(c, rect(0, y0 - 5, w, y0 + 1), topo or claro(hexa(cor), 1.35), ld=(0, -1), tones=3)
+    P(c, rect(0, y1 - 9, w, y1), escuro(hexa(cor), 0.6), ld=(0, -1), tones=3)
+    F(c, rect(0, y1 - 9, w, y1 - 9), claro(hexa(cor), 1.2))
+
+
+def friso_topo(c, y=0, h=16, cor="#3a2616", cor2="#c89a3a", dentes=True):
+    """Moldura de teto com dentilhao e fio de cor."""
+    P(c, rect(0, y, pix.W, y + h), cor, ld=(0, -1), tones=3, grain=0.2, seed=3)
+    F(c, rect(0, y + h - 3, pix.W, y + h - 2), cor2)
+    if dentes:
+        for x in range(0, pix.W, 12):
+            F(c, rect(x + 2, y + 3, x + 7, y + h - 6), claro(hexa(cor), 1.25))
+
+
+def friso_parede(c, y, cor="#c89a3a", cor2="#3a2616", tipo="greca", w=None):
+    """Faixa ornamental horizontal (greca / ondas / dentes / folhas)."""
+    w = w or pix.W
+    F(c, rect(0, y - 3, w, y + 7), cor2)
+    F(c, rect(0, y - 3, w, y - 3), cor)
+    F(c, rect(0, y + 7, w, y + 7), cor)
+    for x in range(4, w, 14):
+        if tipo == "greca":
+            F(c, line([(x, y + 4), (x, y), (x + 8, y), (x + 8, y + 4), (x + 4, y + 4), (x + 4, y + 2)], 1), cor)
+        elif tipo == "ondas":
+            F(c, ell(x, y + 2 + (x // 14 % 2), 5, 2), cor)
+        elif tipo == "dentes":
+            F(c, poly([(x, y - 1), (x + 6, y - 1), (x + 3, y + 5)]), cor)
+        else:
+            F(c, ell(x, y + 2, 4, 2), cor); F(c, rect(x - 6, y + 2, x + 6, y + 2), cor)
+
+
+def luz_janela(c, x, y, r=90, cor="#ffe8b0", forca=0.5, solar=False, prof=60, tremor=0.15):
+    """Luz viva de uma janela/lua/sol visivel + fonte para tingir o mascote."""
+    c.luz(x, y, r, hexa(cor), forca, "PULSO")
+    c.fonte(x, y, hexa(cor), min(1.0, forca * 1.1), r * 4.5, prof=prof, tremor=tremor, solar=solar)
+
+
+def poeira_feixe(c, pts, cor="#fff0c0", k=0.2):
+    """Raio de luz (feixe) assado; pts = poligono do feixe."""
+    c.L.shaft(pts, hexa(cor), k, 3)
+
+
+# ---- objetos miudos de historia ------------------------------------------------------------
+def miudeza(c, kind, x, yb, cor=None, s=1.0):
+    """Objeto pequeno apoiado em yb: caneca livro pilha_livros vaso garrafa frasco pote vela relogio caixa trofeu planta cranio
+    moeda papel chave lupa cachimbo xicara bule ovo penas martelo cartas dado."""
+    k = kind
+    if k == "caneca" or k == "xicara":
+        co = cor or "#e8e0d0"
+        P(c, rrect(x - 4 * s, yb - 7 * s, x + 4 * s, yb, 1), co, ld=(-0.5, -0.8), tones=3)
+        F(c, line([(x + 4 * s, yb - 5 * s), (x + 7 * s, yb - 4 * s), (x + 4 * s, yb - 2 * s)], 1), co)
+        F(c, rect(x - 3 * s, yb - 7 * s, x + 3 * s, yb - 6 * s), "#4a2a1a")
+    elif k == "livro" or k == "pilha_livros":
+        n = 3 if k == "pilha_livros" else 1
+        cs = [cor or "#a83a3a", "#3a5a8a", "#4a7a4a", "#c8a040"]
+        for i in range(n):
+            wv = (12 - i * 2) * s
+            P(c, rect(x - wv / 2, yb - (i + 1) * 4 * s, x + wv / 2, yb - i * 4 * s), cs[i % 4], ld=(0, -1), tones=3)
+            F(c, rect(x - wv / 2 + 1, yb - (i + 1) * 4 * s + 1, x + wv / 2 - 1, yb - (i + 1) * 4 * s + 1), "#f0e8d0")
+    elif k == "vaso":
+        co = cor or "#8a5a3a"
+        P(c, poly([(x - 6 * s, yb - 14 * s), (x + 6 * s, yb - 14 * s), (x + 8 * s, yb - 6 * s), (x + 4 * s, yb), (x - 4 * s, yb), (x - 8 * s, yb - 6 * s)]), co, ld=(-0.5, -0.8), tones=4)
+        F(c, rect(x - 7 * s, yb - 16 * s, x + 7 * s, yb - 14 * s), claro(hexa(co), 1.2))
+    elif k == "garrafa":
+        co = cor or "#3a7a4a"
+        P(c, rrect(x - 3 * s, yb - 12 * s, x + 3 * s, yb, 1), co, ld=(-0.6, -0.5), tones=3)
+        F(c, rect(x - 1 * s, yb - 18 * s, x + 1 * s, yb - 12 * s), co); F(c, rect(x - 1 * s, yb - 19 * s, x + 1 * s, yb - 18 * s), "#c8a050")
+        F(c, rect(x - 2 * s, yb - 8 * s, x + 2 * s, yb - 4 * s), "#e8e0c0")
+    elif k == "frasco":
+        co = cor or "#58e8a8"
+        P(c, ell(x, yb - 5 * s, 5 * s, 5 * s), co, ld=(-0.5, -0.8), tones=3)
+        F(c, rect(x - 2 * s, yb - 13 * s, x + 2 * s, yb - 8 * s), "#d8e8e8"); F(c, rect(x - 3 * s, yb - 14 * s, x + 3 * s, yb - 13 * s), "#8a5a3a")
+    elif k == "pote":
+        co = cor or "#c8a060"
+        P(c, rrect(x - 6 * s, yb - 8 * s, x + 6 * s, yb, 2), co, ld=(-0.5, -0.8), tones=3)
+        F(c, rect(x - 7 * s, yb - 10 * s, x + 7 * s, yb - 8 * s), claro(hexa(co), 1.25))
+    elif k == "vela":
+        F(c, rect(x - 2 * s, yb - 9 * s, x + 2 * s, yb), cor or "#f0e8d0")
+        F(c, ell(x, yb - 11 * s, 1.5 * s, 2.5 * s), "#ffd060")
+        c.L.glow(x, yb - 11 * s, 12 * s, hx("#ffcf70"), 0.5)
+        c.luz(x, yb - 11 * s, 22 * s, hx("#ffcf70"), 0.25, "CHAMA")
+    elif k == "relogio":
+        P(c, rrect(x - 6 * s, yb - 12 * s, x + 6 * s, yb, 2), cor or "#6a4428", ld=(-0.5, -0.8), tones=3)
+        F(c, ell(x, yb - 6 * s, 4 * s, 4 * s), "#f4ecd8"); F(c, line([(x, yb - 6 * s), (x, yb - 9 * s)], 1), "#2a1a10"); F(c, line([(x, yb - 6 * s), (x + 2 * s, yb - 5 * s)], 1), "#2a1a10")
+    elif k == "caixa":
+        co = cor or "#8a6038"
+        P(c, rect(x - 8 * s, yb - 9 * s, x + 8 * s, yb), co, ld=(-0.5, -0.8), tones=3, grain=0.3, seed=x)
+        F(c, rect(x - 8 * s, yb - 5 * s, x + 8 * s, yb - 5 * s), escuro(hexa(co), 0.6)); F(c, rect(x - 2 * s, yb - 6 * s, x + 2 * s, yb - 4 * s), "#c8a040")
+    elif k == "trofeu":
+        co = cor or "#e0b840"
+        P(c, poly([(x - 5 * s, yb - 14 * s), (x + 5 * s, yb - 14 * s), (x + 3 * s, yb - 7 * s), (x - 3 * s, yb - 7 * s)]), co, ld=(-0.5, -0.8), tones=3)
+        F(c, rect(x - 1 * s, yb - 7 * s, x + 1 * s, yb - 3 * s), co); F(c, rect(x - 5 * s, yb - 3 * s, x + 5 * s, yb), "#4a3022")
+        F(c, line([(x - 5 * s, yb - 13 * s), (x - 8 * s, yb - 10 * s), (x - 4 * s, yb - 8 * s)], 1), co); F(c, line([(x + 5 * s, yb - 13 * s), (x + 8 * s, yb - 10 * s), (x + 4 * s, yb - 8 * s)], 1), co)
+    elif k == "planta":
+        F(c, rrect(x - 5 * s, yb - 7 * s, x + 5 * s, yb, 1), cor or "#a8602a")
+        for dx, dy in ((-5, 10), (-2, 14), (2, 13), (5, 9)):
+            F(c, line([(x, yb - 7 * s), (x + dx * s, yb - (7 + dy) * s)], 1), "#3a8a3a")
+            F(c, ell(x + dx * s, yb - (7 + dy) * s, 2.5 * s, 3 * s), "#5ab85a")
+    elif k == "cranio":
+        F(c, ell(x, yb - 6 * s, 6 * s, 5 * s), cor or "#e8e0d0"); F(c, rect(x - 3 * s, yb - 3 * s, x + 3 * s, yb), cor or "#e8e0d0")
+        F(c, ell(x - 2.5 * s, yb - 6 * s, 1.6 * s, 1.8 * s), "#1a1a22"); F(c, ell(x + 2.5 * s, yb - 6 * s, 1.6 * s, 1.8 * s), "#1a1a22")
+    elif k == "moeda":
+        for i, dx in enumerate((-4, 0, 4)):
+            F(c, ell(x + dx * s, yb - 1.5 * s - (i % 2) * 2 * s, 3 * s, 1.6 * s), cor or "#e8c040")
+    elif k == "papel":
+        F(c, poly([(x - 8 * s, yb), (x + 8 * s, yb), (x + 6 * s, yb - 3 * s), (x - 6 * s, yb - 3 * s)]), cor or "#efe6cf")
+        F(c, rect(x - 4 * s, yb - 2 * s, x + 3 * s, yb - 2 * s), "#7a7a80")
+    elif k == "chave":
+        F(c, ell(x - 4 * s, yb - 2 * s, 2.5 * s, 2.5 * s), cor or "#d8b040"); F(c, line([(x - 2 * s, yb - 2 * s), (x + 7 * s, yb - 2 * s)], 1), cor or "#d8b040"); F(c, rect(x + 5 * s, yb - 2 * s, x + 6 * s, yb), cor or "#d8b040")
+    elif k == "lupa":
+        F(c, ell(x, yb - 8 * s, 5 * s, 5 * s) & ~ell(x, yb - 8 * s, 3.5 * s, 3.5 * s), "#8a6a30"); F(c, ell(x, yb - 8 * s, 3.5 * s, 3.5 * s), "#bfe0f0")
+        F(c, line([(x + 3 * s, yb - 5 * s), (x + 9 * s, yb)], 2), "#4a2a1a")
+    elif k == "cachimbo":
+        F(c, line([(x - 7 * s, yb - 3 * s), (x + 3 * s, yb - 3 * s)], 1), "#4a2a1a"); F(c, rrect(x + 2 * s, yb - 8 * s, x + 7 * s, yb - 2 * s, 1), "#6a3a1a")
+    elif k == "bule":
+        co = cor or "#4a6a8a"
+        P(c, ell(x, yb - 5 * s, 7 * s, 5 * s), co, ld=(-0.5, -0.8), tones=3); F(c, rect(x - 2 * s, yb - 11 * s, x + 2 * s, yb - 9 * s), co)
+        F(c, line([(x + 6 * s, yb - 6 * s), (x + 11 * s, yb - 9 * s)], 2), co)
+    elif k == "ovo":
+        F(c, ell(x, yb - 4 * s, 3 * s, 4 * s), cor or "#f0e8d0"); F(c, ell(x + 6 * s, yb - 3 * s, 3 * s, 3.5 * s), cor or "#e8d8b0")
+    elif k == "penas":
+        F(c, line([(x - 3 * s, yb), (x - 3 * s, yb - 12 * s)], 1), "#e8e0d0"); F(c, poly([(x - 3 * s, yb - 12 * s), (x + 3 * s, yb - 8 * s), (x - 1 * s, yb - 4 * s)]), cor or "#e8e0d0")
+    elif k == "martelo":
+        F(c, line([(x, yb), (x, yb - 12 * s)], 2), "#6a4a2c"); F(c, rect(x - 5 * s, yb - 15 * s, x + 5 * s, yb - 11 * s), "#8a8a96")
+    elif k == "cartas":
+        F(c, rect(x - 7 * s, yb - 2 * s, x + 2 * s, yb), "#f0e8d0"); F(c, poly([(x - 3 * s, yb - 2 * s), (x + 6 * s, yb - 3 * s), (x + 7 * s, yb - 1 * s), (x - 2 * s, yb)]), "#e8dcc0"); F(c, ell(x + 3 * s, yb - 2 * s, 1.5 * s, 1.5 * s), "#c83a3a")
+    elif k == "dado":
+        F(c, rect(x - 3 * s, yb - 6 * s, x + 3 * s, yb), "#f0e8d0"); F(c, ell(x, yb - 3 * s, 1, 1), "#1a1a22")
+
+
+def prateleira(c, x, y, w=90, itens=("livro", "vaso", "caneca"), cor="#5a3a22", seed=0, sombra=True):
+    """Prateleira de parede com objetos pequenos distribuidos."""
+    P(c, rect(x, y, x + w, y + 4), cor, ld=(0, -1), tones=3, grain=0.2, seed=x)
+    F(c, rect(x, y + 4, x + w, y + 5), escuro(hexa(cor), 0.5))
+    for bx in (x + 6, x + w - 10):
+        F(c, poly([(bx, y + 4), (bx + 4, y + 4), (bx, y + 12)]), escuro(hexa(cor), 0.8))
+    n = len(itens)
+    for i, it in enumerate(itens):
+        miudeza(c, it, x + (i + 0.5) * w / n, y, None)
+
+
+def quadro_grupo(c, x, y, cenas=("paisagem", "retrato", "abstrato"), cor="#d8b04a", esc=1.0):
+    """Tres a quatro quadros penduraveis em arranjo de galeria."""
+    layouts = [(0, 0, 38, 30), (46, 6, 30, 38), (14, 40, 28, 22), (50, 50, 24, 18)]
+    for (dx, dy, ww, hh), cena in zip(layouts, cenas):
+        quadro_moldura(c, x + dx * esc, y + dy * esc, x + (dx + ww) * esc, y + (dy + hh) * esc, cena, cor)
+
+
+def planta_vaso(c, x, yb, h=60, tipo="samambaia", vaso="#a8602a", folha="#3a8a3a", folha2="#5ab85a"):
+    """Planta de interior em vaso (samambaia/palmeira/cacto/bonsai/girassol)."""
+    P(c, poly([(x - 11, yb - 20), (x + 11, yb - 20), (x + 8, yb), (x - 8, yb)]), vaso, ld=(-0.5, -0.8), tones=4, grain=0.2, seed=x)
+    F(c, rect(x - 12, yb - 23, x + 12, yb - 19), claro(hexa(vaso), 1.2))
+    base = yb - 22
+    r = _rng(x)
+    if tipo == "samambaia":
+        for k in range(9):
+            a = -2.6 + k * 0.33
+            ex = x + math.cos(a) * h * 0.55; ey = base + math.sin(a) * h * 0.75
+            F(c, line([(x, base), ((x + ex) / 2, (base + ey) / 2 - 6), (ex, ey)], 2), folha)
+            for t in np.linspace(0.3, 0.95, 6):
+                px = x + (ex - x) * t; py = base + (ey - base) * t - 6 * math.sin(t * math.pi)
+                F(c, ell(px, py, 3, 1.6), folha2 if k % 2 else folha)
+    elif tipo == "palmeira":
+        F(c, line([(x, base), (x + 2, base - h * 0.7)], 3), "#6a4a2a")
+        for k in range(7):
+            a = -2.9 + k * 0.45
+            ex = x + 2 + math.cos(a) * h * 0.45; ey = base - h * 0.7 + math.sin(a) * h * 0.3 + 6
+            P(c, poly([(x + 2, base - h * 0.72), ((x + 2 + ex) / 2, (base - h * 0.78 + ey) / 2 - 6), (ex, ey), ((x + 2 + ex) / 2, (base - h * 0.78 + ey) / 2 + 2)]), folha if k % 2 else folha2, ld=(-0.3, -0.8), tones=3)
+    elif tipo == "cacto":
+        P(c, rrect(x - 5, base - h * 0.8, x + 5, base, 4), folha, ld=(-0.7, -0.4), tones=4)
+        P(c, rrect(x - 14, base - h * 0.5, x - 8, base - h * 0.2, 3), folha, ld=(-0.7, -0.4), tones=3); F(c, rect(x - 14, base - h * 0.25, x - 4, base - h * 0.2), folha)
+        P(c, rrect(x + 8, base - h * 0.62, x + 14, base - h * 0.3, 3), folha, ld=(-0.7, -0.4), tones=3); F(c, rect(x + 4, base - h * 0.35, x + 14, base - h * 0.3), folha)
+        F(c, ell(x, base - h * 0.8, 2, 2), "#e86a9a")
+    elif tipo == "bonsai":
+        F(c, line([(x, base), (x - 3, base - h * 0.4), (x + 5, base - h * 0.6)], 3), "#4a3022")
+        for dx, dy, rx in ((-12, 0.5, 14), (10, 0.68, 13), (-2, 0.85, 12)):
+            P(c, ell(x + dx, base - h * dy, rx, 8), folha, ld=(-0.4, -0.9), tones=4, grain=0.4, seed=x + dx)
+    elif tipo == "girassol":
+        for dx in (-9, 0, 9):
+            F(c, line([(x + dx * 0.4, base), (x + dx, base - h * 0.8)], 2), "#3a7a2a")
+            for k in range(8):
+                a = k * math.pi / 4
+                F(c, ell(x + dx + math.cos(a) * 6, base - h * 0.8 + math.sin(a) * 6, 3, 2), "#f0c030")
+            F(c, ell(x + dx, base - h * 0.8, 4, 4), "#6a3a1a")
+
+
+def tapete_tema(c, y0, y1, x0, x1, tipo="persa", cor="#7a1e2a", cor2="#e0b840", cor3="#2a1018", franjas=None):
+    """Tapete/esteira com motivo do tema (substitui a faixa de losangos): persa oval trancado xadrez listras ondas pele folhas."""
+    L = c.L
+    cy = (y0 + y1) / 2
+    r = _rng(x0 + y0)
+    if tipo == "oval":
+        for k, co in enumerate((cor3, cor, cor2, cor, cor2, cor)):
+            sh = k * 0.11
+            P(c, ell((x0 + x1) / 2, cy, (x1 - x0) / 2 * (1 - sh), (y1 - y0) / 2 * (1 - sh)), co, ld=(0, -1), tones=3, grain=0.3, seed=k + x0)
+        for x in range(int(x0 + 20), int(x1 - 20), 9):
+            F(c, line([(x, cy - 2), (x + 4, cy + 2)], 1), cor3)
+        return
+    P(c, rect(x0, y0, x1, y1), cor, ld=(0, -1), tones=3, grain=0.3, seed=x0)
+    F(c, rect(x0, y0, x1, y0 + 2), cor2); F(c, rect(x0, y1 - 2, x1, y1), cor2)
+    F(c, rect(x0 + 5, y0 + 5, x1 - 5, y0 + 6), cor3); F(c, rect(x0 + 5, y1 - 6, x1 - 5, y1 - 5), cor3)
+    F(c, rect(x0, y0, x0 + 2, y1), cor2); F(c, rect(x1 - 2, y0, x1, y1), cor2)
+    if tipo == "persa":
+        mx = (x0 + x1) / 2
+        F(c, ell(mx, cy, (x1 - x0) * 0.2, (y1 - y0) * 0.36), cor3)
+        F(c, ell(mx, cy, (x1 - x0) * 0.17, (y1 - y0) * 0.3), cor2)
+        F(c, ell(mx, cy, (x1 - x0) * 0.13, (y1 - y0) * 0.22), cor)
+        F(c, poly([(mx, cy - (y1 - y0) * 0.2), (mx + 12, cy), (mx, cy + (y1 - y0) * 0.2), (mx - 12, cy)]), cor2)
+        for sx in (-1, 1):
+            for xx in range(int(x0 + 16), int((x1 - x0) * 0.28 + x0), 18):
+                xp = xx if sx < 0 else x1 - (xx - x0)
+                F(c, ell(xp, cy, 3, 3), cor2); F(c, ell(xp, cy - 14, 2, 2), cor3); F(c, ell(xp, cy + 14, 2, 2), cor3)
+        for xx in range(int(x0 + 10), int(x1 - 10), 20):
+            F(c, ell(xx, y0 + 12, 2, 2), cor2); F(c, ell(xx, y1 - 12, 2, 2), cor2)
+    elif tipo == "xadrez":
+        for xx in range(int(x0 + 6), int(x1 - 6), 14):
+            F(c, rect(xx, y0 + 7, xx + 4, y1 - 7), escuro(hexa(cor), 0.75))
+        for yy in range(int(y0 + 10), int(y1 - 8), 14):
+            F(c, rect(x0 + 6, yy, x1 - 6, yy + 3), claro(hexa(cor), 1.25))
+        F(c, rect(x0 + 6, cy - 1, x1 - 6, cy + 1), cor2)
+    elif tipo == "listras":
+        for k, yy in enumerate(np.linspace(y0 + 8, y1 - 8, 5)):
+            F(c, rect(x0 + 4, yy, x1 - 4, yy + 3), cor2 if k % 2 == 0 else cor3)
+    elif tipo == "ondas":
+        for k in range(3):
+            pts = [(x, cy + (k - 1) * 12 + 4 * math.sin(x / 14 + k)) for x in range(int(x0 + 6), int(x1 - 6), 4)]
+            F(c, line(pts, 2), cor2 if k != 1 else cor3)
+    elif tipo == "pele":
+        F(c, ell((x0 + x1) / 2, cy, (x1 - x0) * 0.46, (y1 - y0) * 0.42), claro(hexa(cor), 0.9))
+        for _ in range(16):
+            F(c, ell(r.uniform(x0 + 20, x1 - 20), r.uniform(y0 + 10, y1 - 10), r.uniform(4, 9), r.uniform(2, 5)), cor3)
+    elif tipo == "folhas":
+        for _ in range(26):
+            px, py = r.uniform(x0 + 10, x1 - 10), r.uniform(y0 + 8, y1 - 8)
+            F(c, ell(px, py, 5, 2.5), cor2 if r.random() < 0.5 else cor3)
+            F(c, line([(px - 5, py), (px + 5, py)], 1), cor3)
+    elif tipo == "mapa":
+        F(c, rect(x0 + 8, y0 + 8, x1 - 8, y1 - 8), claro(hexa(cor), 1.1))
+        pts = [(x0 + 30, cy)] + [(x, cy + r.uniform(-8, 8)) for x in range(int(x0 + 50), int(x1 - 30), 24)]
+        F(c, line(pts, 1), cor3)
+        for p in pts[1::2]:
+            F(c, ell(p[0], p[1], 2, 2), cor2)
+    if franjas:
+        for x in range(int(x0), int(x1), 4):
+            F(c, rect(x, y0 - 4, x, y0 - 1), hexa(franjas)); F(c, rect(x, y1 + 1, x, y1 + 4), hexa(franjas))
+
+
+def desgaste_piso(c, cor_sujo="#10080a", k=0.28, seed=1, y0=None, rodape=None):
+    """Manchas de uso, riscos e pregos no piso (aplicar no fim da camada chao) + sombra no pe da parede."""
+    y0 = y0 or YH
+    r = _rng(seed)
+    nz = noise(seed + 33, 14, 3)
+    m = rect(0, y0, pix.W, pix.H)
+    kk = np.clip((nz - 0.52) * 3.2, 0, 1) * k
+    c.L.shade_add(m, hexa(cor_sujo), kk)
+    for _ in range(46):
+        x = r.uniform(0, pix.W); y = r.uniform(y0 + 6, 440); ln = r.uniform(6, 26)
+        c.L.shade_add(line([(x, y), (x + ln, y + r.uniform(-1.5, 1.5))], 1) & m, hexa(cor_sujo), 0.4)
+    for _ in range(40):
+        x = r.uniform(0, pix.W); y = r.uniform(y0 + 10, 440)
+        c.L.fill(rect(x, y, x + 1, y + 1) & m, hexa("#d8c8a0"))
+    top = np.clip(1 - (pix.YY - y0) / 14, 0, 1) * 0.45
+    c.L.shade_add(m, hexa(cor_sujo), top)
+
+
+def chao_detalhes(c, tipo="grama", seed=1, y0=None, cor=None, n=1.0, cor2=None):
+    """Pontinhos de vida no terreno (camada chao): flores/tufos, conchas/areia, pedrinhas, rachaduras de asfalto, folhas secas."""
+    y0 = (y0 or YH) + 8
+    r = _rng(seed)
+    m = rect(0, y0, pix.W, pix.H)
+    if tipo == "grama":
+        cs = [hexa(cor or "#f8e860"), hexa(cor2 or "#f8f8f8"), hx("#e87a9a"), hx("#a88af0")]
+        for _ in range(int(70 * n)):
+            x = r.uniform(0, pix.W); y = r.uniform(y0, 444)
+            F(c, line([(x, y), (x, y - 4)], 1), "#2a6a2a"); F(c, ell(x, y - 5, 1.6, 1.6), cs[int(r.integers(0, 4))])
+        for _ in range(int(90 * n)):
+            x = r.uniform(0, pix.W); y = r.uniform(y0, 446)
+            F(c, line([(x, y), (x - 1, y - 4), (x + 2, y - 6)], 1), "#3a8a3a")
+    elif tipo == "areia":
+        for _ in range(int(40 * n)):
+            x = r.uniform(0, pix.W); y = r.uniform(y0, 444)
+            c.L.shade_add(line([(x, y), (x + r.uniform(10, 30), y + r.uniform(-1, 1))], 1), (150, 110, 60), 0.3)
+        for _ in range(int(30 * n)):
+            x = r.uniform(0, pix.W); y = r.uniform(y0, 444)
+            F(c, ell(x, y, 2.4, 1.6), r.choice(["#f0d8d0", "#e8b8a8", "#f4ecd8"])); 
+        for _ in range(int(22 * n)):
+            x = r.uniform(0, pix.W); y = r.uniform(y0, 444)
+            F(c, ell(x, y, r.uniform(2, 4), 1.6), "#9a8a70")
+    elif tipo == "terra":
+        for _ in range(int(60 * n)):
+            x = r.uniform(0, pix.W); y = r.uniform(y0, 444)
+            F(c, ell(x, y, r.uniform(1.5, 4), 1.3), r.choice(["#6a5238", "#8a7050", "#4a3a2a"]))
+        for _ in range(int(14 * n)):
+            x = r.uniform(0, pix.W); y = r.uniform(y0, 440)
+            F(c, line([(x, y), (x + r.uniform(-8, 8), y - 4), (x + r.uniform(-10, 10), y - 6)], 1), "#6a7a3a")
+    elif tipo == "asfalto":
+        for _ in range(int(14 * n)):
+            x = r.uniform(0, pix.W); y = r.uniform(y0, 440)
+            pts = [(x, y)]
+            for _k in range(5):
+                pts.append((pts[-1][0] + r.uniform(-8, 12), pts[-1][1] + r.uniform(-3, 5)))
+            c.L.shade_add(line(pts, 1), (0, 0, 0), 0.7)
+        for _ in range(int(30 * n)):
+            x = r.uniform(0, pix.W); y = r.uniform(y0, 444)
+            F(c, ell(x, y, r.uniform(2, 3), 1.3), r.choice(["#5a5a66", "#3a3a44", "#7a7a86"]))
+    elif tipo == "folhas":
+        cs = [hexa(cor or "#c8602a"), hexa(cor2 or "#e0a030"), hx("#8a3a1a")]
+        for _ in range(int(60 * n)):
+            x = r.uniform(0, pix.W); y = r.uniform(y0, 444)
+            F(c, ell(x, y, 3, 1.5), cs[int(r.integers(0, 3))])
+    elif tipo == "neve":
+        for _ in range(int(50 * n)):
+            x = r.uniform(0, pix.W); y = r.uniform(y0, 444)
+            F(c, ell(x, y, r.uniform(2, 5), 1.4), "#f0f4ff")
+
+
+def sombra_chao(c, itens, k=0.45):
+    """Sombras elipticas sob objetos ((x, yb, largura)...), na camada chao."""
+    for x, yb, w in itens:
+        c.L.shade_add(ell(x, yb + 1, w * 0.6, max(2, w * 0.09)) & rect(0, YH, pix.W, pix.H), (0, 0, 0), k)
+
+
+# ---- molduras de frente ---------------------------------------------------------------------
+def frente_cortina(c, cor="#8a1e2a", cor2="#c89a3a", w=120):
+    """Cortinas laterais com franzido (so nas bordas)."""
+    W = pix.W
+    for lado in (0, 1):
+        pts_o = []
+        for k in range(0, 21):
+            yy = k * 17
+            wid = w * (1 - 0.55 * (k / 20) ** 1.6) + 6 * math.sin(k * 1.3)
+            pts_o.append(wid)
+        poly_pts = [(0, 0)] + [(pts_o[k], k * 17) for k in range(21)] + [(0, 340)]
+        if lado:
+            poly_pts = [(W - x, y) for x, y in poly_pts]
+        P(c, poly(poly_pts), cor, ld=(-0.8, 0) if not lado else (0.8, 0), tones=4, grain=0.1, seed=lado)
+        for fx in np.linspace(8, w * 0.8, 6):
+            xx = fx if not lado else W - fx
+            c.L.shade_add(rect(xx, 0, xx, 330), (0, 0, 0), 0.22)
+        F(c, rect(0, 0, W, 8), escuro(hexa(cor), 0.5))
+        gx = 40 if not lado else W - 40
+        F(c, ell(gx, 250, 7, 5), hexa(cor2)); F(c, line([(gx, 250), (gx + (6 if not lado else -6), 330)], 3), hexa(cor2))
+
+
+def frente_folhas(c, cor="#1e4a2a", cor2="#2e6a3a", seed=1, alto=True, baixo=True, lados=True):
+    """Folhagem escura e borrada nos cantos (nao cobre o centro)."""
+    r = _rng(seed)
+    W = pix.W
+    spots = []
+    if alto:
+        spots += [(r.uniform(0, 180), r.uniform(0, 40)) for _ in range(8)] + [(r.uniform(W - 180, W), r.uniform(0, 40)) for _ in range(8)]
+    if lados:
+        spots += [(r.uniform(0, 70), r.uniform(60, 330)) for _ in range(7)] + [(r.uniform(W - 70, W), r.uniform(60, 330)) for _ in range(7)]
+    if baixo:
+        spots += [(r.uniform(0, 200), r.uniform(425, 460)) for _ in range(6)] + [(r.uniform(W - 200, W), r.uniform(425, 460)) for _ in range(6)]
+    for x, y in spots:
+        P(c, ell(x, y, r.uniform(26, 52), r.uniform(14, 26)), cor if r.random() < 0.6 else cor2, ld=(0, -1), tones=3, grain=0.4, seed=int(x))
+
+
+def frente_pilares(c, cor="#2a1a10", w=24, topo=True):
+    for x in (w, pix.W - w):
+        P(c, rect(x - w / 2, 0, x + w / 2, 448), cor, ld=(-1, 0), tones=3, grain=0.3, seed=int(x))
+    if topo:
+        P(c, rect(0, 0, pix.W, 12), escuro(hexa(cor), 0.7), ld=(0, -1), tones=3)
+
+
+def frente_galhos(c, cor="#241810", seed=1, folha="#3a2a1a", n=3):
+    """Galhos que entram pelos cantos superiores."""
+    r = _rng(seed)
+    W = pix.W
+    for lado in (0, 1):
+        for k in range(n):
+            x0 = 0 if not lado else W
+            y0 = r.uniform(0, 80)
+            sg = 1 if not lado else -1
+            pts = [(x0, y0)]
+            for _ in range(5):
+                pts.append((pts[-1][0] + sg * r.uniform(24, 46), pts[-1][1] + r.uniform(-6, 18)))
+            F(c, line(pts, int(7 - k * 2)), hexa(cor))
+            for p in pts[2:]:
+                P(c, ell(p[0], p[1] + 6, 14, 8), folha, ld=(0, -1), tones=3, grain=0.3, seed=int(p[0]))
+
+
+def frente_particulas_luz(c, n=18, cor="#ffe8b0", seed=1, ymin=30, ymax=440, k=(0.1, 0.22)):
+    r = _rng(seed)
+    for _ in range(n):
+        c.L.glow(r.uniform(0, pix.W), r.uniform(ymin, ymax), r.uniform(3, 6), hexa(cor), r.uniform(*k))
+
+
+def canto_teia(c, x, y, lado=1, tam=40, cor="#c8c8d0"):
+    for k in range(5):
+        a = k * math.pi / 8
+        F(c, line([(x, y), (x + lado * math.sin(a) * tam, y + math.cos(a) * tam)], 1), hexa(cor))
+    for rr in (0.3, 0.55, 0.8):
+        pts = [(x + lado * math.sin(k * math.pi / 8) * tam * rr, y + math.cos(k * math.pi / 8) * tam * rr) for k in range(5)]
+        F(c, line(pts, 1), hexa(cor))
+
+
+def janela_vidraca(c, x0, y0, x1, y1, moldura="#3a2616", div=2, peitoril="#4a3022"):
+    """Janela com caixilho (sem furar): use depois de pintar a vista na camada de tras via cut; aqui so moldura e divisorias."""
+    for yy in (y0, y1):
+        F(c, rect(x0 - 4, yy - 2, x1 + 4, yy + 2), moldura)
+    for xx in (x0, x1):
+        F(c, rect(xx - 2, y0, xx + 2, y1), moldura)
+    for k in range(1, div + 1):
+        F(c, rect(x0 + (x1 - x0) * k / (div + 1) - 1, y0, x0 + (x1 - x0) * k / (div + 1) + 1, y1), moldura)
+    F(c, rect(x0, (y0 + y1) / 2 - 1, x1, (y0 + y1) / 2 + 1), moldura)
+    P(c, rect(x0 - 8, y1 + 1, x1 + 8, y1 + 6), peitoril, ld=(0, -1), tones=3)
+
+
+# ================================================================================================ ESPADACHIM (capricho)
+def piso_tatame2(c, base="#b8b878", borda="#1e2a1c", seed=3, haze=None, luz_x=None):
+    """Tatame de verdade: palha trançada em linhas finas, faixa de pano escuro nas bordas longas, juntas em T e leve brilho."""
+    rp = np.array(pix.ramp(hexa(base), 5), np.float32)
+    nrows = 4
+    ys = [YH + (pix.H - YH) * (k / nrows) ** 1.35 for k in range(nrows + 1)]
+    nz = noise(seed, 4, 2)
+    nz2 = noise(seed + 5, 3, 2)
+    for k in range(nrows):
+        ya, yb = int(round(ys[k])), int(round(ys[k + 1]))
+        if yb <= ya:
+            continue
+        hh = yb - ya
+        tw = max(200.0, hh * 6.5)
+        off = ((k % 2) * tw * 0.5 + seed * 17) % tw
+        X = pix.XX[ya:yb]; Y = pix.YY[ya:yb]
+        tid = np.floor((X + off) / tw).astype(int)
+        fx = ((X + off) % tw) / tw
+        fy = (Y - ya) / max(1, hh)
+        hv = (np.sin(tid * 91.3 + k * 17.7 + seed) * 43758.5453) % 1.0
+        weave = (np.floor((Y - ya) / 1.0) % 2) * 0.55 + (np.floor((X + tid * 7) / 5.0) % 2) * 0.06 + (np.floor((Y - ya + tid * 3) / 4.0) % 3 == 0) * 0.25
+        tone = 2.1 + hv * 0.45 + (nz[ya:yb] - 0.5) * 0.7 + weave - fy * 0.2
+        idx = np.clip(np.floor(tone + (pix.BAYER[ya:yb] - 0.5) * 0.7), 0, 4).astype(int)
+        img = rp[idx]
+        edge_h = max(1.5, hh * 0.05)
+        band = ((Y - ya) < edge_h) | ((Y - ya) > hh - edge_h)
+        bcol = np.array(hexa(borda), np.float32)
+        img[band] = bcol * (0.9 + 0.2 * nz2[ya:yb][band][:, None])
+        thin = ((Y - ya) < edge_h + 1) & ((Y - ya) >= edge_h)
+        img[thin] = img[thin] * 0.7 + np.array(hexa(base), np.float32) * 0.5
+        jn = (np.minimum(fx, 1 - fx) < 0.9 / tw)
+        img[jn] = bcol * 1.2
+        c.L.rgb[ya:yb] = img; c.L.a[ya:yb] = 255; c.L.solid[ya:yb] = True
+    if haze:
+        col, kk, dep = haze
+        d = np.clip(1 - (pix.YY - YH) / dep, 0, 1) ** 1.4
+        k3 = (d * kk)[..., None]
+        m = rect(0, YH, pix.W, pix.H)
+        c.L.rgb = np.where(m[..., None], c.L.rgb * (1 - k3) + np.array(hexa(col), np.float32) * k3, c.L.rgb)
+
+
+def taiko(c, x, yb, r=26, cor="#7a3a22", pele="#e8d8b0", aro="#c83a3a"):
+    for dx in (-r * 0.8, r * 0.8):
+        F(c, poly([(x + dx - 3, yb), (x + dx * 0.9, yb - r * 0.9), (x + dx * 0.9 + 4, yb - r * 0.9), (x + dx + 5, yb)]), "#2a1a10")
+    P(c, ell(x, yb - r * 1.15, r * 0.9, r), cor, ld=(-0.6, -0.5), tones=4, grain=0.3, seed=x)
+    P(c, ell(x - r * 0.35, yb - r * 1.15, r * 0.45, r * 0.9), pele, ld=(-0.4, -0.8), tones=3, grain=0.3, seed=x + 1)
+    F(c, ell(x - r * 0.35, yb - r * 1.15, r * 0.14, r * 0.28), aro)
+    for k in range(6):
+        F(c, ell(x + r * 0.15 + (k % 2) * 4, yb - r * 1.9 + k * r * 0.28, 1.3, 1.3), "#c8a040")
+    F(c, line([(x + r * 0.7, yb - r * 0.4), (x + r * 1.1, yb - r * 1.2)], 2), "#d8c8a0"); F(c, line([(x + r * 0.5, yb - r * 0.4), (x + r * 0.9, yb - r * 1.15)], 2), "#d8c8a0")
+
+
+def barril_bokken(c, x, yb, h=44, n=6, cor="#6a4a2a"):
+    P(c, poly([(x - 14, yb), (x - 12, yb - h * 0.55), (x + 12, yb - h * 0.55), (x + 14, yb)]), "#5a3a22", ld=(-0.7, -0.4), tones=4, grain=0.3, seed=x)
+    for k in range(n):
+        a = -0.45 + k * 0.18
+        F(c, line([(x + k * 4 - 10, yb - h * 0.5), (x + k * 4 - 10 + math.sin(a) * h * 0.6, yb - h * 0.5 - math.cos(a) * h * 0.75)], 3), claro(hexa(cor), 1.0 + 0.08 * (k % 3)))
+    F(c, rect(x - 13, yb - h * 0.3, x + 13, yb - h * 0.3 + 2), "#2a1a10")
+
+
+def enso(c, x, y, r=42, cor="#1a1a22", papel=None):
+    """Circulo de tinta (ensō) pintado em parede."""
+    if papel:
+        F(c, ell(x, y, r * 1.35, r * 1.35), papel)
+    pts = [(x + math.cos(a) * r, y + math.sin(a) * r * 0.98) for a in np.linspace(0.5, 6.1, 40)]
+    F(c, line(pts, 5), hexa(cor))
+    F(c, line(pts[:12], 3), hexa(cor))
+    F(c, rect(x + r * 0.9, y - r * 1.2, x + r * 0.9 + 7, y - r * 1.2 + 9), "#c83a3a")
+
+
+def bokken_parede(c, x, y, n=2, cor="#b88a50"):
+    for k in range(n):
+        yy = y + k * 22
+        P(c, rect(x - 4, yy + 4, x + 70, yy + 8), "#3a2616", ld=(0, -1), tones=3)
+        F(c, line([(x + 2, yy + 1), (x + 64, yy - 3)], 4), hexa(cor)); F(c, line([(x + 2, yy + 1), (x + 64, yy - 3)], 1), claro(hexa(cor), 1.3))
+        F(c, rect(x - 2, yy - 2, x + 14, yy + 3), "#2a1a10"); F(c, ell(x + 15, yy, 3, 4), "#c89a3a")
+
+
+def hibachi(c, x, yb, cor="#3a2a22", chaleira=True):
+    P(c, rrect(x - 17, yb - 18, x + 17, yb, 3), cor, ld=(-0.5, -0.8), tones=4, grain=0.3, seed=x)
+    F(c, ell(x, yb - 18, 15, 4), "#1a1010"); F(c, ell(x, yb - 17, 11, 2.5), "#ff7a2a")
+    c.L.glow(x, yb - 18, 26, hx("#ff8a3a"), 0.6, ry=14)
+    c.luz(x, yb - 16, 36, hx("#ff8a3a"), 0.4, "BRASA")
+    c.fonte(x, yb - 16, hx("#ff8a3a"), 0.4, 200, prof=26, tremor=0.5)
+    if chaleira:
+        P(c, ell(x, yb - 27, 11, 9), "#2a2a32", ld=(-0.6, -0.8), tones=3); F(c, rect(x - 3, yb - 38, x + 3, yb - 34), "#2a2a32")
+        F(c, line([(x + 9, yb - 28), (x + 17, yb - 34)], 2), "#2a2a32"); F(c, line([(x - 10, yb - 32), (x, yb - 42), (x + 10, yb - 32)], 1), "#6a6a72")
+
+
+def sudare(c, x0, x1, y0, y1, cor="#b89a58", fita="#8a2a2a", descida=1.0):
+    """Persiana de bambu enrolada ate y0+..: ripas verticais."""
+    for x in range(int(x0), int(x1), 3):
+        F(c, rect(x, y0, x + 1, y0 + (y1 - y0) * descida), cor if (x // 3) % 2 else escuro(hexa(cor), 0.85))
+    F(c, rect(x0, y0, x1, y0 + 5), fita); F(c, rect(x0, y0 + (y1 - y0) * descida - 2, x1, y0 + (y1 - y0) * descida), escuro(hexa(cor), 0.6))
+    F(c, rect(x0 + (x1 - x0) * 0.33, y0, x0 + (x1 - x0) * 0.33 + 1, y0 + (y1 - y0) * descida), fita)
+    F(c, rect(x0 + (x1 - x0) * 0.66, y0, x0 + (x1 - x0) * 0.66 + 1, y0 + (y1 - y0) * descida), fita)
+
+
+def noren(c, x, y, w=70, h=40, cor="#2a3a6a", cor2="#e8e0d0"):
+    F(c, rect(x - 2, y - 4, x + w + 2, y), "#3a2616")
+    n = 3
+    for k in range(n):
+        xa = x + k * w / n
+        P(c, rect(xa + 1, y, xa + w / n - 1, y + h), cor, ld=(0, -1), tones=3, grain=0.2, seed=int(xa))
+        F(c, rect(xa + w / n * 0.35, y + h * 0.25, xa + w / n * 0.65, y + h * 0.7), cor2)
+        F(c, rect(xa + w / n * 0.45, y + h * 0.35, xa + w / n * 0.55, y + h * 0.6), cor)
+
+
+def tokonoma(c, x, y0, y1, w=110, cor="#3a2616", fundo_="#c8b080"):
+    """Nicho japones com pergaminho e ikebana."""
+    P(c, rect(x - 6, y0 - 6, x + w + 6, y1), cor, ld=(0, -1), tones=3, grain=0.2, seed=x)
+    P(c, rect(x, y0, x + w, y1 - 14), fundo_, ld=(0, -1), tones=3, grain=0.4, seed=x + 3)
+    P(c, rect(x - 4, y1 - 14, x + w + 4, y1 - 8), "#6a4428", ld=(0, -1), tones=3)
+    kakejiku(c, x + 14, y0 + 8, 30, 66)
+    # ikebana
+    F(c, rrect(x + w * 0.62, y1 - 30, x + w * 0.62 + 16, y1 - 14, 3), "#3a5a8a")
+    for dx, dy in ((8, 36), (4, 28), (14, 30), (9, 22)):
+        F(c, line([(x + w * 0.62 + 8, y1 - 30), (x + w * 0.62 + dy * 0.0 + dx, y1 - 30 - dy)], 1), "#4a7a3a")
+    F(c, ell(x + w * 0.62 + 4, y1 - 56, 4, 4), "#e86a9a"); F(c, ell(x + w * 0.62 + 14, y1 - 52, 3, 3), "#f0c0d0")
+
+
+def fusuma(c, x0, y0, x1, y1, cor="#e8dcc0", moldura="#3a2616", motivo="pinheiro", cor2="#4a7a4a"):
+    """Porta de correr de papel pintado."""
+    P(c, rect(x0, y0, x1, y1), cor, ld=(0, -1), tones=3, grain=0.25, seed=x0)
+    for xx in (x0, (x0 + x1) / 2, x1):
+        F(c, rect(xx - 2, y0, xx + 1, y1), moldura)
+    for yy in (y0, y1):
+        F(c, rect(x0 - 2, yy - 2, x1 + 2, yy + 2), moldura)
+    cx = (x0 + x1) / 2
+    if motivo == "pinheiro":
+        F(c, line([(x0 + 20, y1 - 6), (x0 + 24, y0 + 40), (x0 + 40, y0 + 22)], 3), "#3a2a1a")
+        for dx, dy in ((30, 24), (44, 18), (22, 44), (36, 40)):
+            F(c, ell(x0 + dx, y0 + dy, 11, 4), cor2)
+        F(c, ell(x1 - 30, y0 + 26, 9, 9), "#d8b0a0")
+    else:
+        F(c, line([(x0 + 10, y1 - 20), (cx, y0 + 40), (x1 - 10, y1 - 30)], 2), cor2)
+        F(c, ell(cx + 20, y0 + 30, 6, 6), "#c83a3a")
+
+
+def poco_pedra(c, x, yb, r=26, cor="#8a8a7a"):
+    P(c, ell(x, yb - 4, r, r * 0.38), cor, ld=(0, -1), tones=4, grain=0.3, seed=x)
+    P(c, rect(x - r, yb - 26, x + r, yb - 4), cor, ld=(-0.7, -0.3), tones=4, grain=0.35, seed=x + 2)
+    F(c, ell(x, yb - 26, r, r * 0.34), "#1a2a3a"); F(c, ell(x, yb - 26, r - 5, r * 0.26), "#3a6a8a")
+    for dx in (-r, r):
+        F(c, rect(x + dx - 2, yb - 56, x + dx + 2, yb - 26), "#4a3022")
+    P(c, poly([(x - r - 8, yb - 54), (x, yb - 70), (x + r + 8, yb - 54), (x + r, yb - 50), (x - r, yb - 50)]), "#3a4a5a", ld=(0, -1), tones=3)
+    F(c, line([(x, yb - 62), (x, yb - 38)], 1), "#c8b080"); P(c, rect(x - 5, yb - 40, x + 5, yb - 32), "#6a4a2a", ld=(-0.5, -0.8), tones=3)
+
+
+def corda_ringue(c, x0, x1, y, cor="#c8a050", postes=True):
+    """Ringue de treino: elipse de corda no chao com estacas."""
+    cx = (x0 + x1) / 2
+    F(c, ell(cx, y, (x1 - x0) / 2, 11) & ~ell(cx, y, (x1 - x0) / 2 - 3, 8), hexa(cor))
+    c.L.shade_add(ell(cx, y, (x1 - x0) / 2 - 3, 8), (60, 40, 20), 0.12)
+    if postes:
+        for k in range(6):
+            a = k * math.pi / 3 + 0.3
+            px = cx + math.cos(a) * (x1 - x0) / 2; py = y + math.sin(a) * 11
+            F(c, rect(px - 1, py - 8, px + 1, py), "#4a3022"); F(c, ell(px, py - 8, 2, 2), "#c83a3a")
+
+
+def dango_espeto(c, x, yb, n=3):
+    for k, co in enumerate(("#f0b0c0", "#f4f0e8", "#a8d890")[:n]):
+        F(c, ell(x, yb - 8 - k * 6, 3.4, 3.4), co)
+    F(c, line([(x, yb - 4), (x, yb - 8 - n * 6)], 1), "#6a4a2a")
+
+
+def sake_conjunto(c, x, yb):
+    P(c, poly([(x - 5, yb), (x - 4, yb - 12), (x + 4, yb - 12), (x + 5, yb)]), "#e8e0d0", ld=(-0.5, -0.8), tones=3)
+    F(c, rect(x - 1, yb - 16, x + 1, yb - 12), "#e8e0d0")
+    for dx in (12, 20):
+        F(c, rrect(x + dx - 3, yb - 4, x + dx + 3, yb, 1), "#d8d0c0")
+
+
+# ================================================================================================ AVENTUREIRO (capricho)
+def mapa_grande(c, x, y, w=200, h=120, papel="#d8c490", seed=1):
+    """Mapa-mundi de parede: continentes, rota tracejada, X vermelho, rosa dos ventos e alfinetes."""
+    r = _rng(seed)
+    P(c, rect(x - 4, y - 4, x + w + 4, y + h + 4), "#4a3022", ld=(0, -1), tones=3)
+    P(c, rect(x, y, x + w, y + h), papel, ld=(-0.3, -0.8), tones=3, grain=0.5, seed=seed)
+    F(c, rect(x, y + h * 0.55, x + w, y + h), "#a8c0b0")
+    for _ in range(6):
+        F(c, ell(x + r.uniform(0.1, 0.9) * w, y + r.uniform(0.1, 0.9) * h, r.uniform(0.08, 0.17) * w, r.uniform(0.1, 0.2) * h), "#7aa05a")
+    for _ in range(4):
+        F(c, ell(x + r.uniform(0.1, 0.9) * w, y + r.uniform(0.2, 0.8) * h, r.uniform(0.04, 0.08) * w, r.uniform(0.05, 0.1) * h), "#9a8a5a")
+    pts = [(x + w * 0.15, y + h * 0.7)]
+    for _ in range(6):
+        pts.append((pts[-1][0] + w * r.uniform(0.07, 0.13), pts[-1][1] + h * r.uniform(-0.18, 0.1)))
+    for a, b in zip(pts[:-1], pts[1:]):
+        for t in np.linspace(0, 1, 5)[:-1]:
+            F(c, rect(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[0] + (b[0] - a[0]) * t + 2, a[1] + (b[1] - a[1]) * t + 1), "#8a2a1a")
+    ex, ey = pts[-1]
+    F(c, line([(ex - 5, ey - 5), (ex + 5, ey + 5)], 2), "#c02a2a"); F(c, line([(ex - 5, ey + 5), (ex + 5, ey - 5)], 2), "#c02a2a")
+    rx, ry = x + w * 0.84, y + h * 0.2
+    F(c, poly([(rx, ry - 12), (rx + 3, ry), (rx, ry + 12), (rx - 3, ry)]), "#3a2616"); F(c, poly([(rx - 12, ry), (rx, ry - 3), (rx + 12, ry), (rx, ry + 3)]), "#3a2616")
+    for (px, py, co) in ((pts[2][0], pts[2][1], "#e04a3a"), (pts[4][0], pts[4][1], "#3a7ad0")):
+        F(c, ell(px, py - 3, 2.5, 2.5), co); F(c, rect(px, py - 1, px, py + 3), "#2a2a30")
+    for dx in (3, w - 3):
+        F(c, ell(x + dx, y + 3, 2, 2), "#3a2616")
+
+
+def rolo_mapas(c, x, yb, n=6, h=50):
+    P(c, rect(x - 17, yb - 18, x + 17, yb), "#5a3a22", ld=(-0.5, -0.8), tones=4, grain=0.3, seed=x)
+    for k in range(n):
+        dx = -12 + k * 4.8
+        F(c, line([(x + dx, yb - 16), (x + dx * 0.9 + (k % 3 - 1) * 2, yb - h + (k % 3) * 6)], 4), ["#e8d8a8", "#d8c490", "#efe4c0"][k % 3])
+        F(c, rect(x + dx - 2, yb - h + (k % 3) * 6, x + dx + 2, yb - h + (k % 3) * 6 + 2), "#c02a2a")
+
+
+def idolo_dourado(c, x, yb, h=40, luz="#ffd870"):
+    P(c, rect(x - 14, yb - 14, x + 14, yb), "#8a7a5a", ld=(-0.5, -0.8), tones=4, grain=0.4, seed=x)
+    F(c, rect(x - 14, yb - 14, x + 14, yb - 13), "#c8b88a")
+    P(c, poly([(x - 9, yb - 14), (x - 7, yb - h), (x + 7, yb - h), (x + 9, yb - 14)]), "#e0b030", ld=(-0.5, -0.8), tones=5)
+    P(c, ell(x, yb - h - 6, 9, 9), "#e8c040", ld=(-0.5, -0.8), tones=5)
+    F(c, ell(x - 3, yb - h - 7, 1.8, 2), "#3a2a10"); F(c, ell(x + 3, yb - h - 7, 1.8, 2), "#3a2a10"); F(c, rect(x - 3, yb - h - 2, x + 3, yb - h - 1), "#3a2a10")
+    F(c, line([(x - 8, yb - h + 8), (x - 16, yb - h + 18)], 3), "#e0b030"); F(c, line([(x + 8, yb - h + 8), (x + 16, yb - h + 18)], 3), "#e0b030")
+    c.L.glow(x, yb - h * 0.6, 40, hexa(luz), 0.55)
+    c.luz(x, yb - h * 0.6, 46, hexa(luz), 0.35, "PULSO")
+    c.fonte(x, yb - h * 0.6, hexa(luz), 0.35, 220, prof=40, tremor=0.2)
+
+
+def cantil(c, x, y, cor="#6a7a4a"):
+    F(c, line([(x, y - 12), (x, y - 4)], 1), "#3a2a1a")
+    P(c, ell(x, y + 6, 8, 10), cor, ld=(-0.5, -0.8), tones=4, grain=0.2, seed=x)
+    P(c, ell(x, y + 6, 8, 10) & rect(x - 9, y + 2, x + 9, y + 11), "#8a6a3a", ld=(-0.5, -0.8), tones=3)
+    F(c, rect(x - 2, y - 6, x + 2, y - 3), "#c8a040")
+
+
+def chapeu_gancho(c, x, y, cor="#8a5a2a"):
+    F(c, rect(x - 2, y - 4, x + 2, y), "#3a3a42")
+    P(c, ell(x + 2, y + 14, 22, 5), cor, ld=(0, -1), tones=3, grain=0.3, seed=x)
+    P(c, poly([(x - 10, y + 14), (x - 8, y + 4), (x + 12, y + 4), (x + 14, y + 14)]), cor, ld=(-0.4, -0.8), tones=4, grain=0.3, seed=x + 1)
+    F(c, rect(x - 9, y + 10, x + 13, y + 13), "#3a2616")
+    F(c, line([(x + 14, y + 4), (x + 18, y + 12), (x + 14, y + 22), (x + 20, y + 30)], 2), "#6a4a2a")
+
+
+def varal(c, x0, x1, y, itens=("camisa", "meia", "bandeira", "meia", "camisa"), sag=10, corda="#c8b890"):
+    pts = [(x, y + sag * math.sin((x - x0) / (x1 - x0) * math.pi)) for x in range(int(x0), int(x1) + 1, 6)]
+    F(c, line(pts, 2), hexa(corda))
+    n = len(itens)
+    for i, it in enumerate(itens):
+        px = x0 + (i + 0.5) * (x1 - x0) / n
+        py = y + sag * math.sin((px - x0) / (x1 - x0) * math.pi)
+        if it == "camisa":
+            P(c, poly([(px - 9, py), (px + 9, py), (px + 14, py + 8), (px + 8, py + 10), (px + 8, py + 26), (px - 8, py + 26), (px - 8, py + 10), (px - 14, py + 8)]), "#d8d0b8", ld=(-0.3, -0.8), tones=3)
+        elif it == "meia":
+            P(c, poly([(px - 3, py), (px + 3, py), (px + 3, py + 12), (px + 8, py + 17), (px + 3, py + 19), (px - 3, py + 14)]), "#c85a3a", ld=(-0.3, -0.8), tones=3)
+        else:
+            P(c, poly([(px - 8, py), (px + 8, py), (px + 8, py + 18), (px, py + 13), (px - 8, py + 18)]), "#3a7ab0", ld=(-0.3, -0.8), tones=3)
+        F(c, rect(px - 1, py - 1, px + 1, py + 2), "#6a4a2a")
+
+
+def arco_ruina(c, x, yb, w=110, h=150, cor="#a89a78", musgo="#5a8a4a"):
+    for dx in (-w / 2, w / 2):
+        P(c, rect(x + dx - 11, yb - h * 0.8, x + dx + 11, yb), cor, ld=(-1, 0), tones=5, grain=0.4, seed=int(x + dx), spread=1.3)
+        P(c, rrect(x + dx - 15, yb - 8, x + dx + 15, yb + 2, 2), claro(hexa(cor), 1.1), ld=(0, -1), tones=3)
+    m = ell(x, yb - h * 0.8, w / 2 + 11, h * 0.2) & rect(x - w / 2 - 11, yb - h, x + w / 2 + 11, yb - h * 0.8)
+    m2 = ell(x, yb - h * 0.8, w / 2 - 11, h * 0.2 - 10) & rect(x - w / 2 - 11, yb - h, x + w / 2 + 11, yb - h * 0.8)
+    P(c, m & ~m2, cor, ld=(-0.4, -0.9), tones=5, grain=0.4, seed=int(x))
+    F(c, rect(x - 8, yb - h - 2, x + 8, yb - h + 6), claro(hexa(cor), 1.2))
+    for k in range(10):
+        F(c, ell(x - w / 2 + k * w / 9, yb - h * 0.8 - 14 * math.sin(k / 9 * math.pi) + 6, 6, 4), musgo)
+    trepadeira(c, x - w / 2 + 4, yb - h * 0.82, yb - h * 0.2, musgo)
+
+
+def trepadeira(c, x, y0, y1, cor="#3a8a3a", seed=1):
+    r = _rng(int(x) + seed)
+    pts = [(x + 3 * math.sin(k / 3), y0 + (y1 - y0) * k / 14) for k in range(15)]
+    F(c, line(pts, 1), "#2a5a2a")
+    for p in pts[1:]:
+        if r.random() < 0.8:
+            F(c, ell(p[0] + r.uniform(-4, 4), p[1], 3.5, 2.2), cor)
+
+
+def cairn(c, x, yb, n=4, cor="#8a8678"):
+    for k in range(n):
+        w = 16 - k * 3
+        P(c, ell(x + (k % 2 - 0.5) * 2, yb - 4 - k * 6, w, 4.5), cor, ld=(-0.4, -0.9), tones=4, grain=0.3, seed=x + k)
+
+
+def placa_direcao(c, x, yb, h=60, n=3, cor="#8a5a2a"):
+    F(c, rect(x - 2, yb - h, x + 2, yb), "#4a3022")
+    for k in range(n):
+        yy = yb - h + 4 + k * 13
+        d = 1 if k % 2 == 0 else -1
+        P(c, poly([(x - d * 20, yy), (x + d * 16, yy), (x + d * 24, yy + 5), (x + d * 16, yy + 10), (x - d * 20, yy + 10)]), cor, ld=(-0.3, -0.9), tones=3, grain=0.4, seed=x + k)
+        F(c, rect(x - d * 14, yy + 4, x + d * 8, yy + 5), escuro(hexa(cor), 0.5))
+
+
+def secador_peixe(c, x, yb, w=70, h=44):
+    for dx in (-w / 2, w / 2):
+        F(c, line([(x + dx, yb), (x + dx * 0.9, yb - h)], 2), "#4a3022")
+    F(c, line([(x - w / 2, yb - h), (x + w / 2, yb - h)], 2), "#6a4a2a")
+    for k in range(4):
+        px = x - w / 2 + 12 + k * (w - 24) / 3
+        F(c, line([(px, yb - h), (px, yb - h + 6)], 1), "#6a4a2a")
+        P(c, ell(px, yb - h + 15, 3.5, 9), "#9aaab8", ld=(-0.4, -0.8), tones=3)
+        F(c, poly([(px, yb - h + 23), (px - 3, yb - h + 28), (px + 3, yb - h + 28)]), "#7a8a98")
+
+
+def fossil_costela(c, x, yb, n=5, cor="#e8e0c8"):
+    F(c, line([(x - 26, yb - 2), (x + 26, yb - 4)], 3), hexa(cor))
+    for k in range(n):
+        px = x - 22 + k * 11
+        pts = [(px, yb - 3), (px - 2 + k % 2, yb - 16 - (2 - abs(k - n / 2)) * 3), (px + 8, yb - 22 - (2 - abs(k - n / 2)) * 4), (px + 12, yb - 14)]
+        F(c, line(pts, 2), hexa(cor))
+
+
+def aba_tenda(c, x0, x1, y, h=14, cores=("#b8402a", "#e8dcc0")):
+    """Barra festonada de tenda (valance) no topo da parede."""
+    n = int((x1 - x0) / 24)
+    for k in range(n):
+        xa = x0 + k * 24
+        P(c, poly([(xa, y), (xa + 24, y), (xa + 24, y + h * 0.6), (xa + 12, y + h), (xa, y + h * 0.6)]), cores[k % 2], ld=(0, -1), tones=3, grain=0.2, seed=k)
+
+
+# ================================================================================================ NOIR (capricho)
+def lampada_pendente(c, x, y, fio=40, cor="#ffd070", forca=0.6, cone=True, abajur="#2a3a2a", raio=70):
+    """Lampada de teto com cone de luz que desce ate o chao (y = ponto do bulbo)."""
+    F(c, rect(x, y - fio, x, y - 8), "#1a1a22")
+    P(c, poly([(x - 14, y - 2), (x - 5, y - 12), (x + 5, y - 12), (x + 14, y - 2)]), abajur, ld=(-0.3, -0.9), tones=3)
+    F(c, ell(x, y, 4, 3), hexa(cor))
+    if cone:
+        c.L.shaft([(x - 4, y), (x + 4, y), (x + 70, y + 190), (x - 70, y + 190)], hexa(cor), 0.16, 4)
+    c.L.glow(x, y + 2, 34, hexa(cor), 0.7)
+    c.luz(x, y, raio, hexa(cor), forca, "PULSO")
+    c.fonte(x, y, hexa(cor), min(1.0, forca), raio * 4.0, prof=60, tremor=0.25)
+
+
+def luz_persiana(c, x0, y0, x1, y1, cor="#ffc060", k=0.2, passo=9, esp=4):
+    """Listras de luz/sombra projetadas por persiana sobre uma regiao."""
+    for yy in range(int(y0), int(y1), passo):
+        c.L.shade_add(rect(x0, yy, x1, yy + esp), hexa(cor), k)
+
+
+def sofa(c, x, yb, w=120, cor="#6a2a2a", dir=1):
+    P(c, rrect(x - w / 2, yb - 42, x + w / 2, yb - 14, 6), cor, ld=(-0.3, -0.9), tones=4, grain=0.2, seed=x)
+    P(c, rrect(x - w / 2 - 6, yb - 30, x - w / 2 + 8, yb, 4), escuro(hexa(cor), 0.85), ld=(-0.5, -0.8), tones=3)
+    P(c, rrect(x + w / 2 - 8, yb - 30, x + w / 2 + 6, yb, 4), escuro(hexa(cor), 0.85), ld=(-0.5, -0.8), tones=3)
+    P(c, rrect(x - w / 2 + 4, yb - 24, x + w / 2 - 4, yb - 4, 4), claro(hexa(cor), 1.08), ld=(-0.3, -0.9), tones=4, grain=0.2, seed=x + 3)
+    F(c, rect(x, yb - 22, x, yb - 6), escuro(hexa(cor), 0.6))
+    for dx in (-w / 2, w / 2):
+        F(c, rect(x + dx - 2, yb - 2, x + dx + 2, yb + 3), "#1a1010")
+
+
+def maquina_escrever(c, x, yb, cor="#2a2a32"):
+    P(c, rrect(x - 11, yb - 9, x + 11, yb, 2), cor, ld=(-0.3, -0.9), tones=3)
+    P(c, poly([(x - 9, yb - 9), (x - 7, yb - 14), (x + 7, yb - 14), (x + 9, yb - 9)]), cor, ld=(-0.3, -0.9), tones=3)
+    F(c, rect(x - 7, yb - 7, x + 7, yb - 5), "#8a8a96")
+    F(c, rect(x - 7, yb - 22, x + 7, yb - 14), "#efe6cf")
+    F(c, rect(x - 10, yb - 16, x + 10, yb - 14), cor)
+
+
+def estante_arquivos(c, x, yb, w=70, h=110, cor="#3a2a20", seed=1):
+    """Estante com pastas e caixas de processos."""
+    P(c, rect(x - w / 2, yb - h, x + w / 2, yb), cor, ld=(-0.6, -0.5), tones=4, grain=0.3, seed=x)
+    r = _rng(seed)
+    n = int(h // 24)
+    for k in range(n):
+        y0 = yb - h + 6 + k * (h - 8) / n
+        yy = y0 + (h - 8) / n - 4
+        F(c, rect(x - w / 2 + 3, y0 + 2, x + w / 2 - 3, yy), "#14100c")
+        px = x - w / 2 + 5
+        while px < x + w / 2 - 8:
+            ww = r.uniform(4, 8); hh = r.uniform(10, (h - 8) / n - 10)
+            F(c, rect(px, yy - hh, px + ww, yy), [hx("#c8b080"), hx("#a08a58"), hx("#6a7a5a"), hx("#8a3a2a"), hx("#d8d0b0")][int(r.integers(0, 5))])
+            px += ww + 1
+        F(c, rect(x - w / 2 + 3, yy, x + w / 2 - 3, yy + 1), claro(hexa(cor), 1.4))
+
+
+def cartaz_procurado(c, x, y, w=34, h=46):
+    F(c, rect(x - 1, y - 1, x + w + 1, y + h + 1), "#5a4a30")
+    P(c, rect(x, y, x + w, y + h), "#d8c490", ld=(-0.3, -0.8), tones=3, grain=0.5, seed=x)
+    F(c, rect(x + 5, y + 5, x + w - 5, y + 9), "#3a2a1a")
+    F(c, rect(x + 6, y + 13, x + w - 6, y + 31), "#9a8a60"); F(c, ell(x + w / 2, y + 22, 6, 7), "#4a3a2a")
+    F(c, rect(x + 6, y + 35, x + w - 6, y + 37), "#3a2a1a"); F(c, rect(x + 9, y + 39, x + w - 9, y + 40), "#3a2a1a")
+
+
+def jukebox(c, x, yb, h=84, cor="#c83a4a"):
+    P(c, poly([(x - 22, yb), (x - 22, yb - h * 0.7), (x - 14, yb - h), (x + 14, yb - h), (x + 22, yb - h * 0.7), (x + 22, yb)]), cor, ld=(-0.4, -0.9), tones=4, grain=0.15, seed=x)
+    P(c, ell(x, yb - h * 0.72, 14, 18) & rect(x - 14, yb - h * 0.95, x + 14, yb - h * 0.45), "#ffd870", ld=(0, -1), tones=3)
+    for k in range(5):
+        F(c, rect(x - 13 + k * 5.5, yb - h * 0.9, x - 10 + k * 5.5, yb - h * 0.5), ["#ff4a5a", "#58e8ff", "#ffd860", "#8af058", "#ff7ad8"][k])
+    F(c, rect(x - 18, yb - h * 0.33, x + 18, yb - h * 0.29), "#e8e0d0"); F(c, rect(x - 18, yb - h * 0.2, x + 18, yb - h * 0.16), "#e8e0d0")
+    c.L.glow(x, yb - h * 0.6, 40, hx("#ffd870"), 0.5)
+    c.luz(x, yb - h * 0.6, 48, hx("#ffa850"), 0.35, "PULSO")
+    c.fonte(x, yb - h * 0.6, hx("#ffa850"), 0.35, 200, prof=30, tremor=0.3)
+
+
+def chamine_fumaca(c, x, yb, h=90, w=28, cor="#4a3a34"):
+    P(c, rect(x - w / 2, yb - h, x + w / 2, yb), cor, ld=(-0.7, -0.4), tones=4, grain=0.4, seed=x)
+    for y in range(int(yb - h + 6), int(yb), 9):
+        F(c, rect(x - w / 2, y, x + w / 2, y), escuro(hexa(cor), 0.6))
+    P(c, rect(x - w / 2 - 3, yb - h - 5, x + w / 2 + 3, yb - h), claro(hexa(cor), 1.2), ld=(0, -1), tones=3)
+
+
+def holofote(c, x, yb, cor="#ffe8a0", dir=-1, h=40):
+    """Holofote em tripe com feixe para o ceu (feixe assado + luz)."""
+    F(c, line([(x - 10, yb), (x, yb - h * 0.5)], 2), "#2a2a32"); F(c, line([(x + 10, yb), (x, yb - h * 0.5)], 2), "#2a2a32")
+    P(c, rrect(x - 9, yb - h * 0.5 - 14, x + 9, yb - h * 0.5 + 6, 3), "#3a3a46", ld=(-0.4, -0.8), tones=3)
+    F(c, ell(x + dir * 2, yb - h * 0.5 - 4, 6, 8), hexa(cor))
+    c.L.shaft([(x - 4, yb - h * 0.6), (x + 4, yb - h * 0.6), (x + dir * 120 + 40, 0), (x + dir * 120 - 50, 0)], hexa(cor), 0.2, 4)
+    c.L.glow(x, yb - h * 0.55, 30, hexa(cor), 0.6)
+    c.luz(x, yb - h * 0.55, 50, hexa(cor), 0.4, "PULSO")
+    c.fonte(x, yb - h * 0.55, hexa(cor), 0.4, 240, prof=50, tremor=0.2)
+
+
+def fita_crime(c, x0, y0, x1, y1, w=5):
+    F(c, line([(x0, y0), (x1, y1)], w), "#e8c030")
+    n = int(abs(x1 - x0) / 10)
+    for k in range(n):
+        xa = x0 + (x1 - x0) * k / n; ya = y0 + (y1 - y0) * k / n
+        F(c, line([(xa, ya - w / 2), (xa + 4, ya + w / 2)], 2), "#1a1a22")
+
+
+def geladeira(c, x, yb, w=48, h=100, cor="#d8d8d0"):
+    P(c, rrect(x - w / 2, yb - h, x + w / 2, yb, 3), cor, ld=(-0.5, -0.8), tones=4, grain=0.1, seed=x)
+    F(c, rect(x - w / 2 + 2, yb - h * 0.62, x + w / 2 - 2, yb - h * 0.62), "#7a7a80")
+    F(c, rect(x + w / 2 - 8, yb - h * 0.9, x + w / 2 - 6, yb - h * 0.7), "#7a7a80"); F(c, rect(x + w / 2 - 8, yb - h * 0.55, x + w / 2 - 6, yb - h * 0.3), "#7a7a80")
+    F(c, rect(x - w / 2 + 6, yb - h * 0.45, x - w / 2 + 12, yb - h * 0.4), "#c83a3a")
+
+
+def radio_antigo(c, x, yb, w=24, cor="#6a4428"):
+    P(c, rrect(x - w / 2, yb - 16, x + w / 2, yb, 3), cor, ld=(-0.4, -0.9), tones=4, grain=0.2, seed=x)
+    F(c, ell(x - w * 0.18, yb - 8, 5, 5), "#d8c890"); F(c, rect(x + 2, yb - 12, x + 9, yb - 4), "#4a3a22")
+    F(c, line([(x + w * 0.5, yb - 16), (x + w * 0.8, yb - 34)], 1), "#8a8a96")
+
+
+def mala(c, x, yb, w=34, h=24, cor="#6a4428"):
+    P(c, rrect(x - w / 2, yb - h, x + w / 2, yb, 3), cor, ld=(-0.4, -0.9), tones=4, grain=0.3, seed=x)
+    F(c, rect(x - w / 2, yb - h * 0.55, x + w / 2, yb - h * 0.55), escuro(hexa(cor), 0.5)); F(c, rect(x - 3, yb - h * 0.65, x + 3, yb - h * 0.45), "#c8a040")
+    F(c, line([(x - 5, yb - h), (x - 5, yb - h - 4), (x + 5, yb - h - 4), (x + 5, yb - h)], 1), "#2a1a10")
+
+
+def neon_aberto(c, x, y, cor="#ff4a5a", w=52, h=20, forca=0.5):
+    P(c, rrect(x, y, x + w, y + h, 3), "#14141c", ld=(0, -1), tones=3)
+    for k in range(5):
+        F(c, rect(x + 5 + k * 9, y + 5, x + 9 + k * 9, y + h - 5), hexa(cor))
+    F(c, rect(x + 3, y + 3, x + w - 3, y + 3), hexa(cor)); F(c, rect(x + 3, y + h - 3, x + w - 3, y + h - 3), hexa(cor))
+    c.L.glow(x + w / 2, y + h / 2, w * 0.7, hexa(cor), 0.5, ry=h)
+    c.luz(x + w / 2, y + h / 2, w * 1.2, hexa(cor), forca, "PULSO")
+    c.fonte(x + w / 2, y + h / 2, hexa(cor), forca, 260, prof=60, tremor=0.5)
+
+
+def lousa_cardapio(c, x, y, w=70, h=50):
+    P(c, rect(x - 3, y - 3, x + w + 3, y + h + 3), "#5a4030", ld=(0, -1), tones=3)
+    F(c, rect(x, y, x + w, y + h), "#1e2a26")
+    for k in range(5):
+        F(c, rect(x + 6, y + 8 + k * 8, x + w * (0.5 + 0.08 * (k % 3)), y + 9 + k * 8), "#e8e8e0")
+        F(c, rect(x + w - 14, y + 8 + k * 8, x + w - 6, y + 9 + k * 8), "#e8e8e0")
+
+
+def fumaca_bueiro(c, x, yb):
+    F(c, ell(x, yb, 16, 4), "#14141a"); F(c, ell(x, yb, 12, 2.5), "#2a2a32")
+    for k in range(-3, 4):
+        F(c, rect(x + k * 3, yb - 2, x + k * 3, yb + 2), "#0a0a10")
+
+
+def lata_lixo_fogo(c, x, yb, h=34, w=22, fogo="#ff8a30"):
+    P(c, poly([(x - w / 2, yb), (x - w / 2 - 1, yb - h), (x + w / 2 + 1, yb - h), (x + w / 2, yb)]), "#3a3a44", ld=(-0.7, -0.4), tones=4, grain=0.3, seed=x)
+    F(c, rect(x - w / 2 - 2, yb - h, x + w / 2 + 2, yb - h + 2), "#5a5a66")
+    F(c, poly([(x - 7, yb - h), (x - 4, yb - h - 12), (x, yb - h - 5), (x + 3, yb - h - 16), (x + 7, yb - h)]), hexa(fogo))
+    F(c, poly([(x - 3, yb - h), (x, yb - h - 8), (x + 3, yb - h)]), "#ffe070")
+    c.L.glow(x, yb - h - 4, 40, hexa(fogo), 0.7)
+    c.luz(x, yb - h - 4, 54, hexa(fogo), 0.6, "CHAMA")
+    c.fonte(x, yb - h - 4, hexa(fogo), 0.6, 320, prof=20, tremor=0.8)
+
+
+def cano_vertical(c, x, y0, y1, w=6, cor="#4a4a56", juntas=True):
+    P(c, rect(x - w / 2, y0, x + w / 2, y1), cor, ld=(-1, 0), tones=4, grain=0.2, seed=x)
+    if juntas:
+        for y in range(int(y0 + 20), int(y1), 60):
+            F(c, rect(x - w / 2 - 2, y, x + w / 2 + 2, y + 4), claro(hexa(cor), 1.2))
+    for y in (y0 + 3, y1 - 3):
+        F(c, rect(x - w / 2 - 2, y - 2, x + w / 2 + 2, y + 2), escuro(hexa(cor), 0.7))
+
+
+def arame_farpado(c, x0, x1, y, cor="#6a6a76"):
+    pts = [(x, y + 3 * math.sin(x / 9)) for x in range(int(x0), int(x1), 3)]
+    F(c, line(pts, 1), hexa(cor))
+    for x in range(int(x0) + 6, int(x1), 14):
+        F(c, line([(x - 2, y - 3), (x + 2, y + 3)], 1), hexa(cor)); F(c, line([(x + 2, y - 3), (x - 2, y + 3)], 1), hexa(cor))
+
+
+def grafite(c, x, y, cor="#58e88a", tipo="espiral", s=1.0):
+    if tipo == "espiral":
+        pts = [(x + math.cos(a) * a * 2.2 * s, y + math.sin(a) * a * 2.2 * s) for a in np.linspace(0, 11, 50)]
+        F(c, line(pts, 2), hexa(cor))
+    elif tipo == "olho":
+        F(c, ell(x, y, 18 * s, 9 * s), hexa(cor)); F(c, ell(x, y, 12 * s, 6 * s), "#14101a"); F(c, ell(x, y, 5 * s, 5 * s), hexa(cor))
+        F(c, line([(x - 22 * s, y), (x - 30 * s, y + 4 * s)], 1), hexa(cor))
+    elif tipo == "setas":
+        for k in range(3):
+            F(c, line([(x + k * 14 * s, y + 10 * s), (x + 7 * s + k * 14 * s, y - 6 * s), (x + 14 * s + k * 14 * s, y + 10 * s)], 2), hexa(cor))
+    else:
+        F(c, line([(x, y), (x + 30 * s, y - 6 * s), (x + 60 * s, y + 4 * s)], 3), hexa(cor))
+        F(c, ell(x + 30 * s, y + 14 * s, 3 * s, 7 * s), hexa(cor))
+
+
+def cabine_telefone(c, x, yb, h=96, cor="#2a4a6a"):
+    P(c, rect(x - 17, yb - h, x + 17, yb), cor, ld=(-0.6, -0.5), tones=4, grain=0.2, seed=x)
+    F(c, rect(x - 13, yb - h + 10, x + 13, yb - h * 0.35), "#bfe0f0")
+    for k in range(3):
+        F(c, rect(x - 13, yb - h + 10 + k * 18, x + 13, yb - h + 11 + k * 18), cor)
+    F(c, rect(x - 17, yb - h, x + 17, yb - h + 6), claro(hexa(cor), 1.3))
+    c.L.glow(x, yb - h * 0.6, 34, hx("#bfe0f0"), 0.4)
+    c.luz(x, yb - h * 0.6, 44, hx("#bfe0f0"), 0.25, "PULSO")
+    c.fonte(x, yb - h * 0.6, hx("#bfe0f0"), 0.25, 200, prof=30, tremor=0.2)
+
+
+def pilha_pneus(c, x, yb, n=4, r=15):
+    for k in range(n):
+        P(c, ell(x + (k % 2) * 2, yb - 5 - k * 8, r, 6), "#1a1a22", ld=(-0.3, -0.9), tones=3)
+        F(c, ell(x + (k % 2) * 2, yb - 5 - k * 8, r * 0.55, 3), "#3a3a46")
+    F(c, rect(x - r, yb - 5 - (n - 1) * 8, x - r + 1, yb - 4), "#0a0a10")
+
+
+def prateleira_oleo(c, x, yb, w=76, h=70):
+    for k in range(3):
+        yy = yb - h * (k + 1) / 3
+        F(c, rect(x - w / 2, yy, x + w / 2, yy + 3), "#6a6a76")
+        for j in range(5):
+            F(c, rect(x - w / 2 + 6 + j * 14, yy - 11, x - w / 2 + 16 + j * 14, yy), ["#c83a3a", "#e0b030", "#2a6a9a", "#e8e0d0", "#2a7a4a"][(j + k) % 5])
+            F(c, rect(x - w / 2 + 9 + j * 14, yy - 14, x - w / 2 + 13 + j * 14, yy - 11), "#2a2a32")
+    for dx in (-w / 2, w / 2 - 2):
+        F(c, rect(x + dx, yb - h - 4, x + dx + 2, yb), "#4a4a56")
+
+
+def vara_pesca(c, x, yb, h=80, dir=1, cor="#6a4a2a"):
+    F(c, line([(x, yb), (x + dir * h * 0.4, yb - h)], 2), hexa(cor))
+    F(c, line([(x + dir * h * 0.4, yb - h), (x + dir * h * 0.7, yb - h * 0.7), (x + dir * h * 0.72, yb - h * 0.3)], 1), "#c8d0d8")
+    F(c, ell(x + dir * h * 0.72, yb - h * 0.28, 2, 3), "#c83a3a")
+    F(c, ell(x + dir * 6, yb - 14, 5, 5), "#3a3a46")
+
+
+def remo_par(c, x, yb, h=90, cor="#8a6a3a"):
+    for dx, dd in ((-5, -1), (5, 1)):
+        F(c, line([(x + dx, yb), (x + dx + dd * 8, yb - h)], 2), hexa(cor))
+        P(c, ell(x + dx + dd * 9, yb - h - 8, 5, 12), cor, ld=(-0.5, -0.8), tones=3)
+
+
+def cooler(c, x, yb, w=40, h=28, cor="#2a6aa8"):
+    P(c, rrect(x - w / 2, yb - h, x + w / 2, yb, 3), cor, ld=(-0.4, -0.9), tones=4, grain=0.1, seed=x)
+    P(c, rect(x - w / 2 - 1, yb - h, x + w / 2 + 1, yb - h + 6), "#e8e8e0", ld=(0, -1), tones=3)
+    F(c, rect(x - 6, yb - h - 3, x + 6, yb - h), "#e8e8e0")
+
+
+def rede_pesca(c, x0, x1, y, h=44):
+    for k in range(int((x1 - x0) / 8)):
+        xa = x0 + k * 8
+        F(c, line([(xa, y), (xa + 4, y + h)], 1), "#8a8a6a")
+    for yy in range(int(y), int(y + h), 8):
+        pts = [(x, yy + 2 * math.sin(x / 5)) for x in range(int(x0), int(x1), 4)]
+        F(c, line(pts, 1), "#8a8a6a")
+    F(c, rect(x0, y - 2, x1, y + 1), "#4a3a28")
+
+
+def luar_piso(c, pts, cor=(170, 200, 255), k=0.2):
+    c.L.shade_add(poly(pts), cor, k)
+
+
+# ================================================================================================ RICACO (capricho)
+def saco_dinheiro(c, x, yb, r=16, cor="#c8b890", marca="#2a7a3a"):
+    P(c, poly([(x - r * 0.45, yb - r * 1.5), (x + r * 0.45, yb - r * 1.5), (x + r, yb - r * 0.3), (x + r * 0.7, yb), (x - r * 0.7, yb), (x - r, yb - r * 0.3)]), cor, ld=(-0.5, -0.8), tones=4, grain=0.3, seed=x)
+    F(c, rect(x - r * 0.5, yb - r * 1.55, x + r * 0.5, yb - r * 1.4), "#6a4a2a")
+    F(c, rect(x - 3, yb - r * 0.95, x + 3, yb - r * 0.55), hexa(marca)); F(c, rect(x - 1, yb - r * 1.0, x + 1, yb - r * 0.5), hexa(marca))
+
+
+def pilha_notas(c, x, yb, n=4, w=22):
+    for k in range(n):
+        P(c, rect(x - w / 2, yb - 5 * (k + 1), x + w / 2, yb - 5 * k), "#5ab870", ld=(0, -1), tones=3)
+        F(c, rect(x - w / 2, yb - 5 * (k + 1) + 1, x + w / 2, yb - 5 * (k + 1) + 1), "#8ad898")
+        F(c, rect(x - 3, yb - 5 * (k + 1), x + 3, yb - 5 * k), "#d8c880")
+
+
+def piano_cauda(c, x, yb, w=130, cor="#14141c"):
+    P(c, poly([(x - w / 2, yb - 40), (x + w / 2, yb - 40), (x + w / 2, yb - 34), (x - w / 2, yb - 34)]), cor, ld=(0, -1), tones=3)
+    P(c, poly([(x - w / 2 + 6, yb - 40), (x + w / 2 - 4, yb - 56), (x + w / 2 - 4, yb - 40)]), cor, ld=(-0.4, -0.9), tones=4)
+    F(c, rect(x - w / 2 + 4, yb - 34, x + w / 2 - 4, yb - 30), "#f0ece0")
+    for k in range(int(w - 10) // 4):
+        F(c, rect(x - w / 2 + 6 + k * 4, yb - 34, x - w / 2 + 6 + k * 4, yb - 30), "#14141c")
+    for dx in (-w / 2 + 8, w / 2 - 10):
+        P(c, rect(x + dx, yb - 34, x + dx + 5, yb), cor, ld=(-1, 0), tones=3)
+    P(c, rrect(x - 16, yb - 22, x + 16, yb - 14, 2), "#6a2a3a", ld=(0, -1), tones=3)
+    for dx in (-12, 12):
+        F(c, rect(x + dx - 1, yb - 14, x + dx + 1, yb), cor)
+
+
+def bar_garrafas(c, x, yb, w=110, h=100, cor="#3a1e14"):
+    P(c, rect(x - w / 2, yb - h, x + w / 2, yb), cor, ld=(-0.5, -0.8), tones=4, grain=0.3, seed=x)
+    F(c, rect(x - w / 2 + 5, yb - h + 8, x + w / 2 - 5, yb - h * 0.45), "#14100c")
+    for k in range(2):
+        yy = yb - h + 8 + k * (h * 0.55 - 8) / 2 + (h * 0.55 - 8) / 2 - 3
+        F(c, rect(x - w / 2 + 5, yy, x + w / 2 - 5, yy + 2), "#c8a030")
+        for j in range(6):
+            co = ["#8a1e3a", "#e0b840", "#2a7a5a", "#c86a2a", "#6a3a8a", "#d8d0c0"][(j + k) % 6]
+            F(c, rect(x - w / 2 + 9 + j * 16, yy - 14, x - w / 2 + 16 + j * 16, yy), co)
+            F(c, rect(x - w / 2 + 11 + j * 16, yy - 20, x - w / 2 + 14 + j * 16, yy - 14), co)
+    F(c, rect(x - w / 2 + 5, yb - h * 0.42, x + w / 2 - 5, yb - h * 0.4), "#c8a030")
+    c.L.glow(x, yb - h * 0.7, w * 0.6, hx("#ffd890"), 0.3)
+
+
+def estatua_pato_ouro(c, x, yb, h=56, cor="#e0b030"):
+    P(c, rect(x - 16, yb - 14, x + 16, yb), "#d8d0c0", ld=(-0.4, -0.9), tones=4, grain=0.3, seed=x)
+    P(c, ell(x, yb - 14 - h * 0.28, h * 0.28, h * 0.3), cor, ld=(-0.5, -0.8), tones=5)
+    P(c, ell(x + h * 0.08, yb - 14 - h * 0.7, h * 0.15, h * 0.16), cor, ld=(-0.5, -0.8), tones=5)
+    P(c, poly([(x + h * 0.2, yb - 14 - h * 0.68), (x + h * 0.38, yb - 14 - h * 0.64), (x + h * 0.2, yb - 14 - h * 0.6)]), "#c87a20", ld=(0, -1), tones=3)
+    F(c, line([(x + h * 0.02, yb - 14 - h * 0.55), (x + h * 0.06, yb - 14 - h * 0.62)], 4), cor)
+    c.L.glow(x, yb - 14 - h * 0.5, 34, hx("#ffd870"), 0.4)
+
+
+def cabine_cofre_parede(c, x, y, w=60, h=60):
+    P(c, rect(x, y, x + w, y + h), "#7a7a88", ld=(-0.5, -0.8), tones=4, grain=0.2, seed=x)
+    F(c, rect(x + 5, y + 5, x + w - 5, y + h - 5), "#5a5a68")
+    F(c, ell(x + w / 2, y + h / 2, 14, 14), "#a8a8b4"); F(c, ell(x + w / 2, y + h / 2, 10, 10), "#6a6a78")
+    for k in range(8):
+        a = k * math.pi / 4
+        F(c, line([(x + w / 2, y + h / 2), (x + w / 2 + math.cos(a) * 8, y + h / 2 + math.sin(a) * 8)], 1), "#d8d8e0")
+    F(c, ell(x + w / 2, y + h / 2, 3, 3), "#e0b840")
+
+
+# ================================================================================================ COSMICO (capricho)
+def holograma(c, x, y, w=70, h=46, cor="#7fe8ff", tipo="orbita", seed=0):
+    """Painel holografico transparente com orbitas/graficos."""
+    F(c, rect(x - w / 2, y - h / 2, x + w / 2, y + h / 2), escuro(hexa(cor), 0.25))
+    for k in range(5):
+        c.L.shade_add(rect(x - w / 2, y - h / 2 + k * h / 5, x + w / 2, y - h / 2 + k * h / 5), hexa(cor), 0.35)
+    F(c, rect(x - w / 2 - 1, y - h / 2 - 1, x + w / 2 + 1, y - h / 2), hexa(cor)); F(c, rect(x - w / 2 - 1, y + h / 2, x + w / 2 + 1, y + h / 2 + 1), hexa(cor))
+    if tipo == "orbita":
+        for rr in (0.18, 0.3, 0.42):
+            F(c, ell(x, y, w * rr, h * rr * 1.1) & ~ell(x, y, w * rr - 1.2, h * rr * 1.1 - 1.2), hexa(cor))
+        F(c, ell(x, y, 4, 4), "#ffd878")
+        F(c, ell(x + w * 0.3, y, 2.5, 2.5), "#ff9ad8")
+    else:
+        r = _rng(seed)
+        pts = [(x - w * 0.4 + k * w * 0.8 / 8, y + h * 0.3 - r.uniform(0, h * 0.5)) for k in range(9)]
+        F(c, line(pts, 2), hexa(cor))
+        for p in pts:
+            F(c, ell(p[0], p[1], 1.5, 1.5), "#ffffff")
+    c.L.glow(x, y, w * 0.8, hexa(cor), 0.35, ry=h * 0.8)
+    c.luz(x, y, w * 1.2, hexa(cor), 0.3, "PULSO")
+    c.fonte(x, y, hexa(cor), 0.3, 220, prof=40, tremor=0.15)
+
+
+def console_nav(c, x, yb, w=110, h=40, cor="#3a5a98"):
+    P(c, poly([(x - w / 2, yb), (x - w / 2 + 6, yb - h), (x + w / 2 - 6, yb - h), (x + w / 2, yb)]), cor, ld=(-0.3, -0.9), tones=4, grain=0.2, seed=x)
+    P(c, poly([(x - w / 2 + 6, yb - h), (x - w / 2 + 14, yb - h - 12), (x + w / 2 - 14, yb - h - 12), (x + w / 2 - 6, yb - h)]), claro(hexa(cor), 1.2), ld=(0, -1), tones=3)
+    for k in range(7):
+        co = ["#ff7ad0", "#7fe8ff", "#ffd878", "#8af058"][k % 4]
+        F(c, ell(x - w * 0.36 + k * w * 0.12, yb - h - 5, 2, 2), co)
+    F(c, rect(x - w * 0.3, yb - h * 0.8, x + w * 0.3, yb - h * 0.3), "#0e1a48")
+    F(c, line([(x - w * 0.28, yb - h * 0.4), (x - w * 0.1, yb - h * 0.65), (x + w * 0.05, yb - h * 0.5), (x + w * 0.26, yb - h * 0.7)], 1), "#7fe8ff")
+    c.L.glow(x, yb - h * 0.6, w * 0.6, hx("#7fe8ff"), 0.3, ry=h * 0.6)
+    c.luz(x, yb - h * 0.6, w * 0.8, hx("#7fe8ff"), 0.25, "PULSO")
+
+
+def escotilha(c, x, y, r=34, cor="#8ab0d8"):
+    """Vigia redonda com aro (fura a camada: mostra o espaco atras)."""
+    anel = ell(x, y, r + 7, r + 7) & ~ell(x, y, r, r)
+    P(c, anel, cor, ld=(-0.5, -0.8), tones=5)
+    c.L.cut(ell(x, y, r, r))
+    for k in range(8):
+        a = k * math.pi / 4
+        F(c, ell(x + math.cos(a) * (r + 3.5), y + math.sin(a) * (r + 3.5), 1.6, 1.6), "#e8f0ff")
+
+
+def nave_mini(c, x, yb, w=60, cor="#bfe8ff", chama="#ff9ad8"):
+    P(c, ell(x, yb - 14, w / 2, 11), cor, ld=(-0.4, -0.9), tones=5)
+    P(c, ell(x + w * 0.1, yb - 20, w * 0.2, 9), "#7fe8ff", ld=(-0.4, -0.9), tones=4)
+    P(c, poly([(x - w * 0.4, yb - 8), (x - w * 0.55, yb - 2), (x - w * 0.3, yb - 6)]), "#8a8ad8", ld=(0, -1), tones=3)
+    for dx in (-0.25, 0.05, 0.3):
+        F(c, ell(x + dx * w, yb - 14, 2.5, 2.5), "#ffd878")
+    F(c, poly([(x - w * 0.5, yb - 14), (x - w * 0.8, yb - 18), (x - w * 0.8, yb - 10)]), hexa(chama))
+    c.L.glow(x - w * 0.6, yb - 14, 22, hexa(chama), 0.5)
+    c.luz(x - w * 0.6, yb - 14, 30, hexa(chama), 0.3, "PULSO")
+
+
+def peixe_estelar(c, x, y, s=1.0, cor="#7fe8ff"):
+    F(c, ell(x, y, 8 * s, 4 * s), hexa(cor)); F(c, poly([(x + 6 * s, y), (x + 13 * s, y - 5 * s), (x + 13 * s, y + 5 * s)]), hexa(cor))
+    F(c, ell(x - 4 * s, y - 1 * s, 1 * s, 1 * s), "#0a1a48")
+    c.L.glow(x, y, 16 * s, hexa(cor), 0.4)
+
+
+def anel_luz(c, x, y, r=28, cor="#ff9ad8", k=0.5):
+    F(c, ell(x, y, r, r * 0.35) & ~ell(x, y, r - 3, r * 0.35 - 2), hexa(cor))
+    c.L.glow(x, y, r * 1.2, hexa(cor), k, ry=r * 0.5)
+    c.luz(x, y, r * 1.5, hexa(cor), 0.3, "PULSO")
+    c.fonte(x, y, hexa(cor), 0.3, 220, prof=40, tremor=0.1)
+
+
+def bandeira_lua(c, x, yb, h=60, cor="#ff7ad0"):
+    F(c, rect(x - 1, yb - h, x + 1, yb), "#cfe0ff")
+    P(c, poly([(x + 1, yb - h), (x + 26, yb - h + 4), (x + 24, yb - h + 16), (x + 1, yb - h + 14)]), cor, ld=(-0.3, -0.9), tones=3)
+    F(c, ell(x + 12, yb - h + 9, 4, 4), "#ffd878")
+    P(c, ell(x, yb, 7, 3), "#8a9ac0", ld=(0, -1), tones=3)
+
+
+# ================================================================================================ FAZENDA (capricho)
+def galinha(c, x, yb, dir=1, cor="#f4f0e8", crista="#d03a3a"):
+    P(c, ell(x, yb - 10, 10, 8), cor, ld=(-0.5, -0.8), tones=4)
+    P(c, poly([(x - dir * 8, yb - 12), (x - dir * 16, yb - 20), (x - dir * 10, yb - 8)]), escuro(hexa(cor), 0.9), ld=(0, -1), tones=3)
+    P(c, ell(x + dir * 8, yb - 18, 5, 5), cor, ld=(-0.5, -0.8), tones=3)
+    F(c, ell(x + dir * 8, yb - 24, 2, 2.5), hexa(crista)); F(c, poly([(x + dir * 12, yb - 18), (x + dir * 17, yb - 17), (x + dir * 12, yb - 15)]), "#e8a030")
+    F(c, ell(x + dir * 9, yb - 19, 0.9, 0.9), "#1a1a22")
+    F(c, line([(x - 2, yb - 3), (x - 2, yb)], 1), "#e8a030"); F(c, line([(x + 3, yb - 3), (x + 3, yb)], 1), "#e8a030")
+
+
+def patinho(c, x, y, s=1.0, cor="#f8e050"):
+    F(c, ell(x, y, 6 * s, 4 * s), hexa(cor)); F(c, ell(x + 5 * s, y - 4 * s, 3.5 * s, 3.5 * s), hexa(cor))
+    F(c, poly([(x + 8 * s, y - 4 * s), (x + 12 * s, y - 3 * s), (x + 8 * s, y - 2 * s)]), "#e8802a"); F(c, ell(x + 6 * s, y - 5 * s, 0.8, 0.8), "#1a1a22")
+    F(c, line([(x - 12 * s, y + 4 * s), (x + 12 * s, y + 4 * s)], 1), "#d8f4ff")
+
+
+def carrinho_mao(c, x, yb, cor="#c83a3a", carga="#d8b048"):
+    P(c, poly([(x - 18, yb - 22), (x + 16, yb - 22), (x + 10, yb - 8), (x - 12, yb - 8)]), cor, ld=(-0.4, -0.9), tones=4)
+    F(c, ell(x - 4, yb - 24, 14, 5), hexa(carga))
+    F(c, line([(x + 14, yb - 20), (x + 34, yb - 12)], 2), "#6a4a2a"); F(c, line([(x - 16, yb - 18), (x - 30, yb - 6)], 2), "#6a4a2a")
+    F(c, ell(x - 12, yb - 5, 6, 6) & ~ell(x - 12, yb - 5, 3, 3), "#2a2a30")
+    F(c, line([(x - 12, yb - 5), (x - 8, yb - 8)], 1), "#2a2a30")
+
+
+def cata_vento(c, x, yb, h=70, cor="#6a6a76"):
+    F(c, line([(x, yb), (x, yb - h)], 2), hexa(cor))
+    F(c, poly([(x - 14, yb - h), (x + 12, yb - h - 3), (x + 12, yb - h + 3)]), "#c83a3a"); F(c, poly([(x + 12, yb - h - 6), (x + 22, yb - h), (x + 12, yb - h + 6)]), "#c83a3a")
+    F(c, line([(x - 12, yb - h - 12), (x + 12, yb - h + 12)], 1), hexa(cor)); F(c, line([(x + 12, yb - h - 12), (x - 12, yb - h + 12)], 1), hexa(cor))
+    F(c, line([(x, yb - h - 14), (x, yb - h + 14)], 1), hexa(cor))
+
+
+def colmeia(c, x, yb, cor="#e8c050"):
+    for k in range(3):
+        P(c, rect(x - 11 + k, yb - 8 - k * 9, x + 11 - k, yb - k * 9 - 1), cor, ld=(-0.4, -0.9), tones=3)
+        F(c, rect(x - 11 + k, yb - 8 - k * 9, x + 11 - k, yb - 8 - k * 9), "#8a6a20")
+    F(c, rect(x - 3, yb - 6, x + 3, yb - 2), "#2a1a10")
+    for dx, dy in ((20, 20), (-18, 28), (14, 34)):
+        F(c, ell(x + dx, yb - dy, 1.5, 1.2), "#2a2a2a")
+
+
+# ================================================================================================ PIRATA / AVENTURA MAR (capricho)
+def pilha_moedas(c, x, yb, w=50, h=22, cor="#e8c040"):
+    P(c, poly([(x - w / 2, yb), (x - w * 0.3, yb - h * 0.6), (x - w * 0.1, yb - h), (x + w * 0.15, yb - h * 0.8), (x + w * 0.36, yb - h * 0.5), (x + w / 2, yb)]), cor, ld=(-0.4, -0.9), tones=5, grain=0.5, seed=x)
+    r = _rng(x)
+    for _ in range(int(w * 0.5)):
+        px = x + r.uniform(-w * 0.4, w * 0.4); py = yb - r.uniform(2, h * 0.8)
+        F(c, ell(px, py, 2, 1.1), claro(hexa(cor), 1.3))
+    for dx, co in ((-w * 0.2, "#d83a5a"), (w * 0.12, "#3aa8e8"), (w * 0.3, "#58d878")):
+        F(c, poly([(x + dx, yb - h * 0.6), (x + dx + 3, yb - h * 0.6 - 4), (x + dx + 6, yb - h * 0.6)]), co)
+    c.L.glow(x, yb - h * 0.6, w * 0.7, hexa(cor), 0.35, ry=h)
+
+
+def corda_rolo(c, x, yb, r=14, cor="#c8b078"):
+    for k in range(4):
+        F(c, ell(x, yb - 4 - k * 3, r - k, 4) & ~ell(x, yb - 4 - k * 3, r - k - 2, 2.6), hexa(cor) if k % 2 == 0 else escuro(hexa(cor), 0.8))
+    F(c, ell(x, yb - 14, r - 4, 3), escuro(hexa(cor), 0.7))
+    F(c, line([(x + r - 4, yb - 12), (x + r + 12, yb - 4)], 2), hexa(cor))
+
+
+def papagaio(c, x, y, cor="#d83a3a", cor2="#3a8ad8", dir=1):
+    F(c, line([(x - 12, y + 16), (x + 12, y + 16)], 2), "#6a4a2a")
+    P(c, ell(x, y + 4, 6, 11), cor, ld=(-0.5, -0.8), tones=4)
+    P(c, poly([(x - 2, y + 12), (x - 5, y + 28), (x + 2, y + 26), (x + 3, y + 12)]), cor2, ld=(-0.3, -0.9), tones=3)
+    P(c, ell(x + dir * 2, y - 8, 5, 5), cor, ld=(-0.5, -0.8), tones=3)
+    F(c, poly([(x + dir * 6, y - 9), (x + dir * 11, y - 6), (x + dir * 6, y - 4)]), "#f0e8c0"); F(c, ell(x + dir * 3, y - 9, 1, 1), "#1a1a22")
+    F(c, poly([(x - dir * 4, y), (x - dir * 10, y + 8), (x - dir * 3, y + 10)]), cor2)
+
+
+def balas_pilha(c, x, yb, n=3):
+    k = 0
+    for row in range(n):
+        for j in range(n - row):
+            P(c, ell(x + (j - (n - row - 1) / 2) * 11, yb - 5 - row * 9, 5.5, 5.5), "#2a2c36", ld=(-0.5, -0.8), tones=4)
+            k += 1
+
+
+def espadas_cruzadas(c, x, y, w=50, cor="#c8d0dc"):
+    for sg in (-1, 1):
+        F(c, line([(x - sg * w / 2, y - w * 0.4), (x + sg * w / 2, y + w * 0.4)], 3), hexa(cor))
+        F(c, line([(x - sg * w / 2, y - w * 0.4), (x + sg * w / 2, y + w * 0.4)], 1), "#ffffff")
+        F(c, ell(x + sg * w / 2, y + w * 0.4, 4, 4), "#c89a3a"); F(c, line([(x + sg * w * 0.38, y + w * 0.28), (x + sg * w * 0.38 + 8, y + w * 0.28 - sg * 8)], 2), "#c89a3a")
+    P(c, ell(x, y, 6, 6), "#6a4a2a", ld=(-0.5, -0.8), tones=3)
+
+
+def garrafa_mensagem(c, x, y, cor="#7ad8b0"):
+    P(c, ell(x, y, 9, 4), cor, ld=(-0.5, -0.8), tones=3)
+    F(c, rect(x + 7, y - 2, x + 13, y + 2), cor); F(c, rect(x + 13, y - 3, x + 15, y + 3), "#8a5a2a")
+    F(c, rect(x - 5, y - 2, x + 4, y + 2), "#efe6cf")
+
+
+def lanterna_cranio(c, x, y, cor="#ffcf80"):
+    F(c, ell(x, y, 9, 9), "#e8e0d0"); F(c, rect(x - 5, y + 5, x + 5, y + 12), "#e8e0d0")
+    F(c, ell(x - 3.5, y - 1, 2.6, 3), hexa(cor)); F(c, ell(x + 3.5, y - 1, 2.6, 3), hexa(cor))
+    c.L.glow(x, y, 30, hexa(cor), 0.5)
+    c.luz(x, y, 40, hexa(cor), 0.3, "CHAMA")
+    c.fonte(x, y, hexa(cor), 0.3, 200, prof=30, tremor=0.6)
+
+
+# ================================================================================================ CHAPEU DE PALHA (capricho)
+def chapeu_palha_prop(c, x, y, r=18, fita="#d83a3a"):
+    P(c, ell(x, y + 3, r, r * 0.28), "#e8c868", ld=(0, -1), tones=4, grain=0.4, seed=x)
+    P(c, poly([(x - r * 0.5, y + 2), (x - r * 0.42, y - r * 0.55), (x + r * 0.42, y - r * 0.55), (x + r * 0.5, y + 2)]), "#f0d078", ld=(-0.4, -0.9), tones=4, grain=0.4, seed=x + 1)
+    F(c, rect(x - r * 0.5, y - r * 0.15, x + r * 0.5, y + r * 0.1), hexa(fita))
+    for k in range(5):
+        F(c, line([(x - r * 0.9 + k * r * 0.45, y + 3), (x - r * 0.8 + k * r * 0.45, y + 4)], 1), "#b8984a")
+
+
+def carranca(c, x, y, r=22, cor="#e8b848"):
+    P(c, ell(x, y, r, r * 0.95), cor, ld=(-0.4, -0.9), tones=5)
+    for k in range(12):
+        a = k * math.pi / 6
+        P(c, ell(x + math.cos(a) * r, y + math.sin(a) * r, 5, 5), "#c8902a", ld=(-0.4, -0.9), tones=3)
+    F(c, ell(x - r * 0.3, y - r * 0.1, 2.2, 2.6), "#2a1a10"); F(c, ell(x + r * 0.3, y - r * 0.1, 2.2, 2.6), "#2a1a10")
+    F(c, line([(x - r * 0.35, y + r * 0.3), (x, y + r * 0.45), (x + r * 0.35, y + r * 0.3)], 2), "#2a1a10")
+    F(c, poly([(x - 3, y + 1), (x + 3, y + 1), (x, y + 6)]), "#8a5a1a")
+
+
+def espeto_carne(c, x, yb, h=44):
+    F(c, line([(x, yb), (x, yb - h)], 2), "#6a4a2a")
+    for dy in (0.55, 0.75):
+        P(c, ell(x, yb - h * dy, 8, 7), "#a8522a", ld=(-0.5, -0.8), tones=4)
+        F(c, ell(x - 2, yb - h * dy - 2, 3, 2), "#d08040")
+    F(c, rect(x - 3, yb - h * 0.35, x + 3, yb - h * 0.3), "#e8e0d0"); F(c, ell(x, yb - h * 0.32, 5, 3), "#e8e0d0")
+
+
+def laranjeira(c, x, yb, h=90):
+    P(c, rect(x - 4, yb - h * 0.5, x + 4, yb), "#5a3a22", ld=(-1, 0), tones=3, grain=0.3, seed=x)
+    P(c, ell(x, yb - h * 0.75, h * 0.38, h * 0.3), "#2a8a3a", ld=(-0.4, -0.9), tones=4, grain=0.4, seed=x)
+    r = _rng(x)
+    for _ in range(9):
+        F(c, ell(x + r.uniform(-h * 0.3, h * 0.3), yb - h * 0.75 + r.uniform(-h * 0.2, h * 0.2), 4, 4), "#f08a1a")
+
+
+def rede_frutas(c, x, y, fios=26, cor="#c8b078"):
+    F(c, line([(x, y - fios), (x, y - 6)], 1), "#6a4a2a")
+    P(c, ell(x, y + 4, 12, 12), cor, ld=(-0.3, -0.9), tones=3, grain=0.3, seed=x)
+    for k, (dx, dy, co) in enumerate(((-4, 1, "#f08a1a"), (4, 2, "#e8402a"), (0, 8, "#f0d030"), (-6, 8, "#f08a1a"), (6, 8, "#68c040"))):
+        F(c, ell(x + dx, y + dy, 4, 4), co)
+    for a in np.linspace(0.2, 2.9, 6):
+        F(c, line([(x + math.cos(a) * 12, y + 4 + math.sin(a) * 12), (x + math.cos(a + 0.5) * 12, y + 4 + math.sin(a + 0.5) * 12)], 1), "#6a5a38")
+
+
+# ================================================================================================ PUNHO DE FOGO (capricho)
+def punho_emblema(c, x, y, r=34, cor="#e8a030", fogo="#ff6a1c"):
+    """Emblema de punho cerrado envolto em chamas (original), aceso."""
+    P(c, ell(x, y + 4, r * 0.62, r * 0.55), cor, ld=(-0.5, -0.8), tones=5)
+    for k in range(4):
+        P(c, rrect(x - r * 0.55 + k * r * 0.28, y - r * 0.34, x - r * 0.35 + k * r * 0.28, y + r * 0.1, 3), cor, ld=(-0.5, -0.8), tones=4)
+    P(c, rrect(x - r * 0.72, y + r * 0.0, x - r * 0.5, y + r * 0.34, 4), cor, ld=(-0.5, -0.8), tones=4)
+    P(c, rect(x - r * 0.4, y + r * 0.45, x + r * 0.4, y + r * 0.8), escuro(hexa(cor), 0.75), ld=(-0.5, -0.8), tones=4)
+    for k, dx in enumerate((-0.45, -0.15, 0.2, 0.5)):
+        h = r * (0.55 + 0.25 * (k % 2))
+        F(c, poly([(x + dx * r - 6, y - r * 0.4), (x + dx * r, y - r * 0.4 - h), (x + dx * r + 6, y - r * 0.4)]), hexa(fogo))
+        F(c, poly([(x + dx * r - 3, y - r * 0.4), (x + dx * r, y - r * 0.4 - h * 0.55), (x + dx * r + 3, y - r * 0.4)]), "#ffd060")
+    c.L.glow(x, y - r * 0.4, r * 1.4, hexa(fogo), 0.55, ry=r)
+    c.luz(x, y - r * 0.3, r * 1.8, hexa(fogo), 0.5, "CHAMA")
+    c.fonte(x, y - r * 0.3, hexa(fogo), 0.5, 320, prof=50, tremor=0.8)
+
+
+def saco_pancada(c, x, y0, yb, w=22, cor="#8a3a22"):
+    F(c, line([(x, y0), (x, y0 + 16)], 2), "#3a3a44")
+    P(c, rrect(x - w / 2, y0 + 14, x + w / 2, yb, 8), cor, ld=(-0.6, -0.5), tones=4, grain=0.3, seed=x)
+    for yy in (y0 + 24, yb - 18):
+        F(c, rect(x - w / 2, yy, x + w / 2, yy + 3), "#2a1210")
+    F(c, poly([(x - 5, yb - 30), (x, yb - 44), (x + 5, yb - 30)]), "#ff8a30")
+    F(c, rect(x - w / 2 + 2, y0 + 30, x - w / 2 + 4, yb - 20), claro(hexa(cor), 1.35))
+
+
+def haltere_pedra(c, x, yb, w=46):
+    F(c, rect(x - w / 2, yb - 5, x + w / 2, yb - 3), "#2a2a32")
+    P(c, ell(x - w / 2, yb - 4, 9, 11), "#4a3a3c", ld=(-0.5, -0.8), tones=4, grain=0.4, seed=x)
+    P(c, ell(x + w / 2, yb - 4, 9, 11), "#4a3a3c", ld=(-0.5, -0.8), tones=4, grain=0.4, seed=x + 1)
+    F(c, line([(x - w / 2 - 3, yb - 8), (x - w / 2 + 3, yb - 3)], 1), "#ff7a30")
+
+
+def tocha_navio(c, x, y, h=30, cor="#ff9a40"):
+    F(c, line([(x, y), (x, y + h)], 3), "#2a1a10")
+    P(c, poly([(x - 5, y + 4), (x + 5, y + 4), (x + 3, y - 4), (x - 3, y - 4)]), "#3a3a44", ld=(-0.5, -0.8), tones=3)
+    F(c, poly([(x - 5, y - 4), (x - 2, y - 16), (x + 1, y - 8), (x + 4, y - 20), (x + 6, y - 4)]), hexa(cor))
+    F(c, poly([(x - 2, y - 4), (x + 1, y - 12), (x + 3, y - 4)]), "#ffe070")
+    c.L.glow(x, y - 8, 40, hexa(cor), 0.7)
+    c.luz(x, y - 8, 56, hexa(cor), 0.6, "CHAMA")
+    c.fonte(x, y - 8, hexa(cor), 0.6, 320, prof=50, tremor=0.8)

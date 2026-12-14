@@ -2,6 +2,7 @@
 Lazer = ilha vulcanica com rios de lava e arena de fogo; Casa = cabine com braseiro e janela para o vulcao; Comer = churrasco na praia de cinzas."""
 from __future__ import annotations
 
+import math
 import numpy as np
 
 import pix
@@ -66,11 +67,23 @@ def t_fundo(c):
         cordas(c, [(x0, 6), (x1, 296)], "#0e0504", 1)
     balaustrada(c, 0, 768, 300, 30, "#2a1210", 20, topo="#4a2418")
     c.L.glow(384, 270, 150, hx(LAVA), 0.18, ry=40)
+    punho_emblema(c, 384, 150, 34) if False else None
+    for x in (20, 250, 520, 748):
+        tocha_navio(c, x, 232, 36)
+    bandeira_pirata(c, 384, 40, 0, 0, haste=0) if False else None
+    F(c, poly([(300, 20), (468, 20), (468, 44), (384, 60), (300, 44)]), "#4a1a1a")
+    punho_emblema(c, 384, 62, 20)
+    luz_janela(c, 384, 250, 260, "#ff8a40", 0.55, prof=110)
+    luz_janela(c, 560, 220, 150, "#ff7a30", 0.4, prof=140)
 
 
 def t_chao(c):
     chaos.tabuas(c, "#4a2a1c", seed=3, tile=220)
     chaos.aneis_runicos(c, (240, 520, 790), "#ff6a1c", "#ffc040", rx=60, ry=12, pontos="#ffd070", luz=0.1)
+    desgaste_piso(c, "#0a0404", 0.28, seed=3)
+    for x in (240, 520, 790):
+        c.L.shade_add(ell(x, 396, 80, 14), (255, 120, 40), 0.18)
+    sombra_chao(c, [(300, GY + 4, 170), (130, GY + 6, 50), (940, GY + 6, 50), (400, GY + 4, 60), (790, GY + 6, 60)])
 
 
 def t_meio(c):
@@ -84,11 +97,19 @@ def t_meio(c):
     canhao(c, 680, GY + 6, -1, "#1a1a22", "#3a1e14", 50)
     barril(c, 880, GY + 8, 26, 32, "#3a1e14")
     escoria_rocha(c, 600, GY + 8, 24, 12)
+    saco_pancada(c, 560, 60, GY + 4, 24)
+    haltere_pedra(c, 640, GY + 8, 46)
+    corda_rolo(c, 860, GY + 8, 12, "#6a4a2a") if False else None
+    balas_pilha(c, 740, GY + 8, 3)
+    miudeza(c, "garrafa", 240, GY - 40, "#6a2a3a", 0.9) if False else None
+    miudeza(c, "caneca", 330, GY - 42, "#c8a040") if False else None
+    miudeza(c, "cranio", 380, GY - 40, "#e8e0d0", 0.8) if False else None
     pix.outline(L, 0.3)
 
 
 def t_frente(c):
     _frente_brasa(c, 5)
+    frente_particulas_luz(c, 14, "#ff9a40", seed=9, k=(0.1, 0.26))
 
 
 # ================================================================================================ LAZER: ilha vulcânica
@@ -102,11 +123,19 @@ def l_fundo(c):
     vulcao(c, 90, 300, 220, 110, "#2a1a22", LAVA, cratera=0.14, brilho=0.6, seed=5)
     vulcao(c, 700, 300, 200, 90, "#2a1a22", LAVA, cratera=0.14, brilho=0.6, seed=6)
     c.L.fill(rect(0, 296, 768, 304), hx("#1a0c10"))
+    punho_emblema(c, 400, 120, 28) if False else None
+    for x, y in ((250, 270), (560, 262)):
+        c.L.glow(x, y, 60, hx(LAVA), 0.3, ry=20)
+    nevoa(c, ys=(290, 302), cor="#8a3018", k=0.16, passo=100, raio=110, ry=10, x1=768)
+    luz_janela(c, 400, 90, 260, "#ff8a40", 0.65, prof=160)
 
 
 def l_chao(c):
     chaos.rocha_vulcanica(c, "#2e2228", LAVA, seed=6, rachaduras=26, amp=14, rim="#7a2a1a")
     chaos.aneis_runicos(c, (512,), "#ff6a1c", "#ffc040", rx=110, ry=16, y=398, pontos="#ffd070", luz=0.1)
+    chao_detalhes(c, "terra", seed=6, n=0.9, cor="#ff6a1c") if False else None
+    desgaste_piso(c, "#050204", 0.22, seed=6)
+    sombra_chao(c, [(80, GY + 6, 50), (950, GY + 6, 50), (610, GY + 4, 70)])
 
 
 def l_meio(c):
@@ -122,11 +151,17 @@ def l_meio(c):
     escoria_rocha(c, 270, GY + 8, 24, 12)
     cranio_dragao(c, 610, GY + 4, 54)
     pilha_ossos(c, 650, GY + 6, 4)
+    punho_emblema(c, 470, GY - 40, 24) if False else None
+    arco_ruina(c, 450, GY + 6, 90, 120, "#3a2a2a", "#ff6a1c") if False else None
+    tocha_navio(c, 220, GY - 14, 40); tocha_navio(c, 800, GY - 14, 40)
+    haltere_pedra(c, 400, GY + 10, 40) if False else None
+    miudeza(c, "papel", 540, GY + 12, "#d8c8a0", 0.8)
     pix.outline(L, 0.3)
 
 
 def l_frente(c):
     _frente_brasa(c, 6)
+    frente_folhas(c, "#12070a", "#2a0e0a", seed=6, alto=True, baixo=False, lados=False)
 
 
 # ================================================================================================ CASA: cabine
@@ -144,11 +179,20 @@ def c_fundo(c):
     estandarte(c, 640, 40, 36, 110, "#9a1e1e", "#e8a030", "sol")
     mapa_parede(c, 520, 170, 70, 50, "#8a6a4a", "#5a1a10")
     arq.rodape(c, 322, 345, "#2a1210")
+    lambril(c, 276, 345, "#2a1210", "ripado", topo="#7a4a2a", seed=3)
+    friso_topo(c, 0, 10, "#2a1210", "#e8a030", dentes=False)
+    punho_emblema(c, 384, 110, 26) if False else None
+    prateleira(c, 40, 230, 120, ("trofeu", "caneca", "cranio"), "#2a1210")
+    P(c, rect(560, 76, 660, 140), "#4a2418", ld=(-0.4, -0.9), tones=3, grain=0.3, seed=4)
+    punho_emblema(c, 610, 120, 18)
+    luz_janela(c, 375, 160, 170, "#ff8a40", 0.5, prof=100)
 
 
 def c_chao(c):
     chaos.tabuas(c, "#4a2418", seed=8, tile=260)
-    chaos.tapete(c, 340, 432, 300, 740, "#6a1218", "#e8a030", "#3a0a10", ("#e8a030", "#3a0a10"), 44, "#d8b878", brilho="#ffb060")
+    tapete_tema(c, 340, 434, 290, 750, "persa", "#6a1218", "#e8a030", "#2a0a0e", franjas="#d8b878")
+    desgaste_piso(c, "#0a0404", 0.26, seed=8)
+    sombra_chao(c, [(170, GY + 6, 180), (760, GY + 4, 180), (440, GY + 6, 40), (620, GY + 8, 50), (960, GY + 4, 50)])
 
 
 def c_meio(c):
@@ -162,11 +206,17 @@ def c_meio(c):
     bau(c, 620, GY + 8, 44, 30, "#3a1e14", "#e8a030")
     rack_armas(c, 960, GY + 4, 56, 66, "#2a1210", "#c0c8d8")
     lustre(c, 700, 120, 34, "#3a3a44", "#ff9a40", 5, 120, "CHAMA")
+    saco_pancada(c, 340, 70, GY + 4, 20) if False else None
+    haltere_pedra(c, 560, GY + 10, 40)
+    tocha_navio(c, 20, GY - 70, 30) if False else None
+    miudeza(c, "vela", 720, ty, "#f0e0c0"); miudeza(c, "livro", 800, ty, "#6a1218") if False else None
+    miudeza(c, "papel", 520, GY + 14, "#d8c8a0")
     pix.outline(L, 0.3)
 
 
 def c_frente(c):
     _frente_brasa(c, 7)
+    frente_particulas_luz(c, 12, "#ff9a40", seed=9, k=(0.08, 0.2))
 
 
 # ================================================================================================ COMER: churrasco na praia de cinzas
@@ -181,12 +231,18 @@ def m_fundo(c):
     barco_silh(c, 600, 246, 130, 80, "#12060c", 2, "#2a1018")
     bandeira_pirata(c, 600, 170, 0, 0, haste=0) if False else None
     c.L.fill(poly([(0, 300), (0, 282), (200, 292), (420, 284), (768, 294), (768, 300)]), hx("#241418"))
+    nevoa(c, ys=(292, 304), cor="#8a3018", k=0.14, passo=100, raio=110, ry=10, x1=768)
+    luz_janela(c, 190, 130, 220, "#ff8a40", 0.55, prof=140)
+    luz_janela(c, 560, 240, 150, "#ffb060", 0.35, prof=100)
 
 
 def m_chao(c):
     chaos.terreno(c, "#4a2a26", "#2e1a1a", "terra", seed=11, amp=10, rim="#c84a20", bias=0.5)
     chaos.poca(c, 512, 428, 300, 12, cor="#ff6a1c", brilho="#ffe08a", seed=3)
     chaos.pedras_caminho(c, 408, 300, 800, 70, "#4a3a3c", seed=4)
+    chao_detalhes(c, "terra", seed=11, n=0.9)
+    c.L.shade_add(ell(700, 410, 130, 22), (255, 120, 40), 0.24)
+    sombra_chao(c, [(330, GY + 4, 190), (700, GY + 6, 110), (110, GY + 8, 60), (890, GY + 6, 80)])
 
 
 def m_meio(c):
@@ -202,11 +258,18 @@ def m_meio(c):
     cranio_dragao(c, 910, GY + 6, 50)
     escoria_rocha(c, 560, GY + 10, 22, 10)
     lava_poca(c, 520, GY + 38, 40, 7)
+    tocha_navio(c, 480, GY - 18, 40) if False else None
+    miudeza(c, "garrafa", 280, ty, "#6a2a3a", 1.0) if False else None
+    haltere_pedra(c, 1000, GY + 8, 36) if False else None
+    saco_pancada(c, 1000, 60, GY + 6, 22) if False else None
+    miudeza(c, "ovo", 360, ty, "#f0e8d0") if False else None
+    corda_rolo(c, 480, GY + 10, 12, "#6a4a2a")
     pix.outline(L, 0.3)
 
 
 def m_frente(c):
     _frente_brasa(c, 8)
+    frente_particulas_luz(c, 14, "#ff9a40", seed=9, k=(0.1, 0.26))
 
 
 _FOGO = ("#3A0E2A", "#E8701C")

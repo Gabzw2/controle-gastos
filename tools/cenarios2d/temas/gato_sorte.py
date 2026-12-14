@@ -143,7 +143,7 @@ def m_frente(c): _frente(c, 6)
 
 _NOITE = ("#10061E", "#6A2A2A")
 def _br(n=30): return emissor("BRILHO", n, 0, 60, 1024, 380, "#FFB050", tam=1.4, periodo=6)
-AMBIENTES = {
+_AMB_BASE = {
     "trabalho": Amb(t_longe, t_fundo, t_chao, t_meio, t_frente, post="int", reserva=_NOITE, luz=("#FFD070", "#2A0A10"),
                     emissores=[_br(26), emissor("BRILHO", 10, 700, 280, 820, 340, "#F0C850", tam=1.6, periodo=3)], vivos=[vivo("CRISTAL", "MEIO", 700, 280, a=130, b=90, cor="#FFE890", n=10, seed=3)]),
     "lazer": Amb(l_longe, l_fundo, l_chao, l_meio, l_frente, post="ext", reserva=_NOITE, luz=("#FF9A5A", "#2A0A10"),
@@ -154,4 +154,71 @@ AMBIENTES = {
     "comer": Amb(m_longe, m_fundo, m_chao, m_meio, m_frente, post="int", reserva=_NOITE, luz=("#FFB050", "#2A0A10"),
                  emissores=[_br(24), emissor("FAISCA", 6, 60, 200, 250, 280, "#FFB050", tam=1.2, periodo=3)],
                  vivos=[vivo("COLUNA", "MEIO", 140, 300, a=110, b=26, cor="#FFFFFF", n=7, alfa=0.3, seed=2, periodo=4.2), vivo("COLUNA", "MEIO", 790, 340, a=70, b=18, cor="#FFFFFF", n=5, alfa=0.2, seed=3, periodo=4.8)]),
+}
+
+# ====== CAPRICHO (rodada 2)
+def X_t_fundo(c):
+    envelopes_pendentes(c, [(150, 40), (200, 56), (415, 36), (470, 56), (540, 40), (720, 60)])
+    tiras_papel(c, 20, 160, 260, 7, seed=1); tiras_papel(c, 590, 740, 250, 7, seed=2)
+    quadro_pequeno(c, 420, 190, 50, 40, "#c8a850", "#a02a2a", "peixe") if False else None
+    relogio_parede(c, 310, 70, 14, "#f0e0c0", "#c8a850")
+    c.L.glow(384, 30, 90, hx("#ffd070"), 0.25, ry=30)
+    luz_prop(c, 385, 34, 110, "#ffd070", 0.4, glow=0.0)
+def X_t_meio(c):
+    bule_cha(c, 380, GY - 66); cesto_vapor(c, 140, GY - 66, 3, 16)
+    cesta(c, 1000, GY + 6, 34, 22, "#b08848") if False else None
+    for x in (30, 1000): gato_dourado(c, x, GY + 4, 36) if False else None
+    c.L.paint(rect(30, GY - 28, 70, GY + 4), hx("#5a2a14"), ld=(-0.7, -0.4), tones=3); c.L.fill(rect(34, GY - 24, 66, GY - 20), hx("#f0c850"))
+def X_t_chao(c): tapete_estilo(c, "moedas", 352, 432, 160, 870, "#8a1a1a", "#c8503a", "#f0c850", cor3="#f0c850")
+def X_t_frente(c): cortina_frente(c, 1, "#6a0a0a", "#f0c850", 100, 280, 1); cortina_frente(c, -1, "#6a0a0a", "#f0c850", 100, 280, 2)
+
+def X_l_fundo(c):
+    tiras_papel(c, 20, 300, 200, 12, seed=4)
+    for x in (250, 500): c.L.glow(x, 250, 90, hx("#ffb050"), 0.18, ry=50)
+    envelopes_pendentes(c, [(60, 100), (200, 120), (410, 110), (560, 100), (700, 120)])
+def X_l_meio(c):
+    cesto_vapor(c, 60, GY + 4, 4, 18); cesto_vapor(c, 100, GY + 4, 3, 16)
+    c.L.paint(rect(980, GY - 30, 1010, GY + 4), hx("#5a2a14"), ld=(-0.7, -0.4), tones=3)
+    for x in (990, 1000): garrafa_sake(c, x, GY - 30, 18, "#f0e8d0", "#c02a2a")
+    bule_cha(c, 700 + 50, GY + 4) if False else None
+def X_l_chao(c):
+    pegadas_gato(c, 370, 640, 412, 8, "#2a1408", 90, 3)
+    for x, y in ((120, 405), (880, 410), (560, 430)): c.L.fill(ell(x, y, 4, 2.6), hx("#f0c850")); c.L.fill(ell(x, y, 2, 1.2), hx("#8a6a20"))
+def X_l_frente(c): cortina_frente(c, 1, "#6a0a0a", "#f0c850", 70, 150, 3) if False else None
+
+def X_c_fundo(c):
+    prateleira(c, 40, 230, 80, "bonecas", "#4a2414", seed=1) if False else None
+    prateleira(c, 330, 120, 100, "vasos", "#4a2414", seed=2); prateleira(c, 700, 120, 60, "livros", "#4a2414", seed=3)
+    tiras_papel(c, 20, 140, 250, 5, seed=3)
+    envelopes_pendentes(c, [(230, 40), (480, 36), (690, 50)])
+    quadro_pequeno(c, 330, 250, 40, 30, "#c8a850", "#7a1a1a", "pata")
+    luz_prop(c, 560, 170, 100, "#ffd070", 0.3, glow=0.0)
+def X_c_meio(c):
+    bule_cha(c, 500, GY + 4)
+    c.L.paint(rect(960, GY - 30, 1000, GY + 4), hx("#5a2a14"), ld=(-0.7, -0.4), tones=3); c.L.fill(rect(964, GY - 26, 996, GY - 22), hx("#f0c850"))
+    cama_gato(c, 600, GY + 8, 50, "#c02a2a", "#f0c850")
+def X_c_chao(c): pegadas_gato(c, 380, 640, 418, 7, "#2a1408", 80, 5)
+def X_c_frente(c): cortina_frente(c, -1, "#6a0a0a", "#f0c850", 90, 240, 4)
+
+def X_m_fundo(c):
+    c.L.fill(rect(40, 66, 270, 70), hx("#2a0a08"))
+    for x in (70, 120, 170, 230): c.L.fill(line([(x, 70), (x, 80)], 1), hx("#c8a850")); c.L.fill(ell(x, 90, 8, 10), hx("#c8503a")) if x % 100 else c.L.fill(ell(x, 90, 8, 10), hx("#c8a850"))
+    prateleira(c, 590, 210, 120, "frascos", "#4a2414", seed=3); prateleira(c, 590, 260, 120, "xicaras", "#4a2414", seed=4)
+    envelopes_pendentes(c, [(320, 60), (420, 40), (580, 50)])
+    luz_prop(c, 155, 145, 120, "#ffb050", 0.5, "CHAMA", glow=0.0)
+def X_m_meio(c):
+    cesto_vapor(c, 260, GY - 56, 3, 16); bule_cha(c, 300, GY - 56)
+    c.L.paint(rect(900, GY - 20, 930, GY + 4), hx("#5a2a14"), ld=(-0.7, -0.4), tones=3)
+def X_m_chao(c): tapete_estilo(c, "ondas", 356, 432, 600, 980, "#8a1a1a", "#c8503a", "#f0c850")
+def X_m_frente(c): cortina_frente(c, 1, "#6a0a0a", "#f0c850", 90, 240, 6)
+
+AMBIENTES = {
+    "trabalho": mais(_AMB_BASE["trabalho"], fundo=X_t_fundo, meio=X_t_meio, chao=X_t_chao, frente=X_t_frente,
+                     vivos=[vivo("COLUNA", "MEIO", 140, 300, a=50, b=14, cor="#FFFFFF", n=4, alfa=0.22, seed=3, periodo=4.5)]),
+    "lazer": mais(_AMB_BASE["lazer"], longe=lambda c: lua_ext(c, 380, 110, "#ffd8b0", 0.4, 100), fundo=X_l_fundo, meio=X_l_meio, chao=X_l_chao,
+                  vivos=[vivo("COLUNA", "MEIO", 60, 330, a=60, b=16, cor="#FFFFFF", n=4, alfa=0.25, seed=3, periodo=4.2), vivo("PASSAROS", "FUNDO", 0, 40, a=3.0, b=100, cor="#16061A", n=2, seed=3)]),
+    "casa": mais(_AMB_BASE["casa"], fundo=X_c_fundo, meio=X_c_meio, chao=X_c_chao, frente=X_c_frente,
+                 vivos=[vivo("COLUNA", "MEIO", 500, 340, a=40, b=10, cor="#FFFFFF", n=3, alfa=0.18, seed=3, periodo=5), vivo("SOBE", "MEIO", 100, 100, a=800, b=260, cor="#FFD070", n=8, alfa=0.7, seed=4, periodo=9, plus=True)]),
+    "comer": mais(_AMB_BASE["comer"], fundo=X_m_fundo, meio=X_m_meio, chao=X_m_chao, frente=X_m_frente,
+                  vivos=[vivo("COLUNA", "MEIO", 260, 310, a=50, b=14, cor="#FFFFFF", n=4, alfa=0.22, seed=5, periodo=4.5), vivo("SOBE", "MEIO", 100, 100, a=800, b=260, cor="#FFD070", n=8, alfa=0.7, seed=6, periodo=9, plus=True)]),
 }

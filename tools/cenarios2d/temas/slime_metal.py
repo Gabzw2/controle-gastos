@@ -11,6 +11,7 @@ import ceus, arq, chaos
 from props_base import *
 from props_dragoes import *
 from props_cenas_ping_slime import *
+from props_ping_slime_2 import *
 from props import crystal, crystal_cluster, book_rows, rock
 from mundo import YH
 
@@ -60,13 +61,26 @@ def t_fundo(c):
     L.paint(rect(300, 40, 380, 100), hx("#2a2e36"), ld=(0, -1), tones=2)     # chamine de ventilacao
     for k in range(6):
         L.fill(line([(304, 48 + k * 9), (376, 48 + k * 9)], 2), hx("#4a505e"))
+    canos(c, [(768, 60), (680, 60), (680, 140)], 9, "#c0392a", "#e86a5a")
+    canos(c, [(0, 200), (60, 200), (60, 230)], 7, "#3a88c8", "#7ac0f0")
+    bins_pecas(c, 20, 70, 140, 150, 5, 3, ("#d8a040", "#58b8e0", "#e8603a", "#58c878"), seed=2)
+    tela_dados(c, 440, 130, 70, 46, "#58ff9a", 2); tela_dados(c, 520, 150, 52, 36, "#58d8ff", 3)
+    neon_tira(c, 20, 332, 748, 332, LAR, 0.2, 4, 2)
+    faixa_perigo(c, 0, 768, 336, 344, "#f0c040", "#22262e", 12)
+    pegboard(c, 670, 200, 750, 280, "#5a6272", ("chave", "martelo", "serra"), seed=3)
+    relogio_parede(c, 330, 280, 12, "#e8e0c8", "#4a505e")
+    lampada_industrial(c, 200, 70, 50, "#ffd890", 0.45); lampada_industrial(c, 480, 52, 34, "#ffd890", 0.45)
+    luz_janela(c, 380, 120, "#ffd8a0", 160, 0.3)
+    sombra_parede(c, 0, 345, 0.3, (10, 12, 18))
     arq.rodape(c, 322, 345, "#2a2e3a")
     arq.viga_teto(c, h=16, cor="#2a2e3a", passo=96, larg=10)
 
 
 def t_chao(c):
     chaos.lajes(c, "#4a5262", tile=96, seed=4, haze=("#2a2e3a", 0.4, 60))
-    chaos.tapete(c, 346, 438, 300, 740, cor="#3a3e48", borda=LATAO, faixa="#5a6272", losango=(LATAO, "#2a2e36"), franjas="#9aa4b4", brilho=None)
+    tapete_borda_tema(c, 346, 438, 300, 740, "#3a3e48", LATAO, "engrenagens", LATAO, 44, seed=3, franja="#9aa4b4")
+    desgaste_piso(c, "#14161c", 80, 350, 440, seed=4, rachaduras=3, manchas="#c8a040")
+    faixa_perigo(c, 60, 260, 430, 440, "#f0c040", "#22262e", 12); faixa_perigo(c, 770, 960, 430, 440, "#f0c040", "#22262e", 12)
 
 
 def t_meio(c):
@@ -79,6 +93,11 @@ def t_meio(c):
     forja(c, 880, GY, 90, 80, "#4a505e", LAR, True)
     barril(c, 570, GY + 2, 28, 38, "#6a4a30")
     sucata(c, 990, GY + 2, 60, 30, "#5a6272", "#8a5a3a", 3)
+    caixa_ferramentas(c, 420, GY + 4, 46, 34, "#c0392a")
+    caneca(c, 270, ty - 1, "#58b8e0"); papeis(c, 130, ty - 1, 2, seed=4)
+    caixa_suprimentos(c, 610, GY + 4, 34, 26, "#3a88c8", "#f0c040", 2)
+    vaso_planta(c, 40, GY + 4, 26, "#6a4a30", "#58c878", "cacto", 3)
+    livro_solto(c, 480, GY + 6, "#d8a040")
     pix.outline(L, 0.3)
 
 
@@ -98,10 +117,22 @@ def l_fundo(c):
     guindaste(c, 560, 312, 220, 120)
     for x in (230, 300):
         canos(c, [(x, 260), (x, 312)], 8, "#6a5a4a")
+    bandeirola(c, 0, 768, 120, 24, ("#e8603a", "#f0c040", "#58b8e0", "#58c878"), 22, "#2a2e36")
+    for x, col in ((40, "#c0392a"), (700, "#3a88c8")):
+        L.paint(ell(x, 330, 24, 14), hx(col), ld=(-0.5, -0.8), tones=3)
+    luz_janela(c, 560, 120, "#ffd8a0", 220, 0.3)
+    lampada_industrial(c, 160, 190, 190, "#ffd890", 0.4)
 
 
 def l_chao(c):
     chao_liso(c, "#7a6a58", "#3a322a", seed=7, amp=14, rim="#a8967a", ruido=0.3, pontos=("#c8b898", 140), linhas=("#5a4a3a", 40))
+    for _ in range(14):      # trilhas de pneu e manchas de oleo
+        x = c.rng.uniform(0, 1024); y = c.rng.uniform(360, 440)
+        c.L.shade_add(ell(x, y, c.rng.uniform(16, 40), 3), hx("#14161c"), 0.45)
+    for k in range(2):
+        pts = [(40 + t * 22, 410 + k * 10 + np.sin(t / 5) * 3) for t in range(0, 44)]
+        c.L.shade_add(line(pts, 2) & (pix.YY >= 340), hx("#2a2218"), 0.5)
+    faixa_perigo(c, 400, 560, 436, 444, "#f0c040", "#22262e", 12)
     chaos.poca(c, 780, 420, 130, 8, cor="#2a3a4a", brilho="#7a8a9a", seed=2)
 
 
@@ -115,6 +146,11 @@ def l_meio(c):
     sucata(c, 880, GY + 4, 150, 80, "#5a6272", "#8a5a3a", seed=8)
     braseiro(c, 580, GY, 34, LAR)
     rock(L, 470, GY + 8, 24, 11, "#6a6a74", 3)
+    caixa_ferramentas(c, 400, GY + 6, 44, 32, "#c0392a")
+    caixa_suprimentos(c, 650, GY + 4, 34, 26, "#3a88c8", "#f0c040", 3)
+    barril(c, 990, GY + 4, 28, 36, "#f0c040")
+    antena(c, 520, GY + 2, 80, "#8a94a8", "#58ff9a")
+    c.ilumina(230, GY - 60, 60, "#ffd890", 0.3, "PULSO", prof=40, tremor=0.2, glow=0.5)
     pix.outline(L, 0.3)
 
 
@@ -136,12 +172,23 @@ def c_fundo(c):
     L.paint(rect(60, 80, 200, 220), hx("#2a2e36"), ld=(0, -1), tones=3)       # porta da garagem
     for k in range(9):
         L.fill(line([(62, 90 + k * 14), (198, 90 + k * 14)], 2), hx("#3e444e"))
+    canos(c, [(768, 250), (700, 250), (700, 300)], 8, "#c0392a", "#e86a5a")
+    neon_tira(c, 20, 40, 748, 40, "#58d8ff", 0.2, 4, 2)
+    bins_pecas(c, 560, 200, 680, 270, 5, 3, ("#d8a040", "#58b8e0", "#e8603a", "#58c878"), seed=3)
+    tela_dados(c, 230, 130, 70, 46, "#58d8ff", 4); tela_dados(c, 40, 250, 60, 40, "#58ff9a", 5)
+    quadro_arte(c, 640, 70, 50, 38, "abstrato", "#3a404e", ("#2a2e36", "#ff8a3a", "#58d8ff"), seed=3)
+    relogio_parede(c, 470, 90, 12, "#e8e0c8", "#4a505e")
+    lampada_industrial(c, 120, 60, 40, "#ffd890", 0.4); lampada_industrial(c, 520, 60, 40, "#ffd890", 0.4)
+    luz_janela(c, 385, 150, "#9ae8ff", 150, 0.3)
+    sombra_parede(c, 0, 345, 0.3, (6, 8, 16))
     arq.rodape(c, 322, 345, "#2a2e3a")
 
 
 def c_chao(c):
     chaos.lajes(c, "#464e60", tile=100, seed=6, haze=("#262a38", 0.4, 60))
-    c.L.paint(ell(512, 402, 210, 24), hx("#2a2e3a"), ld=(0, -1), tones=3, grain=0.2, seed=3)
+    tapete_borda_tema(c, 384, 428, 330, 700, "#3a4a68", "#58d8ff", "engrenagens", "#58d8ff", 40, seed=3, franja="#9aa4b4")
+    desgaste_piso(c, "#14161c", 60, 350, 440, seed=6, rachaduras=3, manchas="#58d8ff")
+    faixa_perigo(c, 90, 240, 432, 442, "#f0c040", "#22262e", 12)
 
 
 def c_meio(c):
@@ -156,6 +203,10 @@ def c_meio(c):
     engrenagem(c, 780, GY - 40, 30, "#d8a040", 10, 0.3)
     L.paint(rect(774, GY - 14, 786, GY + 2), hx("#5a6272"), ld=(-1, 0), tones=3)
     painel_controle(c, 900, GY + 2, 100, 74, "#4a5262", ("#ff8a3a", "#58ff9a"), LAR)
+    caixa_ferramentas(c, 290, GY + 4, 44, 32, "#c0392a")
+    abajur(c, 540, GY - 2, 28, "#ffb060", "#5a6272", 0.4)
+    caneca(c, 330, GY - 36, "#ffb060"); livro_solto(c, 640, GY + 6, "#58b8e0")
+    vaso_planta(c, 720, GY + 2, 26, "#6a4a30", "#58c878", "cacto", 3)
     pix.outline(L, 0.3)
 
 
@@ -183,11 +234,22 @@ def m_fundo(c):
     L.paint(rect(40, 60, 160, 110), hx("#2a1a10"), ld=(0, -1), tones=3)
     L.fill(rect(48, 68, 152, 102), hx("#ff8a3a")); L.glow(100, 85, 80, hx("#ff8a3a"), 0.4, ry=30)
     L.fill(poly([(100, 72), (112, 88), (100, 98), (88, 88)]), hx("#fff0b0"))
+    canos(c, [(768, 200), (720, 200), (720, 320)], 8, "#3a88c8", "#7ac0f0")
+    neon_tira(c, 200, 330, 560, 330, "#58d8ff", 0.2, 3, 2)
+    tela_dados(c, 200, 70, 90, 56, "#ffd04a", 4)
+    quadro_arte(c, 360, 80, 50, 40, "abstrato", "#4a3a2a", ("#2a1a10", "#ff8a3a", "#d8a040"), seed=3)
+    bins_pecas(c, 20, 200, 80, 300, 2, 4, ("#d8a040", "#58b8e0", "#e8603a"), seed=4)
+    prateleira(c, 470, 205, 160, ("#d8a040", "#ff8a3a", "#58b8e0", "#8a94a8"), "#4a3a2a", seed=5, tipo="frascos")
+    faixa_perigo(c, 0, 768, 336, 344, "#f0c040", "#22262e", 12)
+    luz_janela(c, 380, 140, "#ffb060", 150, 0.25)
+    sombra_parede(c, 0, 345, 0.3, (10, 8, 8))
     arq.rodape(c, 322, 345, "#3a3238")
 
 
 def m_chao(c):
     chaos.tabuas(c, "#6a4a30", seed=9, tile=260)
+    tapete_borda_tema(c, 396, 436, 330, 640, "#4a3a2a", LATAO, "engrenagens", LATAO, 40, seed=5, franja="#9aa4b4")
+    desgaste_piso(c, "#14100a", 70, 350, 440, seed=8, rachaduras=2, manchas="#ff8a3a")
 
 
 def m_meio(c):
@@ -202,6 +264,10 @@ def m_meio(c):
         barril(c, x, GY + 2, 36, 48, "#6a4a30", "#8a94a8")
     braseiro(c, 300, GY, 36, LAR)
     engrenagem(c, 450, GY - 30, 20, "#d8a040", 9, 0.3)
+    caixa_ferramentas(c, 230, GY + 4, 40, 30, "#c0392a")
+    caneca(c, 720, GY - 62, "#58b8e0"); papeis(c, 880, GY - 62, 2, seed=2)
+    vaso_planta(c, 560, GY + 2, 26, "#6a4a30", "#58c878", "cacto", 5)
+    isopor(c, 40, GY + 4, 30, 22, "#3a88c8")
     for x in (680, 770, 860):
         L.paint(rect(x - 10, GY + 4, x + 10, GY + 8), hx("#4a505e"), ld=(0, -1), tones=2)
         L.paint(rect(x - 2, GY + 8, x + 2, GY + 22), hx("#4a505e"), ld=(-1, 0), tones=2)

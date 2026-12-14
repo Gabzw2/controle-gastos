@@ -11,6 +11,7 @@ import ceus, arq, chaos
 from props_base import *
 from props_dragoes import *
 from props_cenas_ping_slime import *
+from props_ping_slime_2 import *
 from props import crystal, crystal_cluster, book_rows, rock
 from mundo import YH
 
@@ -62,6 +63,17 @@ def t_fundo(c):
     for x in (30, 610):
         monitor(c, x + 40, 120, 60, 44, CIANO, seed=x)
         monitor(c, x + 40, 190, 60, 36, ROSA, seed=x + 1)
+    canos(c, [(0, 28), (768, 28)], 8, "#5a6482", "#8a94b8")
+    canos(c, [(0, 300), (160, 300), (160, 250)], 6, "#5a6482", "#8a94b8")
+    friso(c, 36, 42, "#2a3050", CIANO, 24, "quadrado")
+    neon_tira(c, 20, 60, 20, 320, ROSA, 0.25, 2); neon_tira(c, 748, 60, 748, 320, CIANO, 0.25, 2)
+    quadro_arte(c, 440, 70, 56, 44, "estrelas", "#8a94b8", ("#0a0a3a", "#2a1a78", ROSA), seed=2)
+    ventilacao(c, 440, 130, 50, 30)
+    prateleira(c, 440, 250, 110, (CIANO, ROSA, "#ffd878", "#a8ff9a"), "#5a6482", seed=3, tipo="frascos")
+    prateleira(c, 40, 262, 100, ("#a070ff", CIANO), "#5a6482", seed=4, tipo="caixas")
+    lampada_fluor(c, 120, 52, 60, "#c8f8ff", 0.35); lampada_fluor(c, 650, 52, 60, "#ffd0f8", 0.35)
+    luz_janela(c, 300, 150, "#a8c8ff", 200, 0.4)
+    sombra_parede(c, 0, 345, 0.3, (8, 6, 30))
     arq.rodape(c, 322, 345, "#2a3050")
     arq.viga_teto(c, h=14, cor="#2a3050", passo=96, larg=10)
 
@@ -69,6 +81,9 @@ def t_fundo(c):
 def t_chao(c):
     chaos.lajes(c, "#2e3258", tile=100, seed=4, haze=("#14102e", 0.5, 60))
     chaos.aneis_runicos(c, (210, 512, 814), cor=CIANO, cor2=ROSA)
+    desgaste_piso(c, "#0a0820", 70, 350, 440, seed=4, rachaduras=2, manchas="#58f0ff")
+    for k in range(10):
+        c.L.fill(poly([(30 + k * 24, 436), (42 + k * 24, 436), (32 + k * 24, 446), (20 + k * 24, 446)]) & (pix.YY < 448), hx("#ffd878" if k % 2 == 0 else "#14102e"))
 
 
 def t_meio(c):
@@ -80,6 +95,10 @@ def t_meio(c):
     tubo_vidro(c, 900, GY - 110, GY, 26, "#58f0ff", 0.7)
     painel_controle(c, 980, GY + 2, 80, 70, "#343c5a", (CIANO, ROSA), ROSA)
     orbe(c, 100, GY - 40, 10, ROSA, pedestal="#6a6aa8", yb=GY)
+    caneca(c, 270, GY - 58, CIANO); papeis(c, 200, GY - 58, 2, "#c8d8ff", 2)
+    vaso_planta(c, 560, GY + 2, 30, "#4a4a7a", "#58f0ff", "flor", 3)
+    caixa_suprimentos(c, 440, GY + 4, 32, 24, "#4a4a7a", ROSA, 2)
+    isopor(c, 880, GY + 4, 30, 22, "#6a3ab0")
     pix.outline(L, 0.3)
 
 
@@ -99,12 +118,21 @@ def l_fundo(c):
         cometa(c, x, y, 50, CIANO, -0.5)
     for x, h in ((200, 90), (350, 130), (640, 100)):
         crystal(c.L, x, 346, h, ROSA if x != 350 else CIANO, glow=0.7)
+    ilha_fl = [(60, 280), (700, 250)]
+    for x, y in ilha_fl:
+        asteroide(c, x, y, 40, 22, "#3a2a78", seed=int(x))
+    luz_janela(c, 400, 200, "#c8a8ff", 200, 0.3)
 
 
 def l_chao(c):
     chao_liso(c, "#4a3a98", "#241a58", seed=5, amp=16, rim="#a070ff", ruido=0.2, pontos=("#ffffff", 120), linhas=("#7a58d8", 24))
     chaos.poca(c, 512, 410, 300, 20, cor="#a040e0", brilho="#58f0ff", seed=2)
     chaos.poca(c, 330, 424, 80, 8, cor=CIANO, brilho="#ffffff", seed=3)
+    for _ in range(26):
+        x = c.rng.uniform(0, 1024); y = c.rng.uniform(340, 444)
+        c.L.fill(ell(x, y, c.rng.uniform(4, 12), 1.6), hx("#7a58d8"))
+    for x, y in ((150, 392), (620, 430), (900, 408)):
+        estrela_mar(c, x, y, 6, "#ff6ad0")
 
 
 def l_meio(c):
@@ -115,6 +143,11 @@ def l_meio(c):
     cristal_flutuante(c, 700, GY - 90, 32, CIANO)
     estrela_chao(c, 640, GY - 8, 5, "#fff2a0")
     rock(L, 950, GY + 8, 30, 14, "#4a3a8a", 4)
+    foguete(c, 40, GY + 2, 80, "#c8c8e8", "#a070ff")
+    bandeira_polar(c, 400, GY + 4, 70, ROSA)
+    antena(c, 560, GY + 2, 90, "#8a94b8", CIANO)
+    caixa_suprimentos(c, 880, GY + 4, 30, 22, "#4a3a8a", CIANO, 2)
+    cristais_gelo(c, 740, GY + 2, 0.8, 4, "#58f0ff")
     pix.outline(L, 0.3)
 
 
@@ -136,12 +169,23 @@ def c_fundo(c):
     L.paint(rect(40, 240, 230, 244), hx("#8a84b8"), ld=(0, -1), tones=3)
     for k in range(6):
         L.fill(ell(60 + k * 30, 232, 5, 6), hx(("#ff6ad0", "#58f0ff", "#ffd878")[k % 3]))
+    friso(c, 30, 36, "#2a2448", ROSA, 24, "quadrado")
+    neon_tira(c, 20, 60, 748, 60, ROSA, 0.2, 4, 2)
+    quadro_arte(c, 440, 130, 60, 46, "estrelas", "#8a84b8", ("#0a0a3a", "#2a1a78", CIANO), seed=3)
+    quadro_arte(c, 520, 220, 44, 34, "abstrato", "#8a84b8", ("#1a0a4a", ROSA, CIANO), seed=4)
+    prateleira(c, 640, 252, 100, (ROSA, CIANO, "#ffd878"), "#8a84b8", seed=3, tipo="frascos")
+    ventilacao(c, 250, 130, 50, 30, "#5a5488")
+    cabides(c, 30, 130, 2, 20, ("#a070ff", CIANO), "#8a84b8")
+    luz_janela(c, 355, 150, "#a8c8ff", 160, 0.35)
+    sombra_parede(c, 0, 345, 0.3, (8, 6, 30))
     arq.rodape(c, 322, 345, "#2a2448")
 
 
 def c_chao(c):
     chaos.lajes(c, "#34306a", tile=100, seed=6, haze=("#14102e", 0.45, 60))
-    chaos.tapete(c, 346, 436, 300, 740, cor="#3a2a8a", borda=ROSA, faixa=ROXO, losango=(ROSA, "#4a3aa8"), franjas="#e8c0ff", brilho=CIANO)
+    tapete_borda_tema(c, 346, 436, 300, 740, "#3a2a8a", ROSA, "estrelas", CIANO, 42, seed=3, franja="#e8c0ff")
+    c.L.glow(520, 392, 220, hx(ROSA), 0.07, ry=26)
+    desgaste_piso(c, "#0a0820", 50, 350, 440, seed=6, rachaduras=2)
     chaos.poca(c, 880, 412, 90, 9, cor="#a040e0", brilho=CIANO, seed=3)
 
 
@@ -160,6 +204,9 @@ def c_meio(c):
     globo_terra(c, 790, GY, 20, "#3a7ac0", "#58a050", "#8a84b8")
     tubo_vidro(c, 900, GY - 100, GY, 24, ROSA, 0.6)
     pilha_livros(c, 970, GY, 3, 24, seed=2)
+    abajur(c, 420, GY - 2, 28, "#ffb0f0", "#6a6aa8", 0.35)
+    vaso_planta(c, 560, GY + 2, 30, "#4a4a7a", "#58f0ff", "flor", 4)
+    caneca(c, 700, GY - 2, CIANO); livro_solto(c, 740, GY + 6, ROSA)
     pix.outline(L, 0.3)
 
 
@@ -179,11 +226,20 @@ def m_fundo(c):
     L.paint(rect(60, 252, 710, 268), hx("#6a74a0"), ld=(0, -1), tones=3)
     for k in range(6):
         L.fill(ell(90 + k * 110, 276, 6, 6), hx(("#58ff9a", CIANO, "#ffd04a")[k % 3]))
+    canos(c, [(0, 28), (768, 28)], 8, "#5a6482", "#8a94b8")
+    friso(c, 36, 42, "#2a3050", ROSA, 24, "quadrado")
+    neon_tira(c, 20, 300, 740, 300, CIANO, 0.2, 4, 2)
+    ventilacao(c, 30, 80, 50, 30); ventilacao(c, 700, 80, 50, 30)
+    lampada_fluor(c, 200, 52, 80, "#c8f8ff", 0.4); lampada_fluor(c, 560, 52, 80, "#ffd0f8", 0.4)
+    luz_janela(c, 380, 150, "#a8c8ff", 200, 0.4)
+    sombra_parede(c, 0, 345, 0.3, (8, 6, 30))
     arq.rodape(c, 322, 345, "#2a3050")
 
 
 def m_chao(c):
     chaos.lajes(c, "#2e3258", tile=90, seed=9, haze=("#14102e", 0.5, 60))
+    tapete_borda_tema(c, 396, 436, 620, 990, "#3a2a8a", ROSA, "estrelas", CIANO, 40, seed=4, franja="#e8c0ff")
+    desgaste_piso(c, "#0a0820", 60, 350, 440, seed=8, rachaduras=2, manchas="#ff6ad0")
 
 
 def m_meio(c):
@@ -198,6 +254,9 @@ def m_meio(c):
     tubo_vidro(c, 210, GY - 110, GY, 28, ROSA, 0.6)
     tubo_vidro(c, 260, GY - 110, GY, 28, CIANO, 0.5)
     painel_controle(c, 380, GY + 2, 100, 70, "#3e4868", ("#58ff9a", "#ffd04a"), "#a8ff9a")
+    caneca(c, 740, ty - 1, CIANO); caneca(c, 860, ty - 1, ROSA)
+    vaso_planta(c, 560, GY + 2, 30, "#4a4a7a", "#a8ff9a", "flor", 3)
+    isopor(c, 40, GY + 4, 30, 22, "#6a3ab0"); caixa_suprimentos(c, 990, GY + 4, 30, 22, "#4a3a8a", CIANO, 2)
     pix.outline(L, 0.3)
 
 

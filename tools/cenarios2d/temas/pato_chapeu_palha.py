@@ -2,6 +2,7 @@
 Lazer = ilha tropical com cachoeira e rede; Casa = dormitorio de beliches com vigias; Comer = cozinha-refeitorio do navio."""
 from __future__ import annotations
 
+import math
 import numpy as np
 
 import pix
@@ -59,11 +60,26 @@ def t_fundo(c):
         cordas(c, [(384, 6), (x1, 296)], "#4a3220", 1)
     # amurada com borda clara
     balaustrada(c, 0, 768, 300, 28, "#a86a38", 22, topo="#e8b878")
+    # cabine do timoneiro ao fundo, bandeira de sol, flâmulas e gaivotas
+    P(c, rect(30, 220, 100, 300), "#a86a38", ld=(-0.5, -0.8), tones=4, grain=0.3, seed=2)
+    P(c, poly([(24, 220), (65, 196), (106, 220)]), "#d84a3a", ld=(-0.3, -0.9), tones=3)
+    F(c, rect(48, 236, 82, 268), "#68c8e0")
+    luz_janela(c, 65, 252, 60, "#ffe8a0", 0.3, prof=40)
+    for k in range(10):
+        co = ["#d84a3a", "#f0c040", "#2a8ac0", "#f8f0e0"][k % 4]
+        x0 = 120 + k * 16; yy = 246 + 4 * math.sin(k * 0.8)
+        F(c, poly([(x0, yy), (x0 + 11, yy), (x0 + 5, yy + 14)]), co)
+    F(c, line([(110, 236), (170, 252), (250, 236)], 1), "#3a2a1c") if False else None
+    chapeu_palha_prop(c, 700, 262, 24, "#d83a3a") if False else None
+    luz_janela(c, 384, 170, 220, "#fff8d0", 0.65, solar=True, prof=160)
 
 
 def t_chao(c):
     chaos.tabuas(c, "#d09a58", seed=3, tile=200)
     rosa_ventos(c, 512, 395, 170, 30, "#fff0c0", "#2a5a8a", "#e04a3a")
+    desgaste_piso(c, "#3a2008", 0.2, seed=3)
+    c.L.shade_add(poly([(200, YH + 4), (460, YH + 4), (600, 440), (60, 440)]), (255, 240, 180), 0.14)
+    sombra_chao(c, [(230, GY + 4, 190), (120, GY + 6, 40), (800, GY + 6, 50), (900, GY + 6, 80), (700, GY + 6, 40)])
 
 
 def t_meio(c):
@@ -76,11 +92,20 @@ def t_meio(c):
     barril(c, 700, GY + 6, 28, 34, "#a86a38")
     bau(c, 60, GY + 8, 38, 26, "#a86a38", "#f0c040")
     lanterna_pedra(c, 640, GY + 4, 38, "#a89060", "#ffe0a0", 0.35)
+    chapeu_palha_prop(c, 330, GY - 62, 20)
+    F(c, rect(328, GY - 52, 332, GY - 44), "#3a2616") if False else None
+    espeto_carne(c, 990, GY + 8, 44) if False else None
+    rede_frutas(c, 600, GY - 60, 40)
+    miudeza(c, "caneca", 300, GY - 34, "#e8d8b0") if False else None
+    miudeza(c, "garrafa", 760, GY + 8, "#2a8a4a", 1.0)
+    corda_rolo(c, 520, GY + 10, 13); miudeza(c, "papel", 460, GY + 12)
+    laranjeira(c, 1000, GY + 8, 70) if False else None
     pix.outline(L, 0.3)
 
 
 def t_frente(c):
     _frente_sol(c, 5)
+    frente_particulas_luz(c, 10, "#fffbd0", seed=9, k=(0.1, 0.22))
 
 
 # ================================================================================================ LAZER: ilha tropical
@@ -99,12 +124,21 @@ def l_fundo(c):
     for x, h in ((120, 220), (660, 200)):
         palmeira(c, x, 304, h, 0.2 if x < 400 else -0.2, "#7a5a34", "#2a9a4a", "#5ac060", seed=x)
     c.L.fill(ell(400, 296, 70, 10), hx("#68c8e0"))
+    for x in (30, 150, 560, 740):
+        c.L.fill(ell(x, 304, 30, 8), hx("#68d0a8")) if False else None
+    nevoa(c, ys=(292, 306), cor="#e8fff8", k=0.14, passo=100, raio=110, ry=10, x1=768)
+    luz_janela(c, 400, 120, 220, "#fff8d0", 0.65, solar=True, prof=170)
+    luz_janela(c, 400, 280, 100, "#c8f8ff", 0.3, prof=80)
+    luz_janela(c, 520, 200, 150, "#fff0c0", 0.5, solar=True, prof=120) if False else None
+    luz_janela(c, 720, 330, 70, "#ffd890", 0.35)
 
 
 def l_chao(c):
     chaos.terreno(c, "#f0d898", "#c8c080", "areia", seed=9, amp=10, rim="#fff4c8", bias=0.7)
     chaos.poca(c, 512, 428, 380, 14, cor="#58c8e8", brilho="#ffffff", seed=3)
     chaos.poca(c, 880, 332, 110, 8, cor="#58c8e8", brilho="#ffffff", seed=6)
+    chao_detalhes(c, "areia", seed=9, n=1.3)
+    sombra_chao(c, [(90, GY + 8, 80), (950, GY + 8, 80), (720, GY + 6, 50), (880, GY + 4, 50)])
 
 
 def l_meio(c):
@@ -118,6 +152,21 @@ def l_meio(c):
     toras_assento(c, 720, GY + 6, 50, "#a86a38")
     rock(L, 600, GY + 10, 26, 12, "#a8a090", 4)
     fogueira(c, 880, GY + 4, 30, "#ffb050")
+    carranca(c, 640, GY - 40, 20) if False else None
+    chapeu_palha_prop(c, 150, GY - 90, 22) if False else None
+    espeto_carne(c, 860, GY + 8, 44) if False else None
+    laranjeira(c, 40, GY + 8, 80) if False else None
+    miudeza(c, "garrafa", 800, GY + 8, "#2a8a4a", 0.9) if False else None
+    caixote(c, 440, GY + 10, 30, 24, "#c88a48") if False else None
+    miudeza(c, "ovo", 920, GY + 8, "#f0d070") if False else None
+    rede_frutas(c, 330, GY - 40, 30) if False else None
+    lampiao(c, 720, GY - 40, "#ffe0a0", 0, 0.35); F(c, line([(720, GY - 28), (720, GY + 10)], 2), "#7a5a34")
+    chapeu_palha_prop(c, 330, GY - 66, 20) if False else None
+    miudeza(c, "caneca", 740, GY + 8, "#e8d8b0")
+    miudeza(c, "garrafa", 330, GY + 8); miudeza(c, "caneca", 470, GY + 8)
+    miudeza(c, "papel", 760, GY + 8) if False else None
+    planta_vaso(c, 560, GY + 8, 40, "palmeira") if False else None
+    sombra_chao(c, [(230, GY + 8, 80), (780, GY + 8, 60)])
     pix.outline(L, 0.3)
 
 
@@ -127,6 +176,7 @@ def l_frente(c):
         palmeira(c, x, 470, h, inc, "#2a1a0c", "#0e3a1e", "#14502a", seed=int(x))
     for _ in range(18):
         c.L.glow(rng.uniform(0, 1280), rng.uniform(40, 440), rng.uniform(3, 7), hx("#fffbd0"), rng.uniform(0.1, 0.25))
+    frente_folhas(c, "#0e3a1e", "#14502a", seed=6, alto=True, baixo=False, lados=False)
 
 
 # ================================================================================================ CASA: dormitorio
@@ -146,11 +196,19 @@ def c_fundo(c):
     lanterna_papel(c, 440, 70, 11, "#ffd070", fio=70, forca=0.35)
     mapa_parede(c, 600, 170, 70, 50, "#f0e0b0")
     arq.rodape(c, 322, 345, "#7a4a24")
+    lambril(c, 276, 345, "#8a5a2a", "ripado", topo="#e8b878", seed=3)
+    friso_topo(c, 0, 10, "#7a4a24", "#f0c040", dentes=False)
+    chapeu_palha_prop(c, 540, 200, 22)
+    cantil(c, 590, 190, "#6a8a5a") if False else None
+    prateleira(c, 30, 230, 120, ("livro", "caneca", "planta"), "#7a4a24")
+    quadro_moldura(c, 660, 80, 720, 130, "paisagem", "#c89a3a")
 
 
 def c_chao(c):
     chaos.tabuas(c, "#b87a40", seed=3, tile=240)
-    chaos.tapete(c, 340, 430, 330, 720, "#2a7a9a", "#f0c040", "#1a5a7a", ("#f0c040", "#1a5a7a"), 42, "#f0e8c0")
+    tapete_tema(c, 342, 432, 310, 740, "ondas", "#2a7a9a", "#f0e8c0", "#f0c040", franjas="#f0e8c0")
+    desgaste_piso(c, "#3a2008", 0.2, seed=3)
+    sombra_chao(c, [(200, GY + 8, 220), (760, GY + 8, 220), (480, GY + 6, 50), (540, GY + 8, 40), (370, GY + 4, 40)])
 
 
 def _beliche(c, x, yb, w=150, cor="#a86a38", colcha1="#d84a3a", colcha2="#2a8ac0"):
@@ -175,11 +233,16 @@ def c_meio(c):
     barril(c, 960, GY + 8, 26, 34, "#a86a38")
     lareira(c, 960, 345, 0, 0, "#ffb050") if False else None
     lanterna_pedra(c, 370, GY + 4, 34, "#a89060", "#ffe0a0", 0.35)
+    miudeza(c, "vela", 580, GY - 20) if False else None
+    miudeza(c, "livro", 480, GY - 30, "#3a5a8a"); miudeza(c, "frasco", 510, GY - 30, "#58e8a8") if False else None
+    rede_frutas(c, 300, GY - 80, 30)
+    planta_vaso(c, 40, GY + 8, 50, "palmeira", "#a86a38", "#2a9a4a", "#5ac060") if False else None
     pix.outline(L, 0.3)
 
 
 def c_frente(c):
     _frente_sol(c, 7)
+    frente_particulas_luz(c, 10, "#fffbd0", seed=9, k=(0.1, 0.22))
 
 
 # ================================================================================================ COMER: cozinha-refeitorio
@@ -203,11 +266,21 @@ def m_fundo(c):
         F(c, line([(x, 0), (x, 90 + (x % 3) * 10)], 1), "#3a2a1c")
         F(c, ell(x, 100 + (x % 3) * 10, 9, 12), "#d8a848" if x % 2 else "#c0402a")
     arq.rodape(c, 322, 345, "#7a4a24")
+    friso_topo(c, 0, 10, "#7a4a24", "#f0c040", dentes=False)
+    lambril(c, 276, 345, "#8a5a2a", "ripado", topo="#e8b878", seed=3)
+    espeto_carne(c, 560, 312, 56) if False else None
+    chapeu_palha_prop(c, 400, 60, 24)
+    quadro_moldura(c, 70, 190, 110, 230, "paisagem", "#c89a3a") if False else None
+    luz_janela(c, 120, 150, 100, "#fff8d0", 0.4, prof=60)
+    luz_janela(c, 650, 150, 100, "#fff8d0", 0.4, prof=60)
 
 
 def m_chao(c):
     chaos.tabuas(c, "#b07a40", seed=6, tile=240)
-    c.L.paint(ell(512, 398, 300, 28), hx("#d84a3a"), ld=(0, -1), tones=3, grain=0.3, seed=4)
+    tapete_tema(c, 352, 436, 300, 740, "listras", "#d84a3a", "#f0e0c0", "#7a2a1a", franjas="#f0e0c0")
+    desgaste_piso(c, "#3a2008", 0.2, seed=6)
+    c.L.shade_add(ell(130, 412, 100, 20), (255, 150, 60), 0.2)
+    sombra_chao(c, [(520, GY + 6, 360), (130, GY + 6, 100), (880, GY + 6, 60), (960, GY + 6, 40)])
 
 
 def m_meio(c):
@@ -225,11 +298,18 @@ def m_meio(c):
     caldeirao(c, 250, GY + 6, 22, "#3a3a44", "#d8a040", fogo=True)
     barril(c, 860, GY + 6, 30, 40, "#a86a38"); barril(c, 900, GY + 6, 26, 32, "#8a5a30")
     caixote(c, 960, GY + 6, 34, 30, "#c88a48")
+    espeto_carne(c, 340, GY + 8, 46); espeto_carne(c, 365, GY + 8, 40) if False else None
+    miudeza(c, "caneca", 360, ty, "#e8d8b0") if False else None
+    rede_frutas(c, 780, GY - 60, 40)
+    miudeza(c, "garrafa", 730, GY + 8, "#2a8a4a", 1.0); miudeza(c, "pote", 760, GY + 8)
+    laranjeira(c, 1000, GY + 8, 56) if False else None
+    miudeza(c, "ovo", 500, ty - 0) if False else None
     pix.outline(L, 0.3)
 
 
 def m_frente(c):
     _frente_sol(c, 8)
+    frente_particulas_luz(c, 10, "#fffbd0", seed=9, k=(0.1, 0.22))
 
 
 _DIA = ("#3A98E0", "#C8ECFF")
@@ -256,3 +336,8 @@ AMBIENTES = {
                  vivos=[vivo("COLUNA", "MEIO", 250, 330, a=60, b=10, cor="#F0F0F0", n=5, alfa=0.2, seed=6, periodo=5),
                         vivo("FEIXE", "FUNDO", 120, 90, a=60, b=250, cor="#FFF8C0", n=1, alfa=0.22, seed=3)]),
 }
+
+
+from props_final import aplicar_final
+import props_final_temas
+aplicar_final(AMBIENTES, "pato_chapeu_palha")

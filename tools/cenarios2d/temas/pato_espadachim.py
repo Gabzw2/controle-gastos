@@ -2,6 +2,7 @@
 Casa = quarto japones a noite; Comer = varanda de casa de cha ao entardecer."""
 from __future__ import annotations
 
+import math
 import numpy as np
 
 import pix
@@ -75,39 +76,71 @@ def t_fundo(c):
     L = c.L
     arq.parede_tabuas(c, 0, 345, "#7a5a38", larg=28, seed=2)
     arq.teto_escuro(c, 70, 0.55)
-    for (x0, x1) in ((60, 300), (468, 708)):
-        arq.parede_shoji(c, x0, 80, x1, 316, "#3a2616", "#d4c49c", 40, luz_interna="#c89a58")
-    kakejiku(c, 340, 70, 90, 210, "#f4ead0", "#2a1a10", "#1a1a22", "#c83a3a")
-    for x in (20, 310, 458, 720):
+    # estrutura: friso no teto, vigas, lambril ripado escuro
+    friso_topo(c, 0, 14, "#2a1a10", "#c89a3a")
+    for (x0, x1) in ((56, 250), (518, 712)):
+        arq.parede_shoji(c, x0, 76, x1, 262, "#3a2616", "#d4c49c", 34, luz_interna="#c89a3a")
+        luz_janela(c, (x0 + x1) / 2, 170, 110, "#ffd8a0", 0.5, solar=True)
+        quadro_cortica(c, x0 + 40, 276, x0 + 40, 276) if False else None
+    # centro: nicho com ensō e katanas
+    P(c, rect(270, 70, 500, 262), "#d8c8a0", ld=(0, -1), tones=3, grain=0.4, seed=4)
+    F(c, rect(270, 70, 273, 262), "#3a2616"); F(c, rect(497, 70, 500, 262), "#3a2616")
+    enso(c, 385, 150, 44, "#1a1a22", papel=None)
+    kakejiku(c, 290, 92, 30, 120)
+    kakejiku(c, 450, 92, 30, 120, sel="#2a2a30")
+    bokken_parede(c, 305, 232, 1)
+    F(c, rect(0, 66, 768, 72), "#3a2616"); F(c, rect(0, 262, 768, 268), "#3a2616")
+    for x in (14, 262, 506, 752):
         arq.pilastra(c, x, 0, 345, 14, cor="#3a2616")
-    F(c, rect(0, 60, 768, 68), "#3a2616"); F(c, rect(0, 316, 768, 324), "#3a2616")
-    estandarte(c, 190, 8, 30, 54, "#f4ead0", "#1a1a22", "sol") if False else None
-    arq.rodape(c, 322, 345, "#3a2616")
+    lambril(c, 268, 345, "#3a2616", "ripado", topo="#6a4a2a", seed=5)
+    # estandartes de clã nas laterais e lanternas nas vigas
+    for x, cor in ((36, "#a83a3a"), (736, "#2a3a6a")):
+        estandarte(c, x, 14, 22, 70, cor, "#f4ead0", "sol")
+    lanterna_papel(c, 160, 40, 11, "#ff9a50", fio=40, forca=0.35)
+    lanterna_papel(c, 610, 40, 11, "#ff9a50", fio=40, forca=0.35)
+    for x in (110, 640):
+        prateleira(c, x, 292, 60, ("caneca", "pote", "livro"), "#4a3022", seed=x) if False else None
+    arq.rodape(c, 332, 345, "#2a1a10")
 
 
 def t_chao(c):
     chaos.tabuas(c, "#b88a50", seed=4, tile=320, haze=("#e8c890", 0.25, 40))
+    # manchas de sol entrando pelos shoji
+    for xa in (230, 740):
+        c.L.shade_add(poly([(xa - 40, YH + 4), (xa + 120, YH + 4), (xa + 190, 440), (xa - 130, 440)]), (255, 214, 150), 0.22)
     F(c, rect(0, YH, 1024, YH + 2), "#3a2616")
+    desgaste_piso(c, "#1a0e06", 0.3, seed=4)
+    sombra_chao(c, [(150, GY + 6, 70), (780, GY + 6, 50), (880, GY + 6, 60), (260, GY + 6, 50)])
 
 
 def t_meio(c):
     L = c.L
-    rack_katanas(c, 150, GY + 6, 3, 100)
-    rack_katanas(c, 870, GY + 6, 3, 100)
+    rack_katanas(c, 95, GY + 6, 3, 100)
+    boneco_treino(c, 178, GY + 6, 96)
+    barril_bokken(c, 250, GY + 8, 46)
+    ty = mesa_baixa(c, 322, GY + 8, 90, 20, "#6a4428", "#3a2616", "#d8c8a0")
+    miudeza(c, "bule", 312, ty, "#3a5a6a"); miudeza(c, "xicara", 334, ty, "#e8e0d0"); miudeza(c, "papel", 346, ty)
+    almofada_zabuton(c, 290, GY + 12, 34, "#a83a3a")
+    andon(c, 700, GY + 6, 46, "#ffe0a0", 0.4)
     boneco_treino(c, 780, GY + 6, 96)
-    boneco_treino(c, 260, GY + 6, 88)
-    almofada_zabuton(c, 360, GY + 8, 44, "#a83a3a") if False else None
-    lanterna_pedra(c, 700, GY + 4, 38, "#8a7a68", "#ffe0a0", 0.35) if False else None
-    andon(c, 660, GY + 6, 46, "#ffe0a0", 0.4)
-    barril(c, 960, GY + 8, 26, 32, "#7a5a38")
-    # balde de agua e concha
+    taiko(c, 862, GY + 8, 27)
+    rack_katanas(c, 950, GY + 6, 3, 90)
+    barril(c, 1000, GY + 8, 22, 28, "#7a5a38")
     P(c, poly([(420, GY + 8), (426, GY - 12), (446, GY - 12), (452, GY + 8)]), "#8a6038", ld=(-0.6, -0.5), tones=4, grain=0.3, seed=2)
     F(c, ell(436, GY - 12, 10, 2.5), "#58a8d8")
+    miudeza(c, "papel", 520, GY + 10); miudeza(c, "papel", 668, GY + 12, s=0.8)
+    F(c, ell(488, GY + 10, 6, 2), "#2a1a10"); F(c, ell(498, GY + 10, 6, 2), "#2a1a10")   # sandalias
     pix.outline(L, 0.3)
 
 
 def t_frente(c):
     _frente_madeira(c, 5)
+    # corda sagrada com papeis em zigue-zague
+    pts = [(x, 24 + 16 * math.sin(x / 400 * math.pi)) for x in range(0, 1281, 20)]
+    F(c, line(pts, 4), "#d8c8a0")
+    for x in range(60, 1240, 90):
+        y = 24 + 16 * math.sin(x / 400 * math.pi)
+        F(c, poly([(x, y), (x + 8, y + 6), (x + 2, y + 14), (x + 10, y + 22), (x - 6, y + 14), (x + 1, y + 6)]), "#f4f0e8")
 
 
 # ================================================================================================ LAZER: patio de treino
@@ -120,9 +153,22 @@ def l_fundo(c):
     torii(c, 560, 300, 90, 90, "#c83a3a", "#2a2a32", 8)
     ceus.arvores_silh(c, 304, "#4a7a58", n=14, h=(60, 120), larg=(26, 44), tipo="pinheiro", seed=7)
     pagode(c, 150, 304, 70, 3, "#a83a3a", "#3a4a5a", "#d8b04a", 28, "#ffd890", seed=3)
+    # muro do templo com telhado, bambuzal e lanternas de pedra
+    P(c, rect(230, 276, 520, 300), "#e8dcc0", ld=(0, -1), tones=3, grain=0.3, seed=3)
+    telhado_beiral(c, 226, 524, 262, 18, "#3a4a5a", "#2a3644", "#1a2230", 8)
+    for x in range(250, 520, 52):
+        F(c, rect(x, 276, x + 2, 300), "#6a4a2a")
+    for x in (620, 650, 680, 712, 740):
+        bambu(c, x, 304, 110 + (x % 7) * 6) if False else None
     cerca(c, 250, 740, 304, 22, "#d8c8a0", 28)
     for x in (360, 620):
         arvore(c, x, 304, 140, "cerejeira", "#4a2a22", "#f0a8c0", "#ffd0e0", largura=70, seed=x)
+    for x in (212, 540, 744):
+        lanterna_pedra(c, x, 304, 30, "#8a8a7a", "#ffd890", 0.28)
+    estandarte(c, 700, 190, 18, 64, "#a83a3a", "#f4ead0", "sol")
+    F(c, rect(699, 182, 701, 304), "#3a2616")
+    nevoa(c, ys=(296, 306), cor="#f8e8d0", k=0.18, passo=90, raio=110, ry=10, x1=768)
+    luz_janela(c, 330, 240, 140, "#fff0c0", 0.6, solar=True, prof=90)
 
 
 def l_chao(c):
@@ -130,25 +176,35 @@ def l_chao(c):
     for yy in range(YH + 16, 448, 12):
         pts = [(x, yy + 2 * np.sin(x / 24 + yy)) for x in range(0, 1040, 16)]
         c.L.shade_add(line(pts, 1), (90, 70, 40), 0.18)
+    corda_ringue(c, 350, 680, 396)
+    chao_detalhes(c, "areia", seed=3, n=1.0)
+    chao_detalhes(c, "folhas", seed=9, cor="#ffb8d0", cor2="#ffd8e8", n=1.1)
+    sombra_chao(c, [(130, GY + 8, 50), (210, GY + 8, 50), (780, GY + 8, 40), (880, GY + 8, 40), (960, GY + 6, 80)])
 
 
 def l_meio(c):
     L = c.L
-    boneco_treino(c, 130, GY + 8, 100)
-    boneco_treino(c, 210, GY + 8, 92)
-    alvo_treino(c, 780, GY + 8, 24)
+    boneco_treino(c, 100, GY + 8, 100)
+    boneco_treino(c, 175, GY + 8, 92)
+    rack_katanas(c, 262, GY + 8, 2, 80)
+    barril_bokken(c, 318, GY + 8, 40)
+    poco_pedra(c, 700, GY + 8, 26)
+    alvo_treino(c, 800, GY + 8, 24)
     alvo_treino(c, 880, GY + 8, 20)
-    estandarte(c, 980, GY - 100, 22, 90, "#f4ead0", "#1a1a22", "sol")
-    arvore(c, 960, GY + 6, 200, "pinheiro", "#4a3022", "#3a6a48", None, largura=60, seed=3)
+    estandarte(c, 990, GY - 100, 22, 90, "#f4ead0", "#1a1a22", "sol")
+    arvore(c, 962, GY + 6, 200, "pinheiro", "#4a3022", "#3a6a48", None, largura=60, seed=3)
     rock(L, 450, GY + 12, 26, 10, "#8a8a7a", 3)
     rock(L, 600, GY + 12, 18, 8, "#9a9a8a", 5)
-    rack_katanas(c, 320, GY + 8, 2, 80)
-    lanterna_pedra(c, 700, GY + 4, 40, "#8a8a7a", "#ffe0a0", 0.3)
+    banco(c, 760, GY + 8, 54) if False else None
+    lanterna_pedra(c, 560, GY + 4, 40, "#8a8a7a", "#ffe0a0", 0.3)
+    fardo_feno(c, 380, GY + 8, 26, "#d8c070"); fardo_feno(c, 410, GY + 8, 22, "#c8b060")
+    miudeza(c, "caneca", 740, GY + 12, "#d8d0c0"); miudeza(c, "papel", 520, GY + 14)
     pix.outline(L, 0.3)
 
 
 def l_frente(c):
     _frente_cerejeira(c, 6)
+    frente_particulas_luz(c, 22, "#ffe0f0", seed=6, k=(0.1, 0.2))
 
 
 # ================================================================================================ CASA: quarto a noite
@@ -160,37 +216,49 @@ def c_fundo(c):
     L = c.L
     arq.parede_lisa(c, 0, 345, "#c8b890", "#9a8860", seed=4, ruido=0.6, listras=0)
     arq.teto_escuro(c, 60, 0.4)
+    friso_topo(c, 0, 12, "#3a2616", "#c89a3a", dentes=False)
     # shoji aberto para a noite de lua
-    arq.janela(c, 250, 70, 300, 250, estilo="retangular", cor="#3a2616", vidro=None, grade=False, peitoril=False)
-    for x in range(250, 501, 42):
-        F(c, rect(x, 70, x + 2, 300), "#3a2616")
-    for y in range(70, 301, 42):
-        F(c, rect(250, y, 500, y + 2), "#3a2616")
-    for x in (20, 230, 520, 730):
+    arq.janela(c, 270, 64, 290, 230, estilo="retangular", cor="#3a2616", vidro=None, grade=False, peitoril=False)
+    for x in range(270, 501, 38):
+        F(c, rect(x, 64, x + 2, 290), "#3a2616")
+    for y in range(64, 291, 38):
+        F(c, rect(270, y, 500, y + 2), "#3a2616")
+    luz_janela(c, 420, 150, 160, "#b8c8ff", 0.5, solar=False, prof=90)
+    for x in (18, 250, 516, 750):
         arq.pilastra(c, x, 0, 345, 14, cor="#3a2616")
-    kakejiku(c, 90, 90, 44, 130)
-    kakejiku(c, 620, 100, 44, 120, sel="#2a2a30")
-    arq.rodape(c, 322, 345, "#3a2616")
+    # tokonoma com ikebana, fusuma pintado, estante, katana
+    tokonoma(c, 60, 78, 280, 110)
+    fusuma(c, 556, 82, 740, 282, "#b8a880", "#3a2616", "pinheiro", "#2a5a2a")
+    prateleira(c, 586, 40, 120, ("vaso", "livro", "caneca"), "#4a3022") if False else None
+    lambril(c, 292, 345, "#6a4a2a", "painel", topo="#3a2616", seed=3, passo=96)
+    luz_janela(c, 100, 190, 70, "#ffcf80", 0.25, prof=40)
 
 
 def c_chao(c):
-    piso_tatame(c, "#c8b878", "#3a4a2a", seed=5, haze=("#10183a", 0.3, 60))
+    piso_tatame2(c, "#b4a864", "#2a3a24", seed=5, haze=("#10183a", 0.3, 60))
+    # luar entrando pela janela
+    c.L.shade_add(poly([(400, YH + 4), (640, YH + 4), (700, 440), (330, 440)]), (150, 170, 240), 0.22)
+    desgaste_piso(c, "#0a0a18", 0.18, seed=5)
 
 
 def c_meio(c):
     L = c.L
-    futon(c, 170, GY + 8, 170, "#e8e0d0", "#3a5a8a")
-    andon(c, 330, GY + 8, 50, "#ffcf80", 0.5)
-    katana_kake(c, 760, GY + 6)
-    biombo(c, 900, GY + 8, 140, 110)
-    ty = mesa_baixa(c, 620, GY + 8, 110, 22, "#6a4428", "#3a2616")
-    F(c, rrect(600, ty - 10, 622, ty, 3), "#d8d0c0"); F(c, rect(626, ty - 6, 638, ty), "#d8d0c0")
-    almofada_zabuton(c, 560, GY + 12, 40, "#a83a3a"); almofada_zabuton(c, 690, GY + 12, 40, "#a83a3a")
+    futon(c, 160, GY + 8, 170, "#e8e0d0", "#3a5a8a")
+    andon(c, 300, GY + 8, 50, "#ffcf80", 0.5)
+    katana_kake(c, 780, GY + 6)
+    biombo(c, 920, GY + 8, 140, 110)
+    ty = mesa_baixa(c, 640, GY + 8, 110, 22, "#6a4428", "#3a2616")
+    miudeza(c, "bule", 622, ty, "#3a5a6a"); miudeza(c, "xicara", 650, ty, "#f4f0e8"); miudeza(c, "livro", 670, ty, "#2a3a6a")
+    almofada_zabuton(c, 580, GY + 12, 40, "#a83a3a"); almofada_zabuton(c, 700, GY + 12, 40, "#a83a3a")
+    planta_vaso(c, 60, GY + 8, 56, "bonsai", "#6a4a2a", "#3a7a4a")
+    miudeza(c, "vela", 432, GY + 12)
+    hibachi(c, 840, GY + 8, "#3a2a22", True)
     pix.outline(L, 0.3)
 
 
 def c_frente(c):
     _frente_madeira(c, 7)
+    frente_particulas_luz(c, 16, "#c8d8ff", seed=7)
 
 
 # ================================================================================================ COMER: varanda da casa de cha
@@ -207,12 +275,17 @@ def m_fundo(c):
     ponte_arco(c, 220, 540, 296, 20, "#a83a3a", True, "#5a3c28")
     for x in (80, 700):
         lanterna_pedra(c, x, 300, 40, "#8a7a68", "#ffcf80", 0.35)
+    pagode(c, 700, 296, 54, 3, "#a83a3a", "#3a4a5a", "#d8b04a", 22, "#ffd890", seed=4)
     F(c, rect(0, 296, 768, 304), "#2a1a10")
+    luz_janela(c, 330, 200, 160, "#ffc890", 0.55, solar=True, prof=120)
 
 
 def m_chao(c):
     chaos.tabuas(c, "#a87a48", seed=6, tile=300, haze=("#ffd8a0", 0.3, 40))
     F(c, rect(0, YH, 1024, YH + 3), "#3a2616")
+    c.L.shade_add(poly([(200, YH + 4), (820, YH + 4), (900, 440), (120, 440)]), (255, 190, 120), 0.14)
+    desgaste_piso(c, "#2a1208", 0.28, seed=6)
+    sombra_chao(c, [(520, GY + 8, 200), (60, GY + 6, 30), (980, GY + 6, 30)])
 
 
 def m_meio(c):
@@ -223,19 +296,28 @@ def m_meio(c):
     F(c, ell(470, ty - 5, 9, 7), "#58805a"); F(c, rect(476, ty - 8, 484, ty - 4), "#58805a"); F(c, line([(462, ty - 8), (470, ty - 14), (479, ty - 8)], 2), "#2a2a30")
     for x in (420, 520, 620):
         almofada_zabuton(c, x, GY + 14 if x == 520 else GY + 12, 44, "#a83a3a")
-    # bule e xicaras
     for x in (550, 570):
         F(c, ell(x, ty - 1, 4, 3), "#f4f0e8")
+    dango_espeto(c, 600, ty); dango_espeto(c, 610, ty); sake_conjunto(c, 490, ty)
     arq.pilar(c, 60, GY - 150, GY + 6, 20, "#5a3a22", False)
     arq.pilar(c, 980, GY - 150, GY + 6, 20, "#5a3a22", False)
+    # varal de lanternas e persiana de bambu no beiral
+    lamparinas_cordao(c, 80, 960, 70, 9, 18, "#ff7a40", 0.35)
     lanterna_papel(c, 160, 120, 12, "#ff7a40", fio=120, forca=0.4)
     lanterna_papel(c, 880, 120, 12, "#ff7a40", fio=120, forca=0.4)
     P(c, rect(0, 0, 1024, 30), "#3a2616", ld=(0, -1), tones=3)
+    sudare(c, 90, 330, 30, 110, "#b89a58", "#8a2a2a", 0.5)
+    sudare(c, 700, 940, 30, 110, "#b89a58", "#8a2a2a", 0.5)
+    hibachi(c, 840, GY + 8, "#3a2a22", True)
+    banco(c, 150, GY + 8, 60) if False else None
+    planta_vaso(c, 920, GY + 8, 54, "bonsai", "#6a4a2a", "#9a3a2a")
+    miudeza(c, "vaso", 130, GY + 8, "#4a6a8a")
     pix.outline(L, 0.3)
 
 
 def m_frente(c):
     _frente_madeira(c, 8)
+    frente_particulas_luz(c, 20, "#ffb878", seed=8)
 
 
 _ALV = ("#6A98D0", "#F8D8B8")

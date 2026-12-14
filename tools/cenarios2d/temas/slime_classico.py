@@ -11,6 +11,7 @@ import ceus, arq, chaos
 from props_base import *
 from props_dragoes import *
 from props_cenas_ping_slime import *
+from props_ping_slime_2 import *
 from props import crystal, crystal_cluster, book_rows, rock
 from mundo import YH
 
@@ -64,12 +65,25 @@ def t_fundo(c):
         arq.pilastra(c, x, 0, 345, 10, cor="#f4f8ec")
     for x in (120, 400, 640):
         arvore(c, x, 346, 140, "copa", "#6a4a2a", "#3a8a3a", "#6ac058", seed=x)
+    for x, col in ((90, "#e8603a"), (230, "#a05ac0"), (360, "#e8c050"), (520, "#e84a8a"), (690, "#58b8e8")):
+        vaso_planta(c, x, 250, 38, "#b0623a", "#3a9a4a", "flor" if x % 2 else "folhas", x)
+    L.paint(rect(40, 250, 730, 256), hx("#8a6a3a"), ld=(0, -1), tones=3, grain=0.3, seed=3)       # bancada alta de vasos
+    for x in (60, 300, 560):
+        L.fill(line([(x, 0), (x, 36)], 1), (60, 60, 50)); vaso_planta(c, x, 76, 30, "#b0623a", "#3a9a4a", "folhas", x)     # vasos pendurados
+    pegboard(c, 20, 262, 100, 316, "#8a6a3a", ("pa", "alicate", "serra"), seed=3)
+    placa_madeira(c, 740, 330, 40, 34)
+    luzinhas(c, 10, 760, 20, 18, ("#ffe8a0", "#d8ffb0", "#ffd890"), 22, 0.12)
+    luz_janela(c, 160, 150, "#fff4c0", 180, 0.5); luz_janela(c, 460, 150, "#fff4c0", 180, 0.5)
     arq.rodape(c, 322, 345, "#8a9a7a")
 
 
 def t_chao(c):
     chaos.lajes(c, "#8a9a7a", tile=96, seed=5, haze=("#4a6a3a", 0.3, 50))
     c.L.paint(rect(60, 380, 960, 394), hx("#6a4a2a"), ld=(0, -1), tones=3, grain=0.4, seed=3)
+    desgaste_piso(c, "#2a3a1a", 70, 350, 440, seed=3, rachaduras=3, manchas="#5a3a22")
+    for _ in range(30):
+        x = c.rng.uniform(40, 980); c.L.fill(ell(x, c.rng.uniform(396, 444), 2, 1.2), hx("#5a3a22"))   # terra espalhada
+    tapete_listras(c, 410, 436, 350, 680, ("#4a8a5a", "#e8e0c8", "#8a6a3a", "#e8e0c8"), 14, "#e8e0c8", seed=2)
 
 
 def t_meio(c):
@@ -83,6 +97,11 @@ def t_meio(c):
     cogumelo(c, 600, GY, 32, "#e84a5a"); cogumelo(c, 636, GY, 22, "#e8c050")
     barril(c, 330, GY + 2, 26, 36, "#6a4a2a")
     jarra(c, 520, GY - 2, 18, "#6a9a5a")
+    regador(c, 330, GY - 40, 28, "#58a8d8"); regador(c, 560, GY + 2, 30, "#e8c050")
+    carrinho_mao(c, 700, GY + 4, 50)
+    caneca(c, 460, ty - 1, "#e8603a"); papeis(c, 380, ty - 1, 2, seed=3)
+    caixa_suprimentos(c, 990, GY + 4, 30, 22, "#8a6a3a", "#a0ff80", 4)
+    borboleta(c, 640, GY - 70); borboleta(c, 200, GY - 90, "#ffe04a")
     pix.outline(L, 0.3)
 
 
@@ -103,11 +122,22 @@ def l_fundo(c):
     for x in (200, 500, 700):
         cogumelo_gigante(c, x, 346, 90, "#a05ac0", "#f0e0ff", "#d8d0c0", brilho="#c8a0ff")
     L.shade_add(rect(0, 250, 768, 346), "#c8e8b0" and (200, 232, 176), 0.14)
+    raizes_pendentes(c, 0, 768, 10, "#3a6a3a", (60, 140), seed=3, folhas="#7ad868")
+    tronco_caido(c, 380, 346, 140, 26)
+    for x in (70, 700):
+        placa_madeira(c, x, 340, 44, 36)
+    luzinhas(c, 20, 740, 60, 24, ("#e8ff90", "#a0ff80", "#fff0a0"), 20, 0.1)
+    luz_janela(c, 384, 60, "#c8ffa0", 200, 0.25)
 
 
 def l_chao(c):
     chao_liso(c, "#3a6a3a", "#16301a", seed=7, amp=10, rim="#7ac060", ruido=0.2, pontos=("#a0ff80", 80), linhas=("#58a048", 24), y0=346)
     chaos.poca(c, 512, 414, 470, 22, cor="#3a8a6a", brilho="#c8ffd0", seed=3)
+    pedras_caminho = chaos.pedras_caminho
+    pedras_caminho(c, 392, 60, 460, 70, "#8a9a7a", seed=3)
+    for _ in range(36):
+        x = c.rng.uniform(0, 1024); y = c.rng.uniform(350, 444)
+        c.L.fill(rect(x, y, x + 1, y + 4), hx("#58a048")); c.L.fill(rect(x + 2, y + 1, x + 3, y + 4), hx("#3a7a3a"))
 
 
 def l_meio(c):
@@ -120,6 +150,12 @@ def l_meio(c):
     vitoria_regia(c, 920, GY + 22, 30, "#3a9a4a", "#ff8ac8")
     lanterna_papel(c, 560, GY - 70, 9, "#a0ff80", fio=0, forca=0.4)
     junco(c, 980, GY, 56, "#3a7a3a", 5, 6)
+    sapo(c, 130, GY + 18, 16); sapo(c, 700, GY + 6, 14, "#7ad868")
+    vidro_vagalumes(c, 600, GY + 2, 22)
+    cogumelo(c, 470, GY, 18, "#a05ac0", "#f0e0ff", "#d8d0c0", brilho="#c8a0ff")
+    samambaia(c, 40, GY + 2, 42, "#3a9a5a", 3)
+    tronco_caido(c, 880, GY + 4, 80, 20)
+    borboleta(c, 520, GY - 80, "#c8a0ff"); borboleta(c, 300, GY - 100, "#a0ff80")
     pix.outline(L, 0.3)
 
 
@@ -145,12 +181,25 @@ def c_fundo(c):
     arq.janela(c, 620, 150, 250, 70, "arco", cor="#6a4a2a", vidro=None)
     lanterna_papel(c, 240, 150, 9, "#d8ffb0", fio=100, forca=0.4)
     lanterna_papel(c, 530, 150, 9, "#d8ffb0", fio=100, forca=0.4)
+    friso(c, 120, 128, "#a03a30", "#fff0f0", 22, "ponto")
+    quadro_arte(c, 200, 190, 46, 36, "paisagem", "#6a4a2a", ("#8ac8e8", "#e8f4ff", "#3a8a3a"), seed=3)
+    quadro_arte(c, 520, 200, 40, 50, "retrato", "#6a4a2a", ("#d8c8a0", "#e8dcc0", "#3a6a3a"), seed=4)
+    prateleira(c, 40, 262, 120, ("#e8603a", "#58b8e8", "#e8c050", "#a0ff80"), "#6a4a2a", seed=3, tipo="frascos")
+    prateleira(c, 590, 262, 130, ("#c04a3a", "#3a7ac0", "#e8c050"), "#6a4a2a", seed=4, tipo="livros")
+    for x in (270, 480):
+        L.fill(line([(x, 128), (x, 170)], 1), (70, 60, 40)); vaso_planta(c, x, 196, 24, "#b0623a", "#3a9a4a", "folhas", x)
+    cabides(c, 660, 180, 2, 18, ("#58b858", "#e8c050"), "#6a4a2a")
+    luz_janela(c, 355, 190, "#fff4c0", 160, 0.45)
+    sombra_parede(c, 0, 345, 0.2, (30, 24, 10))
     arq.rodape(c, 322, 345, "#6a4a2a")
 
 
 def c_chao(c):
     chaos.tabuas(c, "#a07a48", seed=6, tile=300)
-    c.L.paint(ell(512, 402, 220, 28), hx("#4aa048"), ld=(0, -1), tones=4, grain=0.5, seed=3)
+    tapete_trancado(c, 512, 404, 230, 26, ("#4aa048", "#e8e0c8", "#8a3a5a", "#e8e0c8"), 5, seed=3)
+    desgaste_piso(c, "#2a1a08", 60, 350, 440, seed=6, rachaduras=2)
+    for x, y in ((150, 430), (860, 420)):
+        c.L.paint(ell(x, y, 40, 8), hx("#4aa048"), ld=(0, -1), tones=3, grain=0.5, seed=int(x))
 
 
 def c_meio(c):
@@ -164,6 +213,11 @@ def c_meio(c):
     cadeira(c, 840, GY + 2, -1, "#6a4a2a", 52)
     bau(c, 940, GY + 2, 42, 26, cor="#6a4a2a", metal="#d8c050")
     cogumelo_gigante(c, 620, GY + 2, 70, "#a05ac0", "#f0e0ff", "#d8d0c0", brilho="#c8a0ff")
+    abajur(c, 60, GY - 2, 26, "#d8ffb0", "#6a4a2a", 0.4)
+    vaso_planta(c, 360, GY + 2, 28, "#b0623a", "#ff8ac8", "flor", 4)
+    caneca(c, 720, ty - 1, "#e8603a"); papeis(c, 790, ty - 1, 2, seed=3)
+    samambaia(c, 1000, GY + 4, 40, "#3a9a5a", 5)
+    borboleta(c, 540, GY - 70)
     pix.outline(L, 0.3)
 
 
@@ -183,10 +237,22 @@ def m_fundo(c):
     for x in (230, 540):
         lanterna_papel(c, x, 90, 10, "#fff0a0", fio=90, forca=0.4)
     guirlanda(c, 0, 768, 40, 22, "#3a8a3a", ("#ff8ac8", "#ffe04a", "#8ad8ff"), 16)
+    bandeirola(c, 0, 768, 130, 20, ("#ff8ac8", "#ffe04a", "#8ad8ff", "#a0ff80"), 20)
+    raizes_pendentes(c, 0, 768, 6, "#3a6a3a", (40, 90), seed=4)
+    for x in (60, 330, 600):
+        moita(c, x, 346, 60, 34, "#2a7a34", "#4aa048", "#ffd0e0", x)
+    placa_madeira(c, 740, 340, 44, 36)
+    luz_janela(c, 160, 40, "#fff4c0", 220, 0.4)
 
 
 def m_chao(c):
     chaos.terreno(c, "#5ab04a", "#3a8a3a", "grama", seed=9, amp=12, rim="#b0e070", bias=0.1)
+    for _ in range(50):
+        x = c.rng.uniform(0, 1024); y = c.rng.uniform(350, 444)
+        c.L.fill(rect(x, y, x + 1, y + 4), hx("#a8e070" if _ % 2 else "#2a6a2a"))
+    for x, y, col in ((90, 400, "#ff8ac8"), (260, 430, "#ffe04a"), (450, 440, "#ffffff"), (570, 392, "#ff8ac8"), (980, 424, "#ffe04a")):
+        c.L.fill(ell(x, y, 2, 2), hx(col)); c.L.fill(rect(x, y + 2, x, y + 5), hx("#2a6a2a"))
+    chaos.pedras_caminho(c, 440, 40, 520, 70, "#b8b8a0", seed=2)
     # toalha xadrez
     m = ell(760, 404, 190, 26)
     c.L.paint(m, hx("#f4f0e8"), ld=(0, -1), tones=3)
@@ -210,6 +276,11 @@ def m_meio(c):
     arvore(c, 90, GY + 4, 230, "copa", "#6a4a2a", "#3a8a3a", "#6ac058", seed=5)
     moita(c, 260, GY, 40, 24, "#2a7a34", "#4aa048", flores="#ffd0e0", seed=3)
     cogumelo(c, 330, GY, 24, "#e84a5a")
+    regador(c, 40, GY + 4, 26, "#e8c050")
+    sapo(c, 480, GY + 10, 14)
+    tronco_caido(c, 540, GY + 6, 70, 18)
+    borboleta(c, 620, GY - 80, "#ff9ad0"); borboleta(c, 450, GY - 100, "#ffe04a")
+    vidro_vagalumes(c, 390, GY + 2, 20)
     pix.outline(L, 0.3)
 
 
@@ -244,3 +315,8 @@ AMBIENTES = {
                         vivo("FEIXE", "FUNDO", 460, 0, a=80, b=340, cor="#FFF0A0", n=1, alfa=0.26, seed=3),
                         vivo("NUVENS", "LONGE", 0, 60, a=512, b=100, cor="#F4FFF0", n=3, alfa=0.7, seed=5, periodo=40)]),
 }
+
+
+from props_final import aplicar_final
+import props_final_temas
+aplicar_final(AMBIENTES, "slime_classico")

@@ -4,6 +4,15 @@
   "trabalho": {
    "luzes": [
     {
+     "x": 440.0,
+     "y": 40.0,
+     "raio": 150.0,
+     "cor": "#FFF4D0",
+     "forca": 0.65,
+     "tipo": "PULSO",
+     "plano": "LONGE"
+    },
+    {
      "x": 300.0,
      "y": 40.0,
      "raio": 160.0,
@@ -32,6 +41,17 @@
     }
    ],
    "fontes": [
+    {
+     "x": 440.0,
+     "y": 40.0,
+     "cor": "#FFF4D0",
+     "forca": 0.65,
+     "raio": 1400.0,
+     "prof": 60.0,
+     "tremor": 0.05,
+     "solar": true,
+     "plano": "LONGE"
+    },
     {
      "x": 300.0,
      "y": 40.0,
@@ -130,6 +150,38 @@
      "periodo": 6.0,
      "frente": false,
      "plus": false
+    },
+    {
+     "tipo": "SOBE",
+     "plano": "MEIO",
+     "x": 0,
+     "y": 150,
+     "a": 1024,
+     "b": 240,
+     "cor": "#FFD8F0",
+     "cor2": "#FFD8F0",
+     "n": 10,
+     "alfa": 0.7,
+     "seed": 3,
+     "periodo": 9,
+     "frente": false,
+     "plus": true
+    },
+    {
+     "tipo": "PASSAROS",
+     "plano": "LONGE",
+     "x": 0,
+     "y": 80,
+     "a": 3.0,
+     "b": 100,
+     "cor": "#6A5A8A",
+     "cor2": "#6A5A8A",
+     "n": 3,
+     "alfa": 1.0,
+     "seed": 2,
+     "periodo": 6.0,
+     "frente": false,
+     "plus": false
     }
    ],
    "reserva": [
@@ -143,6 +195,15 @@
   },
   "lazer": {
    "luzes": [
+    {
+     "x": 440.0,
+     "y": 40.0,
+     "raio": 150.0,
+     "cor": "#FFF4D0",
+     "forca": 0.65,
+     "tipo": "PULSO",
+     "plano": "LONGE"
+    },
     {
      "x": 300.0,
      "y": 40.0,
@@ -172,6 +233,17 @@
     }
    ],
    "fontes": [
+    {
+     "x": 440.0,
+     "y": 40.0,
+     "cor": "#FFF4D0",
+     "forca": 0.65,
+     "raio": 1400.0,
+     "prof": 60.0,
+     "tremor": 0.05,
+     "solar": true,
+     "plano": "LONGE"
+    },
     {
      "x": 300.0,
      "y": 40.0,
@@ -286,6 +358,22 @@
      "periodo": 6.0,
      "frente": false,
      "plus": true
+    },
+    {
+     "tipo": "SOBE",
+     "plano": "MEIO",
+     "x": 0,
+     "y": 150,
+     "a": 1024,
+     "b": 240,
+     "cor": "#FFFFFF",
+     "cor2": "#FFFFFF",
+     "n": 10,
+     "alfa": 0.7,
+     "seed": 4,
+     "periodo": 9,
+     "frente": false,
+     "plus": true
     }
    ],
    "reserva": [
@@ -300,6 +388,24 @@
   "casa": {
    "luzes": [
     {
+     "x": 170.0,
+     "y": 160.0,
+     "raio": 100.0,
+     "cor": "#FFF8E0",
+     "forca": 0.5,
+     "tipo": "PULSO",
+     "plano": "FUNDO"
+    },
+    {
+     "x": 600.0,
+     "y": 160.0,
+     "raio": 100.0,
+     "cor": "#FFF8E0",
+     "forca": 0.5,
+     "tipo": "PULSO",
+     "plano": "FUNDO"
+    },
+    {
      "x": 960.0,
      "y": 322.0,
      "raio": 44.0,
@@ -310,6 +416,28 @@
     }
    ],
    "fontes": [
+    {
+     "x": 170.0,
+     "y": 160.0,
+     "cor": "#FFF8E0",
+     "forca": 0.525,
+     "raio": 550.0,
+     "prof": 40.0,
+     "tremor": 0.15,
+     "solar": true,
+     "plano": "FUNDO"
+    },
+    {
+     "x": 600.0,
+     "y": 160.0,
+     "cor": "#FFF8E0",
+     "forca": 0.525,
+     "raio": 550.0,
+     "prof": 40.0,
+     "tremor": 0.15,
+     "solar": true,
+     "plano": "FUNDO"
+    },
     {
      "x": 960.0,
      "y": 322.0,
@@ -371,6 +499,22 @@
      "periodo": 6.0,
      "frente": false,
      "plus": false
+    },
+    {
+     "tipo": "SOBE",
+     "plano": "MEIO",
+     "x": 100,
+     "y": 100,
+     "a": 800,
+     "b": 260,
+     "cor": "#FFF8C0",
+     "cor2": "#FFF8C0",
+     "n": 8,
+     "alfa": 0.6,
+     "seed": 5,
+     "periodo": 9,
+     "frente": false,
+     "plus": true
     }
    ],
    "reserva": [
@@ -385,6 +529,15 @@
   "comer": {
    "luzes": [
     {
+     "x": 440.0,
+     "y": 40.0,
+     "raio": 150.0,
+     "cor": "#FFF4D0",
+     "forca": 0.65,
+     "tipo": "PULSO",
+     "plano": "LONGE"
+    },
+    {
      "x": 300.0,
      "y": 40.0,
      "raio": 160.0,
@@ -395,6 +548,17 @@
     }
    ],
    "fontes": [
+    {
+     "x": 440.0,
+     "y": 40.0,
+     "cor": "#FFF4D0",
+     "forca": 0.65,
+     "raio": 1400.0,
+     "prof": 60.0,
+     "tremor": 0.05,
+     "solar": true,
+     "plano": "LONGE"
+    },
     {
      "x": 300.0,
      "y": 40.0,
@@ -486,6 +650,22 @@
      "periodo": 6.0,
      "frente": false,
      "plus": false
+    },
+    {
+     "tipo": "SOBE",
+     "plano": "MEIO",
+     "x": 0,
+     "y": 150,
+     "a": 1024,
+     "b": 240,
+     "cor": "#FFD8F0",
+     "cor2": "#FFD8F0",
+     "n": 8,
+     "alfa": 0.7,
+     "seed": 6,
+     "periodo": 9,
+     "frente": false,
+     "plus": true
     }
    ],
    "reserva": [

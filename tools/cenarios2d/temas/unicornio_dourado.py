@@ -130,7 +130,7 @@ def m_frente(c): _frente(c, 6)
 _OURO = ("#F0C870", "#F4D8A0")
 def _br(n=28): return emissor("BRILHO", n, 0, 60, 1024, 380, "#FFF0B0", tam=1.5, periodo=6)
 def _nuv(): return vivo("NUVENS", "LONGE", 0, 50, a=512, b=100, cor="#FFF4D0", n=3, alfa=0.7, seed=3, periodo=40)
-AMBIENTES = {
+_AMB_BASE = {
     "trabalho": Amb(t_longe, t_fundo, t_chao, t_meio, t_frente, post="int", reserva=_OURO, luz=("#FFF0B0", "#5A3A10"),
                     emissores=[_br(24)], vivos=[vivo("FEIXE", "FUNDO", 300, 20, a=170, b=320, cor="#FFF8C0", n=1, alfa=0.16, seed=2), vivo("CHAMA", "MEIO", 100, 305, a=14, b=22, cor="#FFB040", cor2="#FFF0B0", n=1, seed=3)]),
     "lazer": Amb(l_longe, l_fundo, l_chao, l_meio, l_frente, post="ext", reserva=_OURO, luz=("#FFF0B0", "#5A3A10"),
@@ -140,3 +140,60 @@ AMBIENTES = {
     "comer": Amb(m_longe, m_fundo, m_chao, m_meio, m_frente, post="int", reserva=_OURO, luz=("#FFF0B0", "#5A3A10"),
                  emissores=[_br(24)], vivos=[vivo("COLUNA", "MEIO", 780, 330, a=60, b=14, cor="#FFFFFF", n=4, alfa=0.15, seed=3, periodo=5)]),
 }
+
+# ====== CAPRICHO (rodada 2)
+_DOU = ("#ffe9a0", "#ffc860", "#d89a30")
+def X_t_fundo(c):
+    quadros_fila(c, 560, 120, 3, 30, 40) if False else None
+    for x in (200, 560): quadro_pequeno(c, x, 170, 30, 40, "#8a5a18", "#ffd860", "estrela")
+    prateleira(c, 460, 210, 90, "velas", "#8a5a28", seed=3)
+    guirlanda(c, 30, 738, 24, ("#ffd860", "#fff0b0", "#e8903a"), 16, 14, luz=True, seed=2)
+    poeira_luz(c, 384, 80, 120, 260) if False else None
+def X_t_meio(c):
+    incensario(c, 600, GY + 4)
+    vaso_flores(c, 40, GY + 4, 44, "#d8b868", ("#ffd860", "#fff0b0", "#e8903a", "#c8502a"))
+    taiko(c, 250, GY + 4, 34) if False else None
+def X_t_chao(c): tapete_estilo(c, "ondas", 360, 430, 260, 810, "#a8301a", "#ffd860", "#ffd860", cor3="#e88a3a")
+def X_t_frente(c): cortina_frente(c, 1, "#8a2a1a", "#ffd860", 90, 260, 4); cortina_frente(c, -1, "#8a2a1a", "#ffd860", 90, 260, 5)
+
+def X_l_longe(c): sol_ext(c, 256, 120, "#fff0b0", 0.6, 150, 1)
+def X_l_fundo(c):
+    for x, h, sd in ((40, 230, 2), (330, 200, 4), (610, 240, 6), (730, 210, 8)):
+        cerejeira(c, x, 346, h, "#7a4a18", ("#ffe890", "#e8b830", "#c88a18"), seed=sd, folhas_chao=False)
+    for x, y in ((200, 250), (500, 230)): borboleta(c, x, y, 0.8, "#ffd860", "#fff0b0")
+def X_l_meio(c):
+    horta(c, 560, GY + 4) if False else None
+    hokora(c, 40, GY + 4) if False else None
+    furin(c, 700, GY - 110) if False else None
+    girassol(c, 440, GY + 4); girassol(c, 480, GY + 4)
+def X_l_frente(c): galho_frente(c, 1, "#4a2a10", ("#ffe890", "#e8b830"), seed=3, folha="#d8a830"); galho_frente(c, -1, "#4a2a10", ("#ffe890", "#c88a18"), seed=5, folha="#d8a830")
+
+def X_c_fundo(c):
+    quadro_pequeno(c, 330, 150, 30, 40, "#6a3a10", "#ffd860", "pata"); quadro_pequeno(c, 440, 140, 30, 40, "#6a3a10", "#ffd860", "estrela")
+    prateleira(c, 320, 210, 100, "pergaminhos", "#6a3a10", seed=2)
+    luz_prop(c, 560, 160, 140, "#ffe9a0", 0.5, "PULSO", glow=0.4)
+def X_c_chao(c): tapete_estilo(c, "tatame", 356, 430, 200, 830, "#c8b060", "#8a6a28", "#5a4818")
+def X_c_meio(c): incensario(c, 400, GY + 4); andon(c, 60, GY + 4) if False else None
+def X_c_frente(c): cortina_frente(c, 1, "#8a2a1a", "#ffd860", 80, 240, 6)
+
+def X_m_fundo(c):
+    for x in (130, 400, 660): c.luz(x, 70, 120, hexa("#ffe9a0"), 0.35, "PULSO")
+    quadro_pequeno(c, 420, 190, 36, 44, "#8a5a18", "#ffd860", "paisagem") if False else None
+    relogio_parede(c, 384, 200, 18, "#fff0c0", "#8a5a18")
+def X_m_chao(c): tapete_estilo(c, "xadrez", 352, 428, 200, 860, "#a8301a", "#ffd860", "#ffd860", cor3="#e88a3a") if False else None
+def X_m_meio(c):
+    vaso_flores(c, 1000, GY + 4, 44, "#d8b868", ("#ffd860", "#fff0b0", "#e8903a", "#c8502a")); vaso_flores(c, 250, GY + 4, 38, "#d8b868", ("#ffd860", "#c8502a", "#fff0b0", "#e8903a"))
+def X_m_frente(c): cortina_frente(c, 1, "#8a2a1a", "#ffd860", 80, 240, 7); cortina_frente(c, -1, "#8a2a1a", "#ffd860", 80, 240, 8)
+
+_vs = lambda cor, s: vivo("SOBE", "MEIO", 0, 150, a=1024, b=240, cor=cor, n=9, alfa=0.7, seed=s, periodo=9, plus=True)
+AMBIENTES = {
+    "trabalho": mais(_AMB_BASE["trabalho"], fundo=X_t_fundo, chao=X_t_chao, meio=X_t_meio, frente=X_t_frente, vivos=[_vs("#FFF0B0", 3), vivo("COLUNA", "MEIO", 600, 300, a=30, b=14, cor="#FFFFFF", n=3, alfa=0.15, seed=5, periodo=5)]),
+    "lazer": mais(_AMB_BASE["lazer"], longe=X_l_longe, fundo=X_l_fundo, meio=X_l_meio, frente=X_l_frente, vivos=[_vs("#FFD860", 4)]),
+    "casa": mais(_AMB_BASE["casa"], fundo=X_c_fundo, chao=X_c_chao, meio=X_c_meio, frente=X_c_frente, vivos=[_vs("#FFE9A0", 5), vivo("COLUNA", "MEIO", 400, 300, a=30, b=14, cor="#FFFFFF", n=3, alfa=0.15, seed=6, periodo=5)]),
+    "comer": mais(_AMB_BASE["comer"], fundo=X_m_fundo, meio=X_m_meio, frente=X_m_frente, vivos=[_vs("#FFF0B0", 6)]),
+}
+
+
+from props_final import aplicar_final
+import props_final_temas
+aplicar_final(AMBIENTES, "unicornio_dourado")

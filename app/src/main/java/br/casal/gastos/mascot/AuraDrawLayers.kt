@@ -73,13 +73,14 @@ private fun AuraPen.waves(sim: AuraSim) {
             val r = (0.26f + 0.78f * u) * B
             val a = (1f - u) * (1f - u) * (0.6f + 0.5f * pulse)
             ringPx(path, cx, cy, r * sx, r * sy)
-            stroke(path, s(AuraPalette.LIGHT, a * 0.35f), hair * (4f + 5f * (1f - u)), plus = true)
-            stroke(path, s(AuraPalette.HOT, a * 0.9f), hair * (1f + 1.2f * (1f - u)), plus = true)
+            // atenuado: o anel expansivo sugere energia sem desenhar um aro branco grosso em volta do corpo
+            stroke(path, s(AuraPalette.LIGHT, a * 0.14f), hair * (3f + 3f * (1f - u)), plus = true)
+            stroke(path, s(AuraPalette.MAIN, a * 0.32f), hair * (0.9f + 0.8f * (1f - u)), plus = true)
         }
         if (pulse > 0.04f) {
             val r = (0.3f + 0.8f * (1f - pulse)) * B
             ringPx(path, cx, cy, r * sx, r * sy)
-            stroke(path, s(AuraPalette.HOT, pulse * 0.9f), hair * 3f, plus = true)
+            stroke(path, s(AuraPalette.LIGHT, pulse * 0.4f), hair * 2f, plus = true)
         }
     }
 }
@@ -344,10 +345,12 @@ private fun AuraPen.ribbons(sim: AuraSim, front: Boolean) {
                 val zz = (z + pz) * 0.5f
                 if ((zz < 0f) == front) {
                     val taper = sin(f * 3.1416f).coerceAtLeast(0.05f)
-                    val a = taper * (0.55f + 0.35f * (if (front) -zz else zz)) * (0.8f + 0.2f * sim.intensity)
-                    val wdt = hair * (1f + 4.5f * taper) * (0.7f + 0.3f * abs(zz))
-                    line(px, py, x, y, s(AuraPalette.LIGHT, a * 0.35f), wdt * 2.6f, plus = true)
-                    line(px, py, x, y, s(AuraPalette.HOT, a), wdt * 0.8f, plus = true)
+                    // a metade da frente some perto do centro (nao cruza o rosto) e e mais discreta
+                    val edge = if (front) (abs(cos(th)) - 0.35f).coerceIn(0f, 0.65f) / 0.65f else 1f
+                    val a = taper * (0.55f + 0.35f * (if (front) -zz else zz)) * (0.8f + 0.2f * sim.intensity) * (if (front) 0.45f * edge else 0.7f)
+                    val wdt = hair * (1f + 3.2f * taper) * (0.7f + 0.3f * abs(zz))
+                    line(px, py, x, y, s(AuraPalette.MAIN, a * 0.4f), wdt * 2.2f, plus = true)
+                    line(px, py, x, y, s(AuraPalette.LIGHT, a), wdt * 0.7f, plus = true)
                 }
             }
             px = x; py = y; pz = z
@@ -360,8 +363,8 @@ private fun AuraPen.plasma(sim: AuraSim) {
     val cy = Y(0.5f)
     val j = 0.9f + 0.1f * sin(t * 53f)
     ringPx(path, ox, cy, 0.52f * B * sx * j, 0.62f * B * sy * j)
-    stroke(path, s(AuraPalette.LIGHT, 0.2f + 0.2f * sim.flash), hair * 6f, plus = true)
-    stroke(path, s(AuraPalette.HOT, 0.3f + 0.3f * sim.flash), hair * 1.2f, plus = true)
+    stroke(path, s(AuraPalette.MAIN, 0.1f + 0.15f * sim.flash), hair * 4f, plus = true)
+    stroke(path, s(AuraPalette.LIGHT, 0.14f + 0.25f * sim.flash), hair * 1f, plus = true)
 }
 
 /** Nebulosa + órbita (metade de trás). */
@@ -410,7 +413,7 @@ private fun AuraPen.orbit(front: Boolean) {
         orbitPoint(th, orbTmp)
         if (!pen) { path.moveTo(orbTmp[0], orbTmp[1]); pen = true } else path.lineTo(orbTmp[0], orbTmp[1])
     }
-    stroke(path, s(AuraPalette.LIGHT, if (front) 0.5f else 0.28f), hair * (if (front) 1.4f else 1f), plus = true)
+    stroke(path, s(AuraPalette.LIGHT, if (front) 0.22f else 0.2f), hair * (if (front) 1.0f else 0.9f), plus = true)
     val th = t * 0.7f
     if ((sin(th) < 0f) == front) {
         orbitPoint(th, orbTmp)
