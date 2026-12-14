@@ -50,12 +50,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
-import br.casal.gastos.cenario.CenarioGeom
-import br.casal.gastos.cenario.CenarioParallax
+import br.casal.gastos.cenario.MundoCena
 import br.casal.gastos.cenario.MascotBackgroundView
-import br.casal.gastos.cenario.cenarioArrasto
 import br.casal.gastos.core.cenario.Ambiente
 import br.casal.gastos.core.cenario.RotinaCenario
+import br.casal.gastos.core.cenario.Estacao
+import java.time.LocalDate
 import java.time.LocalDateTime
 import br.casal.gastos.mascot.AuraCor
 import br.casal.gastos.mascot.AuraTipo
@@ -100,10 +100,13 @@ fun MascotScreen(onBack: () -> Unit) {
 
     // cenário: null = Automático (rotina por horário); preferência salva em UserPrefs
     var ambienteManual by remember { mutableStateOf(RotinaCenario.decodificar(prefs.mascotAmbiente)) }
-    val parallax = remember { CenarioParallax() }
+    val mundo = remember { MundoCena() }
     val agora = LocalDateTime.now()
     val ambiente = RotinaCenario.efetivo(ambienteManual, agora)
     val periodoDia = RotinaCenario.periodo(agora)
+    // estação: null = Automático (pela data, hemisfério sul; Festas 1/12-6/1); "Padrão" desliga a sazonalidade
+    var estacaoManual by remember { mutableStateOf(Estacao.decodificar(prefs.mascotEstacao)) }
+    val estacao = Estacao.efetiva(estacaoManual, LocalDate.now())
 
     val species = catalog.firstOrNull { it.id == speciesId }
     val previewSkin = MascotCatalog.findSkin(catalog, previewFile)
@@ -138,8 +141,8 @@ fun MascotScreen(onBack: () -> Unit) {
                     Modifier.fillMaxWidth().padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium).cenarioArrasto(parallax)) {
-                        MascotBackgroundView(ambiente, periodoDia, Modifier.matchParentSize(), parallax = parallax)
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium)) {
+                        MascotBackgroundView(ambiente, periodoDia, Modifier.matchParentSize(), mundo = mundo, estacao = estacao)
                         MascotView(
                             file = previewFile,
                             fallbackEmoji = MascotCatalog.emojiFor(species?.id),
@@ -147,11 +150,12 @@ fun MascotScreen(onBack: () -> Unit) {
                             mood = MascotMood.HAPPY,
                             aura = previewAura,
                             controller = controller,
-                            placement = CenarioGeom.PUPPET,
                             ambiente = ambiente,
                             periodo = periodoDia,
+                            mundo = mundo,
+                            estacao = estacao,
                         )
-                        MascotBackgroundView(ambiente, periodoDia, Modifier.matchParentSize(), frente = true, parallax = parallax)
+                        MascotBackgroundView(ambiente, periodoDia, Modifier.matchParentSize(), frente = true, mundo = mundo, estacao = estacao)
                     }
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -170,8 +174,25 @@ fun MascotScreen(onBack: () -> Unit) {
                             )
                         }
                     }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = estacaoManual == null,
+                            onClick = { estacaoManual = null; prefs.mascotEstacao = Estacao.codificar(null) },
+                            label = { Text("Automático") },
+                        )
+                        Estacao.entries.forEach { est ->
+                            FilterChip(
+                                selected = estacaoManual == est,
+                                onClick = { estacaoManual = est; prefs.mascotEstacao = Estacao.codificar(est) },
+                                label = { Text(if (est == Estacao.PADRAO) "Padrão (sem sazonalidade)" else est.rotulo) },
+                            )
+                        }
+                    }
                     Text(
-                        "Toque para animar · arraste para o lado para ele virar",
+                        "Toque para animar · Andar e Voar levam o dragão pelo mundo",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

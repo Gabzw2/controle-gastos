@@ -117,7 +117,7 @@ class CenarioVivoTest {
         for (a in Ambiente.entries) for (p in PeriodoDia.entries) for (frente in listOf(false, true)) {
             val bm = ImageBitmap(px, px)
             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(bm), Size(px.toFloat(), px.toFloat())) {
-                drawCenario(CenarioCatalogo.def(a), null, p, 4.2f, CENARIO_CICLO_S, Offset.Zero, frente = frente)
+                drawMundo(CenarioCatalogo.def(a), null, p, 4.2f, CENARIO_CICLO_S, CameraCena(300f, 128f), frente = frente)
             }
             val pm = bm.toPixelMap()
             var pintados = 0
@@ -133,7 +133,7 @@ class CenarioVivoTest {
         fun quadro(a: Ambiente, t: Float): FloatArray {
             val bm = ImageBitmap(px, px)
             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(bm), Size(px.toFloat(), px.toFloat())) {
-                drawCenario(CenarioCatalogo.def(a), null, PeriodoDia.TARDE, t, CENARIO_CICLO_S, Offset.Zero, frente = false, balanco = 0f)
+                drawMundo(CenarioCatalogo.def(a), null, PeriodoDia.TARDE, t, CENARIO_CICLO_S, CameraCena(300f, 128f), frente = false)
             }
             val pm = bm.toPixelMap()
             return FloatArray(80 * 80) { i -> val c = pm[(i % 80) * 4, (i / 80) * 4]; c.red + c.green + c.blue }

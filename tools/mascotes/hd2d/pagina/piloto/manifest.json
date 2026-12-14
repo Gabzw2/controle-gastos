@@ -1,61 +1,2757 @@
 {
- "estados": {
-  "acenar": 54,
-  "atencao": 46,
-  "bravo": 50,
-  "comemorar": 62,
-  "dormir": 100,
-  "falar": 80,
-  "feliz": 42,
-  "idle": 80,
-  "pensar": 80,
-  "surpreso": 38,
-  "timido": 54,
-  "triste": 80
- },
- "cenarios": {
-  "casa_feliz": 80,
-  "casa_idle": 80,
-  "comer_feliz": 80,
-  "comer_idle": 80,
-  "lazer_feliz": 80,
-  "lazer_idle": 80,
-  "lazer_noite_idle": 80,
-  "trabalho_feliz": 80,
-  "trabalho_idle": 80
- },
- "gait": {
-  "andar_d_lazer": 72,
-  "andar_d_sem": 36,
-  "andar_e_lazer": 72,
-  "andar_e_sem": 36,
-  "voar_d_lazer": 108,
-  "voar_d_sem": 108,
-  "voar_e_lazer": 108,
-  "voar_e_sem": 108
- },
- "virada": {
-  "andar_d_lazer_v0": 10,
-  "andar_d_lazer_v36": 10,
-  "andar_d_sem_v0": 10,
-  "andar_e_lazer_v0": 10,
-  "andar_e_lazer_v36": 10,
-  "andar_e_sem_v0": 10,
-  "voar_d_lazer_v0": 10,
-  "voar_d_lazer_v36": 10,
-  "voar_d_lazer_v72": 10,
-  "voar_d_sem_v0": 10,
-  "voar_d_sem_v36": 10,
-  "voar_d_sem_v72": 10,
-  "voar_e_lazer_v0": 10,
-  "voar_e_lazer_v36": 10,
-  "voar_e_lazer_v72": 10,
-  "voar_e_sem_v0": 10,
-  "voar_e_sem_v36": 10,
-  "voar_e_sem_v72": 10
- },
- "fps": {
-  "padrao": 20,
-  "gait": 30
- }
+"clips": {
+"casa/padrao/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"casa/padrao/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"casa/padrao/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"casa/padrao/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"casa/padrao/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/padrao/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/padrao/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"casa/padrao/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"casa/padrao/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"casa/padrao/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"casa/padrao/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"casa/padrao/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"casa/padrao/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"casa/padrao/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"casa/padrao/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"casa/padrao/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"casa/padrao/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"casa/padrao/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"casa/padrao/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"casa/padrao/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"casa/padrao/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"casa/padrao/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"casa/padrao/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"casa/padrao/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/padrao/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/padrao/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"casa/primavera/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"casa/primavera/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"casa/primavera/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"casa/primavera/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"casa/primavera/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/primavera/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/primavera/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"casa/primavera/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"casa/primavera/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"casa/primavera/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"casa/primavera/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"casa/primavera/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"casa/primavera/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"casa/primavera/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"casa/primavera/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"casa/primavera/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"casa/primavera/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"casa/primavera/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"casa/primavera/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"casa/primavera/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"casa/primavera/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"casa/primavera/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"casa/primavera/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"casa/primavera/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/primavera/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/primavera/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"casa/verao/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"casa/verao/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"casa/verao/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"casa/verao/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"casa/verao/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/verao/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/verao/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"casa/verao/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"casa/verao/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"casa/verao/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"casa/verao/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"casa/verao/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"casa/verao/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"casa/verao/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"casa/verao/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"casa/verao/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"casa/verao/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"casa/verao/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"casa/verao/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"casa/verao/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"casa/verao/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"casa/verao/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"casa/verao/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"casa/verao/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/verao/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/verao/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"casa/outono/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"casa/outono/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"casa/outono/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"casa/outono/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"casa/outono/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/outono/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/outono/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"casa/outono/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"casa/outono/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"casa/outono/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"casa/outono/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"casa/outono/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"casa/outono/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"casa/outono/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"casa/outono/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"casa/outono/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"casa/outono/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"casa/outono/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"casa/outono/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"casa/outono/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"casa/outono/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"casa/outono/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"casa/outono/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"casa/outono/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/outono/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/outono/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"casa/inverno/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"casa/inverno/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"casa/inverno/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"casa/inverno/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"casa/inverno/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/inverno/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/inverno/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"casa/inverno/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"casa/inverno/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"casa/inverno/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"casa/inverno/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"casa/inverno/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"casa/inverno/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"casa/inverno/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"casa/inverno/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"casa/inverno/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"casa/inverno/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"casa/inverno/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"casa/inverno/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"casa/inverno/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"casa/inverno/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"casa/inverno/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"casa/inverno/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"casa/inverno/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/inverno/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/inverno/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"casa/festas/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"casa/festas/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"casa/festas/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"casa/festas/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"casa/festas/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/festas/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/festas/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"casa/festas/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"casa/festas/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"casa/festas/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"casa/festas/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"casa/festas/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"casa/festas/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"casa/festas/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"casa/festas/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"casa/festas/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"casa/festas/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"casa/festas/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"casa/festas/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"casa/festas/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"casa/festas/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"casa/festas/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"casa/festas/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"casa/festas/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/festas/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"casa/festas/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"comer/padrao/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"comer/padrao/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"comer/padrao/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"comer/padrao/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"comer/padrao/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/padrao/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/padrao/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"comer/padrao/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"comer/padrao/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"comer/padrao/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"comer/padrao/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"comer/padrao/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"comer/padrao/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"comer/padrao/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"comer/padrao/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"comer/padrao/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"comer/padrao/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"comer/padrao/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"comer/padrao/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"comer/padrao/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"comer/padrao/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"comer/padrao/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"comer/padrao/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"comer/padrao/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/padrao/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/padrao/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"comer/primavera/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"comer/primavera/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"comer/primavera/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"comer/primavera/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"comer/primavera/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/primavera/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/primavera/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"comer/primavera/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"comer/primavera/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"comer/primavera/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"comer/primavera/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"comer/primavera/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"comer/primavera/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"comer/primavera/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"comer/primavera/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"comer/primavera/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"comer/primavera/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"comer/primavera/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"comer/primavera/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"comer/primavera/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"comer/primavera/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"comer/primavera/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"comer/primavera/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"comer/primavera/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/primavera/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/primavera/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"comer/verao/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"comer/verao/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"comer/verao/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"comer/verao/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"comer/verao/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/verao/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/verao/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"comer/verao/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"comer/verao/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"comer/verao/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"comer/verao/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"comer/verao/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"comer/verao/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"comer/verao/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"comer/verao/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"comer/verao/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"comer/verao/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"comer/verao/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"comer/verao/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"comer/verao/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"comer/verao/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"comer/verao/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"comer/verao/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"comer/verao/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/verao/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/verao/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"comer/outono/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"comer/outono/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"comer/outono/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"comer/outono/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"comer/outono/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/outono/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/outono/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"comer/outono/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"comer/outono/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"comer/outono/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"comer/outono/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"comer/outono/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"comer/outono/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"comer/outono/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"comer/outono/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"comer/outono/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"comer/outono/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"comer/outono/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"comer/outono/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"comer/outono/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"comer/outono/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"comer/outono/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"comer/outono/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"comer/outono/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/outono/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/outono/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"comer/inverno/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"comer/inverno/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"comer/inverno/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"comer/inverno/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"comer/inverno/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/inverno/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/inverno/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"comer/inverno/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"comer/inverno/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"comer/inverno/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"comer/inverno/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"comer/inverno/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"comer/inverno/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"comer/inverno/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"comer/inverno/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"comer/inverno/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"comer/inverno/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"comer/inverno/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"comer/inverno/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"comer/inverno/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"comer/inverno/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"comer/inverno/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"comer/inverno/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"comer/inverno/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/inverno/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/inverno/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"comer/festas/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"comer/festas/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"comer/festas/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"comer/festas/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"comer/festas/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/festas/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/festas/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"comer/festas/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"comer/festas/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"comer/festas/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"comer/festas/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"comer/festas/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"comer/festas/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"comer/festas/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"comer/festas/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"comer/festas/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"comer/festas/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"comer/festas/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"comer/festas/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"comer/festas/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"comer/festas/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"comer/festas/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"comer/festas/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"comer/festas/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/festas/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"comer/festas/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"lazer/padrao/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"lazer/padrao/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"lazer/padrao/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer/padrao/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer/padrao/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/padrao/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/padrao/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"lazer/padrao/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"lazer/padrao/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"lazer/padrao/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"lazer/padrao/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"lazer/padrao/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"lazer/padrao/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"lazer/padrao/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"lazer/padrao/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"lazer/padrao/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"lazer/padrao/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"lazer/padrao/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"lazer/padrao/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"lazer/padrao/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"lazer/padrao/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"lazer/padrao/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"lazer/padrao/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"lazer/padrao/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/padrao/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/padrao/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"lazer/primavera/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"lazer/primavera/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"lazer/primavera/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer/primavera/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer/primavera/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/primavera/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/primavera/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"lazer/primavera/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"lazer/primavera/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"lazer/primavera/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"lazer/primavera/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"lazer/primavera/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"lazer/primavera/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"lazer/primavera/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"lazer/primavera/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"lazer/primavera/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"lazer/primavera/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"lazer/primavera/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"lazer/primavera/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"lazer/primavera/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"lazer/primavera/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"lazer/primavera/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"lazer/primavera/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"lazer/primavera/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/primavera/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/primavera/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"lazer/verao/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"lazer/verao/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"lazer/verao/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer/verao/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer/verao/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/verao/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/verao/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"lazer/verao/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"lazer/verao/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"lazer/verao/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"lazer/verao/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"lazer/verao/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"lazer/verao/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"lazer/verao/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"lazer/verao/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"lazer/verao/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"lazer/verao/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"lazer/verao/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"lazer/verao/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"lazer/verao/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"lazer/verao/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"lazer/verao/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"lazer/verao/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"lazer/verao/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/verao/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/verao/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"lazer/outono/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"lazer/outono/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"lazer/outono/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer/outono/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer/outono/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/outono/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/outono/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"lazer/outono/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"lazer/outono/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"lazer/outono/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"lazer/outono/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"lazer/outono/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"lazer/outono/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"lazer/outono/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"lazer/outono/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"lazer/outono/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"lazer/outono/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"lazer/outono/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"lazer/outono/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"lazer/outono/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"lazer/outono/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"lazer/outono/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"lazer/outono/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"lazer/outono/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/outono/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/outono/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"lazer/inverno/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"lazer/inverno/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"lazer/inverno/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer/inverno/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer/inverno/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/inverno/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/inverno/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"lazer/inverno/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"lazer/inverno/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"lazer/inverno/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"lazer/inverno/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"lazer/inverno/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"lazer/inverno/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"lazer/inverno/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"lazer/inverno/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"lazer/inverno/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"lazer/inverno/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"lazer/inverno/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"lazer/inverno/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"lazer/inverno/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"lazer/inverno/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"lazer/inverno/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"lazer/inverno/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"lazer/inverno/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/inverno/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/inverno/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"lazer/festas/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"lazer/festas/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"lazer/festas/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer/festas/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer/festas/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/festas/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/festas/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"lazer/festas/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"lazer/festas/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"lazer/festas/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"lazer/festas/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"lazer/festas/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"lazer/festas/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"lazer/festas/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"lazer/festas/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"lazer/festas/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"lazer/festas/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"lazer/festas/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"lazer/festas/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"lazer/festas/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"lazer/festas/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"lazer/festas/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"lazer/festas/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"lazer/festas/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/festas/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"lazer/festas/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"lazer_noite/padrao/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"lazer_noite/padrao/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"lazer_noite/padrao/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer_noite/padrao/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer_noite/padrao/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"lazer_noite/padrao/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"lazer_noite/primavera/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"lazer_noite/primavera/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"lazer_noite/primavera/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer_noite/primavera/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer_noite/primavera/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"lazer_noite/primavera/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"lazer_noite/verao/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"lazer_noite/verao/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"lazer_noite/verao/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer_noite/verao/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer_noite/verao/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"lazer_noite/verao/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"lazer_noite/outono/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"lazer_noite/outono/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"lazer_noite/outono/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer_noite/outono/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer_noite/outono/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"lazer_noite/outono/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"lazer_noite/inverno/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"lazer_noite/inverno/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"lazer_noite/inverno/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer_noite/inverno/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer_noite/inverno/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"lazer_noite/inverno/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"lazer_noite/festas/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"lazer_noite/festas/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"lazer_noite/festas/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer_noite/festas/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"lazer_noite/festas/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"lazer_noite/festas/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"sem/padrao/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"sem/padrao/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"sem/padrao/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"sem/padrao/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"sem/padrao/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"sem/padrao/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"sem/padrao/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"sem/padrao/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"sem/padrao/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"sem/padrao/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"sem/padrao/andar_d": {
+"n": 11,
+"fps": 12.2222
+},
+"sem/padrao/andar_e": {
+"n": 11,
+"fps": 12.2222
+},
+"sem/padrao/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"sem/padrao/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"sem/padrao/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"sem/padrao/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"sem/padrao/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"sem/padrao/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"sem/padrao/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"sem/padrao/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"sem/padrao/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"sem/padrao/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"sem/padrao/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"sem/padrao/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"sem/padrao/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"sem/padrao/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"sem/padrao/voar_d": {
+"n": 43,
+"fps": 11.9444
+},
+"sem/padrao/voar_e": {
+"n": 43,
+"fps": 11.9444
+},
+"trabalho/padrao/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"trabalho/padrao/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"trabalho/padrao/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"trabalho/padrao/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"trabalho/padrao/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/padrao/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/padrao/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"trabalho/padrao/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"trabalho/padrao/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"trabalho/padrao/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"trabalho/padrao/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"trabalho/padrao/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"trabalho/padrao/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"trabalho/padrao/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"trabalho/padrao/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"trabalho/padrao/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"trabalho/padrao/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"trabalho/padrao/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"trabalho/padrao/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"trabalho/padrao/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"trabalho/padrao/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"trabalho/padrao/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"trabalho/padrao/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"trabalho/padrao/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/padrao/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/padrao/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"trabalho/primavera/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"trabalho/primavera/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"trabalho/primavera/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"trabalho/primavera/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"trabalho/primavera/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/primavera/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/primavera/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"trabalho/primavera/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"trabalho/primavera/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"trabalho/primavera/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"trabalho/primavera/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"trabalho/primavera/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"trabalho/primavera/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"trabalho/primavera/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"trabalho/primavera/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"trabalho/primavera/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"trabalho/primavera/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"trabalho/primavera/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"trabalho/primavera/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"trabalho/primavera/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"trabalho/primavera/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"trabalho/primavera/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"trabalho/primavera/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"trabalho/primavera/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/primavera/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/primavera/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"trabalho/verao/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"trabalho/verao/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"trabalho/verao/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"trabalho/verao/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"trabalho/verao/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/verao/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/verao/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"trabalho/verao/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"trabalho/verao/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"trabalho/verao/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"trabalho/verao/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"trabalho/verao/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"trabalho/verao/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"trabalho/verao/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"trabalho/verao/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"trabalho/verao/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"trabalho/verao/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"trabalho/verao/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"trabalho/verao/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"trabalho/verao/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"trabalho/verao/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"trabalho/verao/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"trabalho/verao/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"trabalho/verao/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/verao/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/verao/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"trabalho/outono/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"trabalho/outono/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"trabalho/outono/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"trabalho/outono/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"trabalho/outono/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/outono/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/outono/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"trabalho/outono/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"trabalho/outono/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"trabalho/outono/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"trabalho/outono/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"trabalho/outono/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"trabalho/outono/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"trabalho/outono/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"trabalho/outono/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"trabalho/outono/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"trabalho/outono/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"trabalho/outono/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"trabalho/outono/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"trabalho/outono/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"trabalho/outono/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"trabalho/outono/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"trabalho/outono/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"trabalho/outono/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/outono/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/outono/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"trabalho/inverno/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"trabalho/inverno/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"trabalho/inverno/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"trabalho/inverno/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"trabalho/inverno/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/inverno/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/inverno/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"trabalho/inverno/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"trabalho/inverno/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"trabalho/inverno/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"trabalho/inverno/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"trabalho/inverno/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"trabalho/inverno/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"trabalho/inverno/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"trabalho/inverno/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"trabalho/inverno/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"trabalho/inverno/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"trabalho/inverno/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"trabalho/inverno/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"trabalho/inverno/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"trabalho/inverno/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"trabalho/inverno/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"trabalho/inverno/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"trabalho/inverno/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/inverno/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/inverno/voar": {
+"n": 192,
+"fps": 12.0002
+},
+"trabalho/festas/idle_d": {
+"n": 38,
+"fps": 11.875
+},
+"trabalho/festas/idle_e": {
+"n": 38,
+"fps": 11.875
+},
+"trabalho/festas/feliz_d": {
+"n": 25,
+"fps": 11.9048
+},
+"trabalho/festas/feliz_e": {
+"n": 25,
+"fps": 11.9048
+},
+"trabalho/festas/acenar_d": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/festas/acenar_e": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/festas/triste_d": {
+"n": 48,
+"fps": 12.0
+},
+"trabalho/festas/triste_e": {
+"n": 48,
+"fps": 12.0
+},
+"trabalho/festas/atencao_d": {
+"n": 28,
+"fps": 12.1739
+},
+"trabalho/festas/atencao_e": {
+"n": 28,
+"fps": 12.1739
+},
+"trabalho/festas/andar": {
+"n": 349,
+"fps": 11.9864
+},
+"trabalho/festas/falar_d": {
+"n": 14,
+"fps": 11.6667
+},
+"trabalho/festas/falar_e": {
+"n": 14,
+"fps": 11.6667
+},
+"trabalho/festas/pensar_d": {
+"n": 36,
+"fps": 12.0
+},
+"trabalho/festas/pensar_e": {
+"n": 36,
+"fps": 12.0
+},
+"trabalho/festas/surpreso_d": {
+"n": 23,
+"fps": 12.1053
+},
+"trabalho/festas/surpreso_e": {
+"n": 23,
+"fps": 12.1053
+},
+"trabalho/festas/comemorar_d": {
+"n": 37,
+"fps": 11.9355
+},
+"trabalho/festas/comemorar_e": {
+"n": 37,
+"fps": 11.9355
+},
+"trabalho/festas/dormir_d": {
+"n": 60,
+"fps": 12.0
+},
+"trabalho/festas/dormir_e": {
+"n": 60,
+"fps": 12.0
+},
+"trabalho/festas/bravo_d": {
+"n": 30,
+"fps": 12.0
+},
+"trabalho/festas/bravo_e": {
+"n": 30,
+"fps": 12.0
+},
+"trabalho/festas/timido_d": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/festas/timido_e": {
+"n": 32,
+"fps": 11.8519
+},
+"trabalho/festas/voar": {
+"n": 192,
+"fps": 12.0002
+}
+},
+"formato": "webm vp9 400x400"
 }

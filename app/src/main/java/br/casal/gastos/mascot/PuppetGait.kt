@@ -25,12 +25,12 @@ object PuppetGait {
 
     // ------------------------------------------------------------------------------------------------ andar
     /** Duração do ciclo de passo (s): 2 passos de cada diagonal. */
-    const val WALK_T = 1.2f
+    const val WALK_T = 0.9f
 
     /** Curso do pé durante o apoio (px de arte), fração do ciclo em apoio e altura do arco do pé em balanço. */
-    const val STRIDE = 30f
+    const val STRIDE = 58f
     const val DUTY = 0.62f
-    const val SWING_H = 10f
+    const val SWING_H = 13f
 
     /** Velocidade do chão (px de arte/s) que o pé de apoio acompanha. */
     fun walkSpeed(): Float = STRIDE / (DUTY * WALK_T)

@@ -23,13 +23,24 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /*
- * Desenho do cenário (só APIs comuns do Compose: roda no app e no harness JVM).
- * Tudo é função pura do tempo [t] (s) dentro de um [ciclo] (s): cada movimento tem um número INTEIRO de
- * voltas por ciclo, então a animação fecha em loop sem emenda (o app usa ciclo longo; a exportação usa 2 s).
+ * Desenho do MUNDO (só APIs comuns do Compose: roda no app e no harness JVM).
+ * Tudo é função pura do tempo [t] (s) dentro de um [ciclo] (s): cada movimento tem um número INTEIRO de voltas por ciclo,
+ * então a animação fecha em loop sem emenda (o app usa ciclo longo; a exportação usa o tempo corrido).
+ *
+ * Cada camada é desenhada deslocada de -camera.x * fator (e -camera.y * fatorY), em px de arte; o DrawScope é escalado para
+ * que a janela de Mundo.JANELA px de arte cubra o retângulo. As luzes e as partículas de cada plano são desenhadas DENTRO do
+ * transform do plano delas (coordenadas da camada), então ficam presas ao mundo e se espalham por ele inteiro; só o que está
+ * na janela é desenhado (culling), então o custo não cresce com o tamanho do mundo.
  */
 
-/** As 4 camadas PNG de um ambiente (320x320). */
-class CenarioCamadas(val bg: ImageBitmap, val chao: ImageBitmap, val meio: ImageBitmap, val frente: ImageBitmap)
+/** As 5 camadas PNG de um ambiente (altura 448; larguras em [CenarioGeom]). */
+class CenarioCamadas(
+    val longe: ImageBitmap,
+    val fundo: ImageBitmap,
+    val chao: ImageBitmap,
+    val meio: ImageBitmap,
+    val frente: ImageBitmap,
+)
 
 private const val DOIS_PI = (2 * PI).toFloat()
 
@@ -63,22 +74,30 @@ private fun mix(a: Color, b: Color, k: Float): Color = Color(
     a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k, 1f,
 )
 
+
 /**
- * Desenha o cenário no tamanho do DrawScope (arte 320x320 cobrindo o retângulo, centrada).
- * [frente] = false: bg, chão, meio e as partículas de trás; true: só a camada da frente e as partículas da frente
- * (para ficar por cima do mascote). [parallax] vai de -1 a 1 em cada eixo (arrasto); [balanco] escala o leve vai e
- * volta automático (0 desliga). [reduzido] = movimento reduzido: tudo parado.
+ * Desenha o mundo visto pela [camera] no tamanho do DrawScope (a janela de 320x320 px de arte cobre o retângulo, centrada).
+ * [frente] = false: longe, [ganchoFundo], fundo, chão, meio e as partículas de trás; true: [ganchoFrente], a camada da frente
+ * e as partículas da frente (para ficar por cima do mascote). [reduzido] = movimento reduzido: tudo parado.
+ *
+ * Os ganchos ([ganchoFundo], [ganchoFrente]) recebem o DrawScope já em px de arte da JANELA (0..320; use [mundoParaTela]
+ * com a câmera para posicionar coisas do mundo) para quem quiser desenhar algo extra entre as camadas.
+ *
+ * [estacoes] liga a camada sazonal (ver [EstacaoCena]), na ordem: longe, fundo, ESTAÇÃO-fundo, chão, meio, ESTAÇÃO-meio,
+ * (dragão, desenhado pelo MascotView entre as duas passagens), ESTAÇÃO-frente, frente.
  */
-fun DrawScope.drawCenario(
+fun DrawScope.drawMundo(
     def: CenarioDef,
     camadas: CenarioCamadas?,
     periodo: PeriodoDia,
     t: Float,
     ciclo: Float,
-    parallax: Offset = Offset.Zero,
+    camera: CameraCena,
     frente: Boolean = false,
-    balanco: Float = 1f,
     reduzido: Boolean = false,
+    ganchoFundo: (DrawScope.() -> Unit)? = null,
+    ganchoFrente: (DrawScope.() -> Unit)? = null,
+    estacoes: EstacaoCena? = null,
 ) {
     val s = CenarioGeom.escala(size.width, size.height)
     val ox = (size.width - CenarioGeom.ARTE * s) / 2f
@@ -86,23 +105,19 @@ fun DrawScope.drawCenario(
     val tinta = CenarioCatalogo.tinta(periodo)
     val filtro = ColorFilter.tint(tinta.multiplica, BlendMode.Modulate)
     val tt = if (reduzido) ciclo * 0.37f else t
-    val w = if (reduzido) 0f else tt / ciclo
-    val px = if (reduzido) 0f else parallax.x + 0.35f * balanco * sen(w)
-    val py = if (reduzido) 0f else parallax.y + 0.12f * balanco * sin(DOIS_PI * w + 1.5708f)
+    val luzK = tinta.luzK
+    val vivo = VCtx(tt, ciclo, luzK, reduzido, tinta.multiplica)
 
-    // camada com fator de parallax: escala um pouco para as bordas nunca aparecerem
-    fun camada(fator: Float, bloco: DrawScope.() -> Unit) {
-        val ls = 1f + 2f * fator * (CenarioGeom.PARALLAX_MAX + 1f) / CenarioGeom.ARTE
-        val dx = -px * fator * CenarioGeom.PARALLAX_MAX
-        val dy = -py * fator * CenarioGeom.PARALLAX_MAX
-        val tx = ox + s * (CenarioGeom.ARTE / 2f * (1f - ls) + dx)
-        val ty = oy + s * (CenarioGeom.ARTE / 2f * (1f - ls) + dy)
-        withTransform({
-            translate(tx, ty)
-            scale(s * ls, s * ls, Offset.Zero)
-        }) { bloco() }
+    /** Janela em px de arte (origem no canto da janela), sem deslocamento de camada. */
+    fun janela(bloco: DrawScope.() -> Unit) {
+        withTransform({ translate(ox, oy); scale(s, s, Offset.Zero) }) { bloco() }
     }
-
+    /** Plano com fator horizontal [fator]: coordenadas da camada. */
+    fun plano(fator: Float, bloco: DrawScope.() -> Unit) {
+        val dx = -camera.x * fator
+        val dy = -camera.y * CenarioGeom.fatorY(fator)
+        withTransform({ translate(ox + dx * s, oy + dy * s); scale(s, s, Offset.Zero) }) { bloco() }
+    }
     fun DrawScope.img(im: ImageBitmap) =
         drawImage(
             im,
@@ -110,35 +125,47 @@ fun DrawScope.drawCenario(
             dstOffset = IntOffset.Zero, dstSize = IntSize(im.width, im.height),
             colorFilter = filtro, filterQuality = FilterQuality.Low,
         )
+    // janela visível (em coordenadas da camada de cada plano) + folga, para cortar o que está fora
+    fun vis(fator: Float): FloatArray = floatArrayOf(camera.x * fator - 40f, camera.x * fator + CenarioGeom.ARTE + 40f)
 
-    val luzK = tinta.luzK
-    val vivo = VCtx(tt, ciclo, luzK, reduzido, tinta.multiplica)
     if (!frente) {
         if (camadas == null) {
             drawRect(Brush.verticalGradient(listOf(def.reservaTopo, def.reservaBase)))
         } else {
-            camada(CenarioGeom.F_BG) { img(camadas.bg) }
+            plano(CenarioGeom.F_LONGE) { img(camadas.longe) }
         }
-        camada(CenarioGeom.F_BG) {
-            vivoFundo(def.ambiente, vivo)
-            def.emissores.filter { it.tipo == TipoParticula.NUVEM && !it.frente }.forEach { particulas(it, tt, ciclo, luzK, reduzido) }
-            def.luzes.filter { it.tipo == TipoLuz.SOL }.forEachIndexed { i, l -> luz(l, i, tt, ciclo, luzK, reduzido) }
+        plano(CenarioGeom.F_LONGE) {
+            vivoLonge(def.ambiente, vivo, vis(CenarioGeom.F_LONGE))
+            def.luzes.filter { it.plano == Plano.LONGE }.forEachIndexed { i, l -> luz(l, i, tt, ciclo, luzK, reduzido) }
+        }
+        if (ganchoFundo != null) janela { ganchoFundo() }
+        if (camadas != null) plano(CenarioGeom.F_FUNDO) { img(camadas.fundo) }
+        plano(CenarioGeom.F_FUNDO) {
+            val v = vis(CenarioGeom.F_FUNDO)
+            vivoFundo(def.ambiente, vivo, v)
+            def.luzes.filter { it.plano == Plano.FUNDO }.forEachIndexed { i, l -> if (l.x in v[0]..v[1]) luz(l, i + 40, tt, ciclo, luzK, reduzido) }
+            def.emissores.filter { !it.frente && it.plano == Plano.FUNDO }.forEach { particulas(it, tt, ciclo, luzK, reduzido, v) }
         }
         if (camadas != null) {
-            camada(CenarioGeom.F_CHAO) { img(camadas.chao) }
-            camada(CenarioGeom.F_MEIO) { img(camadas.meio) }
+            plano(CenarioGeom.F_CHAO) { img(camadas.chao) }
+            plano(CenarioGeom.F_MEIO) { img(camadas.meio) }
         }
-        camada(CenarioGeom.F_MEIO) {
-            def.luzes.filterNot { it.tipo == TipoLuz.SOL }.forEachIndexed { i, l -> luz(l, i + 1, tt, ciclo, luzK, reduzido) }
-            def.emissores.filter { !it.frente && it.tipo != TipoParticula.NUVEM }.forEach { particulas(it, tt, ciclo, luzK, reduzido) }
-            vivoMeio(def.ambiente, vivo)
+        plano(CenarioGeom.F_MEIO) {
+            val v = vis(CenarioGeom.F_MEIO)
+            def.luzes.filter { it.plano == Plano.MEIO }.forEachIndexed { i, l -> if (l.x + l.raio >= v[0] && l.x - l.raio <= v[1]) luz(l, i + 80, tt, ciclo, luzK, reduzido) }
+            def.emissores.filter { !it.frente && it.plano == Plano.MEIO }.forEach { particulas(it, tt, ciclo, luzK, reduzido, v) }
+            vivoMeio(def.ambiente, vivo, v)
         }
+        estacoes?.meio(this, def.ambiente, camera, tt, ciclo, reduzido, periodo)
     } else {
-        camada(CenarioGeom.F_FRENTE) {
-            if (camadas != null) img(camadas.frente)
-            def.emissores.filter { it.frente }.forEach { particulas(it, tt, ciclo, luzK, reduzido) }
-            vivoFrente(def.ambiente, vivo)
+        estacoes?.frente(this, def.ambiente, camera, tt, ciclo, reduzido, periodo)
+        if (ganchoFrente != null) janela { ganchoFrente() }
+        if (camadas != null) plano(CenarioGeom.F_FRENTE) { img(camadas.frente) }
+        plano(CenarioGeom.F_MEIO) {
+            val v = vis(CenarioGeom.F_MEIO)
+            def.emissores.filter { it.frente }.forEach { particulas(it, tt, ciclo, luzK, reduzido, v) }
         }
+        janela { vivoFrente(def.ambiente, vivo) }
     }
 }
 
@@ -165,7 +192,7 @@ private fun DrawScope.luz(l: LuzCenario, idx: Int, t: Float, ciclo: Float, luzK:
     }
 }
 
-private fun DrawScope.particulas(e: Emissor, t: Float, ciclo: Float, luzK: Float, reduzido: Boolean) {
+private fun DrawScope.particulas(e: Emissor, t: Float, ciclo: Float, luzK: Float, reduzido: Boolean, v: FloatArray) {
     val noite = min(1.3f, 0.75f + luzK * 0.3f)
     for (i in 0 until e.n) {
         val h1 = hash(i, e.tipo.ordinal * 31 + 1)
@@ -176,6 +203,14 @@ private fun DrawScope.particulas(e: Emissor, t: Float, ciclo: Float, luzK: Float
         val u = frac(t / p + h2)
         val dx = e.x1 - e.x0
         val dy = e.y1 - e.y0
+        // corta o que está longe da janela (x aproximado por tipo; os que andam em linha usam o progresso u)
+        val bx = when (e.tipo) {
+            TipoParticula.RUNA, TipoParticula.BRASA, TipoParticula.FAISCA -> e.x0 + dx * h3
+            TipoParticula.NUVEM -> e.x1 - dx * u
+            TipoParticula.VENTO, TipoParticula.FOLHA -> e.x0 + dx * u
+            else -> e.x0 + dx * h1
+        }
+        if (bx < v[0] - 30f || bx > v[1] + 30f) continue
         when (e.tipo) {
             TipoParticula.RUNA -> {
                 val x = e.x0 + dx * h3 + sen(u * 2f + h1) * 4f

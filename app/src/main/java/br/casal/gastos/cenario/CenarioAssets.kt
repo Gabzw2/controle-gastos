@@ -10,9 +10,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Parte Android do cenário: lê os PNG de assets/cenarios2d/dragao/<ambiente>/ (bg, chao, meio, frente) com
+ * Parte Android do cenário: lê os PNG de assets/cenarios2d/dragao/<ambiente>/ (longe, fundo, chao, meio, frente) com
  * BitmapFactory, sem reescalar (inScaled = false: 1 px de arte = 1 px do bitmap). Cache LRU de 2 ambientes
- * (4 camadas de 320x320 = ~1,6 MB por ambiente). Falta de arquivo = null (o desenho cai no degradê de reserva).
+ * (5 camadas, ~8 MB por ambiente). Falta de arquivo = null (o desenho cai no degradê de reserva).
  */
 object CenarioAssets {
     private const val MAX_CACHE = 2
@@ -41,10 +41,11 @@ object CenarioAssets {
                 null
             }
         }
-        val bg = png("bg") ?: return null
+        val longe = png("longe") ?: return null
+        val fundo = png("fundo") ?: return null
         val chao = png("chao") ?: return null
         val meio = png("meio") ?: return null
         val frente = png("frente") ?: return null
-        return CenarioCamadas(bg, chao, meio, frente)
+        return CenarioCamadas(longe, fundo, chao, meio, frente)
     }
 }

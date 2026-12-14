@@ -26,7 +26,7 @@ configurations["vizImplementation"].extendsFrom(configurations["implementation"]
 configurations["vizRuntimeOnly"].extendsFrom(configurations["runtimeOnly"])
 tasks.register<JavaExec>("viz") {
     classpath = sourceSets["viz"].runtimeClasspath
-    mainClass.set("VizKt")
-    args = listOf(System.getProperty("vizOut") ?: "/tmp/integra_out", System.getProperty("vizMode") ?: "tudo")
+    mainClass.set("VizR4Kt")
+    args = listOf(System.getProperty("vizOut") ?: "/tmp/piloto/mundo/quadros", System.getProperty("vizMode") ?: "mundo")
 }
 tasks.register("printVizCp") { doLast { println("VIZCP=" + sourceSets["viz"].runtimeClasspath.asPath) } }

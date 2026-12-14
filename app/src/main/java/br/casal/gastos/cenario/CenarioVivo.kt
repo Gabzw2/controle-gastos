@@ -25,12 +25,14 @@ import kotlin.math.sqrt
 
 /*
  * Elementos VIVOS dos cenários, desenhados em código por cima das camadas PNG (Compose puro: roda no app e no
- * harness JVM). Tudo é função pura do tempo: nada guarda estado. Coordenadas na ARTE 320x320.
+ * harness JVM). Tudo é função pura do tempo: nada guarda estado. Coordenadas do MUNDO (px de arte 1024x448).
  *
- * Cada ambiente tem 3 ganchos, desenhados dentro do transform de paralaxe do plano correspondente:
- *  - [vivoFundo]  (plano do bg: céu, parede, janela, lareira);
- *  - [vivoMeio]   (plano do chão/meio: bandeiras, braseiro, tela, caldeirão, mesa);
- *  - [vivoFrente] (plano da frente, por cima do mascote: poeira/bokeh na luz).
+ * Cada ambiente tem 4 ganchos, desenhados dentro do transform do plano correspondente (coordenadas da camada):
+ *  - [vivoLonge]  (plano longe, fator 0.25: céu, sol, lua, nuvens e pássaros distantes);
+ *  - [vivoFundo]  (plano fundo, 0.6: feixes de janela, lareira, brilhos de cristal);
+ *  - [vivoMeio]   (plano do palco, 1.0: bandeiras, braseiro, orbe, caldeirão, mesa);
+ *  - [vivoFrente] (em px da JANELA, por cima do mascote: poeira/bokeh na luz).
+ * Cada um recebe [v] = faixa x visível na camada (min, max) e só desenha o que cabe nela.
  * Os osciladores usam número inteiro de voltas por ciclo (loop sem emenda); nuvens e pássaros andam em linha reta
  * e só repetem quando saem da tela.
  */
@@ -149,24 +151,46 @@ internal fun DrawScope.coluna(
 
 // ----------------------------------------------------------------------------------------------------- ganchos
 
-internal fun DrawScope.vivoFundo(amb: Ambiente, c: VCtx) {
+internal fun DrawScope.vivoLonge(amb: Ambiente, c: VCtx, v: FloatArray) {
     when (amb) {
-        Ambiente.TRABALHO -> trabalhoFundo(c)
-        Ambiente.LAZER -> lazerFundo(c)
-        Ambiente.CASA -> casaFundo(c)
-        Ambiente.COMER -> comerFundo(c)
+        Ambiente.TRABALHO -> {
+            val lua = 0.55f + 0.35f * c.org(1f, 0.6f)
+            puff(330f, 120f, 110f, Color(0xFF7FB0FF), (0.12f + 0.10f * c.org(3f, 0.5f)) * lua * c.luzK, plus = true)
+            puff(337f, 116f, 40f, Color(0xFFCFE4FF), 0.30f * lua * min(1.2f, c.luzK), plus = true)
+        }
+        Ambiente.LAZER -> lazerLonge(c, v)
+        Ambiente.CASA -> {
+            for (i in 0 until 8) {
+                val x = 30f + 62f * i
+                puff(x, 300f, 58f, Color(0xFF28D8C8), (0.10f + 0.16f * c.org(i * 3f + 1f, 0.6f)) * c.luzK, plus = true)
+            }
+        }
+        Ambiente.COMER -> {
+            val k = 0.6f + 0.4f * c.org(2f, 0.9f)
+            puff(256f, 330f, 220f, Color(0xFFFF6A18), 0.14f * k * min(1.3f, c.luzK), plus = true, sy = 0.5f)
+        }
     }
 }
 
-internal fun DrawScope.vivoMeio(amb: Ambiente, c: VCtx) {
+internal fun DrawScope.vivoFundo(amb: Ambiente, c: VCtx, v: FloatArray) {
     when (amb) {
-        Ambiente.TRABALHO -> trabalhoMeio(c)
-        Ambiente.LAZER -> lazerMeio(c)
-        Ambiente.CASA -> casaMeio(c)
-        Ambiente.COMER -> comerMeio(c)
+        Ambiente.TRABALHO -> trabalhoFundo(c, v)
+        Ambiente.LAZER -> lazerFundo(c, v)
+        Ambiente.CASA -> casaFundo(c, v)
+        Ambiente.COMER -> comerFundo(c, v)
     }
 }
 
+internal fun DrawScope.vivoMeio(amb: Ambiente, c: VCtx, v: FloatArray) {
+    when (amb) {
+        Ambiente.TRABALHO -> trabalhoMeio(c, v)
+        Ambiente.LAZER -> lazerMeio(c, v)
+        Ambiente.CASA -> casaMeio(c, v)
+        Ambiente.COMER -> comerMeio(c, v)
+    }
+}
+
+/** Em px da JANELA (0..320): poeira/bokeh na luz, por cima do mascote. */
 internal fun DrawScope.vivoFrente(amb: Ambiente, c: VCtx) {
     when (amb) {
         Ambiente.TRABALHO -> bokehFrente(c, Color(0xFFBFEFFF), 9, 0.18f, 11)
@@ -187,141 +211,151 @@ private fun DrawScope.bokehFrente(c: VCtx, cor: Color, n: Int, alfa: Float, seed
     }
 }
 
-// ----------------------------------------------------------------------------------------------------- TRABALHO
+private fun vx(v: FloatArray, x: Float, folga: Float = 0f) = x + folga >= v[0] && x - folga <= v[1]
 
-private val CIANO_T = Color(0xFF6FE8FF)
-
-private fun DrawScope.trabalhoFundo(c: VCtx) {
-    val lua = 0.55f + 0.35f * c.org(1f, 0.6f)
-    // brilho da janela e da lua pulsando devagar
-    puff(160f, 104f, 82f, Color(0xFF7FB0FF), (0.12f + 0.10f * c.org(3f, 0.5f)) * lua * c.luzK, plus = true)
-    puff(178f, 78f, 36f, Color(0xFFCFE4FF), 0.30f * lua * min(1.2f, c.luzK), plus = true)
-    // cristais da janela
-    for ((i, p) in listOf(Offset(137f, 146f), Offset(195f, 148f)).withIndex()) {
-        puff(p.x, p.y, 20f, CIANO_T, (0.22f + 0.28f * c.org(i * 4f + 2f, 0.8f)) * c.luzK, plus = true)
-    }
-    // facho de luz que desce da janela até o chão (respira), com poeira dentro
-    val br = 0.75f + 0.35f * c.org(7f, 0.4f)
-    val beam = Path().apply {
-        moveTo(122f, 104f); lineTo(198f, 104f); lineTo(252f, 236f); lineTo(70f, 236f); close()
-    }
-    drawPath(
-        beam,
-        Brush.verticalGradient(0f to Color(0xFF9FC8FF).a(0.20f * br), 0.5f to Color(0xFF8FB8FF).a(0.09f * br), 1f to Color(0xFF8FB8FF).a(0f), startY = 104f, endY = 236f),
-        blendMode = BlendMode.Plus,
-    )
-    for (i in 0 until 30) {
-        val u = c.cic(11f + 8f * h01(i, 31), h01(i, 32))
-        val y = 108f + 124f * u
-        val kk = (y - 104f) / 132f
-        val xl = 122f - 52f * kk
-        val xr = 198f + 54f * kk
-        val fx = h01(i, 33)
-        val x = xl + (xr - xl) * fx + 5f * sin(DOIS_PI * (u * 1.5f + h01(i, 34)))
-        val tw = 0.55f + 0.45f * sin(DOIS_PI * (c.cic(2.4f + 3f * h01(i, 35), h01(i, 36))))
-        val a = env(u, 0.12f, 0.7f) * tw * 0.8f
-        val r = 0.7f + 1.0f * h01(i, 37)
-        drawCircle(Color(0xFFDFF0FF).a(a), r, Offset(x, y), blendMode = BlendMode.Plus)
-        puff(x, y, r * 4f, Color(0xFF9FD0FF), a * 0.25f, plus = true)
-    }
-}
-
-private fun DrawScope.trabalhoMeio(c: VCtx) {
-    // anel luminoso do chão: base respirando + cometa de luz que dá voltas (2 por ciclo)
-    val cx = 160f; val cy = 262f; val rx = 106f; val ry = 24f
-    val breath = 0.55f + 0.45f * c.org(2f, 0.7f)
-    val head = c.cic(12f, 0f)
-    val segs = 60
+/** Anel luminoso em perspectiva no chão: base respirando + cometa de luz que dá voltas (1 por 12 s). */
+private fun DrawScope.aneloCometa(c: VCtx, cx: Float, cy: Float, rx: Float, ry: Float, cor: Color, fase: Float) {
+    val breath = 0.55f + 0.45f * c.org(2f + fase * 5f, 0.7f)
+    val head = c.cic(12f, fase)
+    val segs = 40
     for (i in 0 until segs) {
         val th0 = DOIS_PI * i / segs
         val th1 = DOIS_PI * (i + 1) / segs
         val d = ((head - (i + 0.5f) / segs) % 1f + 1f) % 1f
         val comet = if (d < 0.35f) (1f - d / 0.35f).let { it * it * it } else 0f
-        val a = (0.16f * breath + 0.85f * comet) * min(1.4f, c.luzK)
+        val a = (0.10f * breath + 0.85f * comet) * min(1.4f, c.luzK)
         drawLine(
-            Color(0xFF8FF0FF).a(a), Offset(cx + rx * cos(th0), cy + ry * sin(th0)), Offset(cx + rx * cos(th1), cy + ry * sin(th1)),
-            strokeWidth = 1.6f + 1.4f * comet, cap = StrokeCap.Round, blendMode = BlendMode.Plus,
+            cor.a(a), Offset(cx + rx * cos(th0), cy + ry * sin(th0)), Offset(cx + rx * cos(th1), cy + ry * sin(th1)),
+            strokeWidth = 1.4f + 1.4f * comet, cap = StrokeCap.Round, blendMode = BlendMode.Plus,
         )
-        if (comet > 0.25f) puff(cx + rx * cos(th0), cy + ry * sin(th0), 9f, CIANO_T, comet * 0.35f, plus = true)
+        if (comet > 0.3f) puff(cx + rx * cos(th0), cy + ry * sin(th0), 8f, cor, comet * 0.3f, plus = true)
     }
-    puff(cx, cy, 110f, CIANO_T, 0.10f * breath * c.luzK, plus = true, sy = 0.25f)
-    // fagulhas ciano subindo do anel
-    for (i in 0 until 14) {
-        val u = c.cic(4.5f + 3f * h01(i, 41), h01(i, 42))
-        val th = DOIS_PI * h01(i, 43)
-        val x = cx + rx * 0.97f * cos(th) + 3f * sin(DOIS_PI * (u * 2f + h01(i, 44)))
-        val y = cy + ry * 0.97f * sin(th) - 38f * u
-        val a = env(u, 0.12f, 0.5f) * 0.9f * min(1.3f, c.luzK)
-        drawCircle(Color(0xFFCFFAFF).a(a), 0.9f, Offset(x, y), blendMode = BlendMode.Plus)
-        puff(x, y, 4f, CIANO_T, a * 0.35f, plus = true)
-    }
-    // tela holográfica sobre a mesa (direita): painel + linhas de varredura + barras que sobem e descem
-    val px0 = 270f; val py0 = 186f; val pw = 30f; val ph = 19f
-    val flick = 0.82f + 0.18f * c.osc(5.3f, 0.2f) * c.osc(1.3f)
-    drawRect(CIANO_T.a(0.13f * flick), Offset(px0, py0), Size(pw, ph), blendMode = BlendMode.Plus)
-    drawRect(CIANO_T.a(0.70f * flick), Offset(px0, py0), Size(pw, ph), style = Stroke(0.8f), blendMode = BlendMode.Plus)
+}
+
+// ----------------------------------------------------------------------------------------------------- TRABALHO
+
+private val CIANO_T = Color(0xFF6FE8FF)
+
+private fun DrawScope.trabalhoFundo(c: VCtx, v: FloatArray) {
+    // feixes de luar descendo de cada janela até o piso (respiram), com poeira dentro
     for (k in 0 until 4) {
-        val bh = ph * (0.25f + 0.6f * c.org(k * 5f + 1f, 1.6f))
-        drawRect(Color(0xFFB8F6FF).a(0.7f * flick), Offset(px0 + 3f + k * 6.5f, py0 + ph - 2f - bh), Size(4.2f, bh), blendMode = BlendMode.Plus)
+        val x0 = k * 192f
+        if (!vx(v, x0 + 150f, 130f)) continue
+        val br = 0.7f + 0.35f * c.org(7f + k, 0.4f)
+        val beam = Path().apply {
+            moveTo(x0 + 130f, 70f); lineTo(x0 + 174f, 70f); lineTo(x0 + 250f, 330f); lineTo(x0 + 60f, 330f); close()
+        }
+        drawPath(
+            beam,
+            Brush.verticalGradient(0f to Color(0xFF9FC8FF).a(0.18f * br), 0.6f to Color(0xFF8FB8FF).a(0.07f * br), 1f to Color(0xFF8FB8FF).a(0f), startY = 70f, endY = 330f),
+            blendMode = BlendMode.Plus,
+        )
+        for (i in 0 until 12) {
+            val u = c.cic(11f + 8f * h01(i + k * 17, 31), h01(i + k * 17, 32))
+            val y = 80f + 240f * u
+            val kk = (y - 70f) / 260f
+            val xl = x0 + 130f - 70f * kk
+            val xr = x0 + 174f + 76f * kk
+            val x = xl + (xr - xl) * h01(i + k * 17, 33) + 5f * sin(DOIS_PI * (u * 1.5f + h01(i, 34)))
+            val tw = 0.55f + 0.45f * sin(DOIS_PI * (c.cic(2.4f + 3f * h01(i, 35), h01(i, 36))))
+            val a = env(u, 0.12f, 0.7f) * tw * 0.8f
+            val r = 0.7f + 1.0f * h01(i, 37)
+            drawCircle(Color(0xFFDFF0FF).a(a), r, Offset(x, y), blendMode = BlendMode.Plus)
+        }
     }
-    val scan = c.cic(2.4f)
-    drawRect(Color.White.a(0.35f * flick), Offset(px0, py0 + ph * scan), Size(pw, 1f), blendMode = BlendMode.Plus)
-    puff(px0 + pw / 2f, py0 + ph / 2f, 34f, CIANO_T, 0.20f * flick * c.luzK, plus = true)
-    // luz fraca da tela sobre a mesa
-    puff(px0 + pw / 2f, py0 + ph + 14f, 30f, CIANO_T, 0.10f * flick * c.luzK, plus = true, sy = 0.5f)
+}
+
+private fun DrawScope.trabalhoMeio(c: VCtx, v: FloatArray) {
+    // anéis rúnicos do piso: cometas de luz
+    for ((i, cx) in floatArrayOf(210f, 512f, 814f).withIndex()) {
+        if (vx(v, cx, 80f)) aneloCometa(c, cx, 393f, 62f, 13f, Color(0xFF8FF0FF), i * 0.31f)
+    }
+    // esfera armilar: dois anéis que giram (largura da elipse = cos do ângulo) + núcleo pulsando
+    if (vx(v, 340f, 40f)) {
+        val ax = 340f; val ay = 316f
+        for (j in 0 until 2) {
+            val ang = DOIS_PI * (c.cic(8f + 3f * j, j * 0.4f))
+            val rw = 24f * abs(cos(ang))
+            drawOval(Color(0xFFFFD878).a(0.85f), Offset(ax - max(1f, rw), ay - 24f), Size(max(2f, 2f * rw), 48f), style = Stroke(1.4f), blendMode = BlendMode.Plus)
+        }
+        puff(ax, ay, 18f, CIANO_T, (0.25f + 0.25f * c.org(4f, 1f)) * c.luzK, plus = true)
+    }
+    // orbe holográfico da mesa: pulsa e solta faíscas; mapa respira
+    if (vx(v, 450f, 90f)) {
+        val k = c.org(9f, 1.2f)
+        puff(450f, 324f, 26f + 6f * k, CIANO_T, (0.3f + 0.3f * k) * c.luzK, plus = true)
+        for (i in 0 until 6) {
+            val u = c.cic(3f + 2f * h01(i, 41), h01(i, 42))
+            val x = 450f + 24f * (h01(i, 43) - 0.5f) + 4f * sin(DOIS_PI * (u * 2f + h01(i, 44)))
+            drawCircle(Color(0xFFCFFAFF).a(env(u, 0.12f, 0.5f)), 0.9f, Offset(x, 326f - 40f * u), blendMode = BlendMode.Plus)
+        }
+        puff(450f, 342f, 60f, CIANO_T, 0.10f * k * c.luzK, plus = true, sy = 0.3f)
+    }
+    // cristal do pedestal
+    if (vx(v, 620f, 40f)) puff(620f, 304f, 30f, CIANO_T, (0.2f + 0.3f * c.org(11f, 0.8f)) * c.luzK, plus = true)
 }
 
 // ----------------------------------------------------------------------------------------------------- LAZER
 
-private fun DrawScope.lazerFundo(c: VCtx) {
+private fun DrawScope.lazerLonge(c: VCtx, v: FloatArray) {
     val sol = c.sol
-    // sol: núcleo pulsando e raios em leque que respiram
+    val sx = 300f; val sy = 292f
     val pulse = 0.65f + 0.35f * c.org(1f, 0.45f)
-    puff(165f, 150f, 92f, Color(0xFFFF9A50), 0.15f * pulse * sol, plus = true)
-    puff(165f, 150f, 44f, Color(0xFFFFC880), 0.14f * pulse * sol, plus = true)
-    clipRect(0f, 0f, 320f, 152f) {
+    puff(sx, sy, 150f, Color(0xFFFF9A50), 0.15f * pulse * sol, plus = true)
+    puff(sx, sy, 70f, Color(0xFFFFC880), 0.14f * pulse * sol, plus = true)
+    clipRect(0f, 0f, 512f, 296f) {
         for (i in 0 until 11) {
             val ang = (-PI.toFloat()) * (0.04f + 0.92f * i / 10f) + 0.05f * c.osc(0.2f, i * 0.13f)
-            val len = 120f + 70f * h01(i, 51)
+            val len = 220f + 120f * h01(i, 51)
             val wd = 0.06f + 0.05f * h01(i, 52)
             val k = 0.5f + 0.5f * c.osc(0.35f, h01(i, 53))
             val p = Path().apply {
-                moveTo(165f, 150f)
-                lineTo(165f + cos(ang - wd) * len, 150f + sin(ang - wd) * len)
-                lineTo(165f + cos(ang + wd) * len, 150f + sin(ang + wd) * len)
+                moveTo(sx, sy)
+                lineTo(sx + cos(ang - wd) * len, sy + sin(ang - wd) * len)
+                lineTo(sx + cos(ang + wd) * len, sy + sin(ang + wd) * len)
                 close()
             }
             drawPath(
                 p,
-                Brush.radialGradient(0f to Color(0xFFFFD090).a(0.20f * k * sol), 1f to Color(0xFFFFD090).a(0f), center = Offset(165f, 150f), radius = len),
+                Brush.radialGradient(0f to Color(0xFFFFD090).a(0.20f * k * sol), 1f to Color(0xFFFFD090).a(0f), center = Offset(sx, sy), radius = len),
                 blendMode = BlendMode.Plus,
             )
         }
     }
-    // nuvens em 3 faixas de profundidade (paralaxe própria: mais perto = maior e mais rápida)
-    val faixas = listOf(
-        Triple(30f, 0.55f, 3.2f), Triple(56f, 0.8f, 5.5f), Triple(86f, 1.15f, 9.0f),
-    )
-    for ((f, fx) in faixas.withIndex()) {
+    // nuvens distantes (lentas) e pássaros
+    for ((f, fx) in listOf(Triple(70f, 0.6f, 2.2f), Triple(170f, 0.85f, 3.4f), Triple(250f, 1.1f, 5f)).withIndex()) {
         val (yBase, esc, vel) = fx
-        val n = 3
-        val span = 460f
-        for (i in 0 until n) {
-            val u = c.lin(vel, span, h01(i, 60 + f) + i.toFloat() / n)
-            val x = -70f + span * u
-            val y = yBase + 12f * h01(i, 64 + f) + 1.6f * c.osc(0.15f, h01(i, 66))
-            nuvem(x, y, esc * (46f + 40f * h01(i, 68 + f)), c, 0.55f + 0.1f * f)
+        for (i in 0 until 4) {
+            val span = 760f
+            val u = c.lin(vel, span, h01(i, 60 + f) + i.toFloat() / 4)
+            val x = -120f + span * u
+            if (!vx(v, x, 120f)) continue
+            nuvem(x, yBase + 14f * h01(i, 64 + f) + 1.6f * c.osc(0.15f, h01(i, 66)), esc * (60f + 50f * h01(i, 68 + f)), c, 0.5f + 0.08f * f)
         }
     }
-    // pássaros
-    for (i in 0 until 4) {
+}
+
+private fun DrawScope.lazerFundo(c: VCtx, v: FloatArray) {
+    // bancos de nuvem do plano médio, mais rápidos que os de longe, e pássaros
+    for ((f, fx) in listOf(Triple(50f, 0.9f, 7f), Triple(150f, 1.2f, 10f), Triple(230f, 1.5f, 14f)).withIndex()) {
+        val (yBase, esc, vel) = fx
+        for (i in 0 until 4) {
+            val span = 1100f
+            val u = c.lin(vel, span, h01(i, 160 + f) + i.toFloat() / 4)
+            val x = -160f + span * u
+            if (!vx(v, x, 140f)) continue
+            nuvem(x, yBase + 16f * h01(i, 164 + f) + 1.6f * c.osc(0.15f, h01(i, 166)), esc * (70f + 50f * h01(i, 168 + f)), c, 0.45f + 0.08f * f)
+        }
+    }
+    for (i in 0 until 6) {
         val prof = 0.65f + 0.7f * h01(i, 71)
-        val vel = 10f + 14f * prof
-        val span = 420f
+        val vel = 18f + 22f * prof
+        val span = 1000f
         val dir = if (i % 2 == 0) 1f else -1f
         val u = c.lin(vel, span, h01(i, 72))
-        val x = if (dir > 0) -50f + span * u else 370f - span * u
-        val y = 40f + 62f * h01(i, 73) + 5f * sin(DOIS_PI * (u * 3f + h01(i, 74)))
+        val x = if (dir > 0) -60f + span * u else 800f - span * u
+        if (!vx(v, x, 20f)) continue
+        val y = 50f + 160f * h01(i, 73) + 6f * sin(DOIS_PI * (u * 3f + h01(i, 74)))
         passaro(x, y, 3.4f * prof, dir, c.t * (2.3f + 1.2f * h01(i, 75)) + h01(i, 76) * 6f, Color(0xFF2A1840).a(0.55f + 0.3f * prof))
     }
 }
@@ -356,17 +390,19 @@ private fun DrawScope.passaro(x: Float, y: Float, s: Float, dir: Float, ph: Floa
     drawPath(p, cor)
 }
 
-private fun DrawScope.lazerMeio(c: VCtx) {
+private fun DrawScope.lazerMeio(c: VCtx, v: FloatArray) {
     // bandeiras ondulando (mastros assados na arte; o galhardete é desenhado aqui)
-    bandeira(c, 24f, 114f, 1f, 0f)
-    bandeira(c, 296f, 106f, -1f, 0.37f)
-    // brilho vivo dos cristais ambar
-    for ((i, p) in listOf(Offset(62f, 202f), Offset(74f, 208f), Offset(262f, 198f)).withIndex()) {
+    if (vx(v, 70f, 60f)) bandeira(c, 72f, 76f, 1f, 0f)
+    if (vx(v, 954f, 60f)) bandeira(c, 952f, 58f, -1f, 0.37f)
+    if (vx(v, 512f, 60f)) bandeira(c, 514f, 292f, 1f, 0.71f)
+    // brilho vivo dos cristais âmbar e do monolito
+    for ((i, p) in listOf(Offset(190f, 346f), Offset(212f, 358f), Offset(820f, 350f), Offset(796f, 358f), Offset(668f, 315f)).withIndex()) {
+        if (!vx(v, p.x, 30f)) continue
         val k = c.org(i * 3f + 1f, 0.9f)
-        puff(p.x, p.y, 16f + 6f * k, Color(0xFFFFB040), (0.20f + 0.25f * k) * c.luzK, plus = true)
+        puff(p.x, p.y, 20f + 8f * k, Color(0xFFFFB040), (0.18f + 0.25f * k) * c.luzK, plus = true)
     }
-    // reflexo quente do pôr do sol no chão rachado
-    puff(165f, 270f, 100f, Color(0xFFFFA860), 0.10f * c.sol * (0.7f + 0.3f * c.org(5f, 0.4f)), plus = true, sy = 0.22f)
+    // reflexo quente do pôr do sol no piso
+    puff(512f, 392f, 400f, Color(0xFFFFA860), 0.10f * c.sol * (0.7f + 0.3f * c.org(5f, 0.4f)), plus = true, sy = 0.14f)
 }
 
 /** Galhardete de [fl]*34 px de comprimento ancorado no mastro em (px,py): malha de 10 colunas ondulando com a ponta mais solta. */
@@ -418,27 +454,22 @@ private fun DrawScope.bandeira(c: VCtx, px: Float, py: Float, fl: Float, fase: F
 
 // ----------------------------------------------------------------------------------------------------- CASA
 
-private fun DrawScope.casaFundo(c: VCtx) {
-    // luar da janela: halo que respira + facho frio fraco
-    val k = c.org(2f, 0.5f)
-    puff(152f, 38f, 62f, Color(0xFFAACCFF), (0.14f + 0.12f * k) * min(1.2f, c.luzK), plus = true)
-    // reflexos dos cristais: brilhos que acendem em momentos diferentes, como luz correndo pelas faces
-    val facetas = listOf(
-        Offset(20f, 150f), Offset(38f, 138f), Offset(54f, 160f), Offset(266f, 152f), Offset(284f, 140f), Offset(300f, 158f),
-        Offset(116f, 100f), Offset(206f, 96f),
-    )
-    for ((i, p) in facetas.withIndex()) {
-        val u = c.cic(4.5f + 3.5f * h01(i, 81), h01(i, 82))
-        val flash = (1f - sm(u, 0f, 0.16f)).let { 1f - it } * (1f - sm(u, 0.16f, 0.42f)) // sobe rápido, some mais devagar
-        val a = flash * min(1.3f, c.luzK)
-        if (a < 0.03f) continue
-        val r = 4f + 5f * h01(i, 83)
-        puff(p.x, p.y, r * 3.2f, Color(0xFF7FFFEE), a * 0.40f, plus = true)
-        sparkle(p.x, p.y, r * (0.5f + 0.5f * flash), Color(0xFFE8FFFA).a(a))
-    }
-    // brilho de fundo dos cristais grandes (laterais)
-    for ((i, x) in listOf(36f, 288f).withIndex()) {
-        puff(x, 150f, 52f, Color(0xFF3CE0D0), (0.12f + 0.16f * c.org(i * 5f + 3f, 0.7f)) * c.luzK, plus = true)
+private fun DrawScope.casaFundo(c: VCtx, v: FloatArray) {
+    // reflexos nos cristais da parede: brilhos que acendem em momentos diferentes
+    val centros = floatArrayOf(60f, 250f, 540f, 735f)
+    for ((j, cx) in centros.withIndex()) {
+        if (!vx(v, cx, 90f)) continue
+        for (i in 0 until 5) {
+            val u = c.cic(4.5f + 3.5f * h01(i + j * 7, 81), h01(i + j * 7, 82))
+            val flash = sm(u, 0f, 0.16f) * (1f - sm(u, 0.16f, 0.42f))
+            val a = flash * min(1.3f, c.luzK)
+            if (a < 0.03f) continue
+            val x = cx + (h01(i, 83 + j) - 0.5f) * 90f
+            val y = 250f + 55f * h01(i, 84 + j)
+            val r = 4f + 5f * h01(i, 85)
+            puff(x, y, r * 3.2f, Color(0xFF7FFFEE), a * 0.4f, plus = true)
+            sparkle(x, y, r * (0.5f + 0.5f * flash), Color(0xFFE8FFFA).a(a))
+        }
     }
 }
 
@@ -451,79 +482,87 @@ private fun DrawScope.sparkle(x: Float, y: Float, r: Float, cor: Color) {
     drawPath(p, cor, blendMode = BlendMode.Plus)
 }
 
-private fun DrawScope.casaMeio(c: VCtx) {
-    // braseiro (direita): fumaça atrás, chama viva na frente
-    val bx = 284f; val by = 242f
-    coluna(c, bx, by - 6f, 96f, 16f, 7, 6.5f, Color(0xFF30283A), 0.34f, 4f, 15f, seed = 91)
-    coluna(c, bx - 2f, by - 4f, 70f, 10f, 5, 4.2f, Color(0xFFFF9A50), 0.09f, 3f, 9f, seed = 93, plus = true)
-    puff(bx, by - 8f, 46f, Color(0xFFFF8A30), 0.30f * (0.7f + 0.3f * c.org(6f, 2f)) * min(1.3f, c.luzK), plus = true)
-    chamaViva(c, bx, by - 1f, 24f, 17f, 1.3f)
-    chamaViva(c, bx + 2.5f, by - 1f, 13f, 8f, 2.9f, 0.8f)
+private fun DrawScope.casaMeio(c: VCtx, v: FloatArray) {
+    // braseiro (700, 340): fumaça atrás, chama viva na frente
+    if (vx(v, 700f, 120f)) {
+        val bx = 700f; val by = 342f
+        coluna(c, bx, by - 6f, 150f, 22f, 8, 6.5f, Color(0xFF30283A), 0.30f, 5f, 18f, seed = 91)
+        coluna(c, bx - 2f, by - 4f, 90f, 12f, 5, 4.2f, Color(0xFFFF9A50), 0.09f, 3f, 9f, seed = 93, plus = true)
+        puff(bx, by - 8f, 56f, Color(0xFFFF8A30), 0.30f * (0.7f + 0.3f * c.org(6f, 2f)) * min(1.3f, c.luzK), plus = true)
+        chamaViva(c, bx, by - 1f, 26f, 22f, 1.3f)
+        chamaViva(c, bx + 3f, by - 1f, 14f, 10f, 2.9f, 0.8f)
+    }
     // vela do tripé
-    chamaViva(c, 103f, 231f, 8f, 4.5f, 4.1f, 0.9f)
-    // brilho do tesouro
-    for (i in 0 until 6) {
+    if (vx(v, 469f, 30f)) chamaViva(c, 469f, 332f, 8f, 4.5f, 4.1f, 0.9f)
+    // brilho dos tesouros e dos baús
+    for (i in 0 until 14) {
         val u = c.cic(3.2f + 2.4f * h01(i, 101), h01(i, 102))
-        val x = 36f + 70f * h01(i, 103)
-        val y = 240f + 20f * h01(i, 104)
+        val base = if (i % 2 == 0) 90f + 70f * (h01(i, 103) - 0.5f) else if (i % 4 == 1) 190f + 24f * (h01(i, 103) - 0.5f) else 820f + 90f * (h01(i, 103) - 0.5f)
+        val y = 330f + 30f * h01(i, 104)
         val a = sm(u, 0f, 0.1f) * (1f - sm(u, 0.1f, 0.3f)) * min(1.3f, c.luzK)
-        if (a > 0.03f) { puff(x, y, 9f, Color(0xFFFFD878), a * 0.4f, plus = true); sparkle(x, y, 2f + 3f * a, Color(0xFFFFF4C0).a(a)) }
+        if (a > 0.03f && vx(v, base, 20f)) { puff(base, y, 9f, Color(0xFFFFD878), a * 0.4f, plus = true); sparkle(base, y, 2f + 3f * a, Color(0xFFFFF4C0).a(a)) }
     }
 }
 
 // ----------------------------------------------------------------------------------------------------- COMER
 
-private fun DrawScope.comerFundo(c: VCtx) {
-    // lareira: brilho que pulsa, chamas animadas recortadas na abertura, brasas subindo
+private fun DrawScope.comerFundo(c: VCtx, v: FloatArray) {
+    // lareira (x 380): chamas animadas recortadas na boca, brasas subindo
+    if (!vx(v, 380f, 190f)) return
     val k = 0.6f + 0.4f * c.org(1f, 1.3f)
-    puff(160f, 146f, 132f, Color(0xFFFF6A18), 0.20f * k * min(1.3f, c.luzK), plus = true)
-    clipRect(108f, 96f, 212f, 196f) {
-        val bases = floatArrayOf(124f, 140f, 156f, 172f, 188f, 202f)
-        for ((i, bxx) in bases.withIndex()) {
-            chamaViva(c, bxx + 2f * c.osc(0.6f, i * 0.2f), 193f, 40f + 20f * h01(i, 111), 16f + 5f * h01(i, 112), 5f + i * 2.3f, 0.72f)
+    puff(380f, 240f, 160f, Color(0xFFFF6A18), 0.20f * k * min(1.3f, c.luzK), plus = true)
+    clipRect(292f, 150f, 468f, 298f) {
+        val n = 9
+        for (i in 0 until n) {
+            val bxx = 300f + 160f * i / (n - 1)
+            chamaViva(c, bxx + 2f * c.osc(0.6f, i * 0.2f), 296f, 38f + 20f * h01(i, 111), 18f + 6f * h01(i, 112), 5f + i * 2.3f, 0.6f)
         }
     }
-    for (i in 0 until 12) {
+    for (i in 0 until 14) {
         val u = c.cic(3.4f + 2.2f * h01(i, 121), h01(i, 122))
-        val x = 128f + 64f * h01(i, 123) + 10f * sin(DOIS_PI * (u * 1.4f + h01(i, 124))) * u
-        val y = 190f - 90f * u
+        val x = 318f + 124f * h01(i, 123) + 10f * sin(DOIS_PI * (u * 1.4f + h01(i, 124))) * u
+        val y = 292f - 150f * u
         val a = env(u, 0.1f, 0.4f) * (1f - u) * 1.2f
         drawCircle(Color(0xFFFFD890).a(a), 0.9f + 0.6f * h01(i, 125), Offset(x, y), blendMode = BlendMode.Plus)
         puff(x, y, 4.5f, Color(0xFFFF9A40), a * 0.4f, plus = true)
     }
 }
 
-private fun DrawScope.comerMeio(c: VCtx) {
-    // vapor dos pratos (esquerda)
-    coluna(c, 40f, 214f, 62f, 9f, 6, 4.6f, Color(0xFFFFF4E4), 0.20f, 3f, 11f, seed = 131)
-    coluna(c, 58f, 212f, 54f, 8f, 5, 4.0f, Color(0xFFFFF4E4), 0.17f, 3f, 10f, seed = 133)
-    // caldeirão: bolhas que estouram + vapor esverdeado
-    val cx = 270f; val cy = 229f
-    coluna(c, cx - 2f, cy - 2f, 92f, 16f, 7, 5.2f, Color(0xFFE4FFD0), 0.20f, 4f, 15f, seed = 141)
-    for (i in 0 until 7) {
-        val per = 1.4f + 1.6f * h01(i, 151)
-        val u = c.cic(per, h01(i, 152))
-        val x = cx - 17f + 34f * h01(i + (c.cicIdx(per, h01(i, 152)) * 7), 153)
-        val y = cy + 0.6f * (h01(i + c.cicIdx(per, h01(i, 152)) * 5, 154) - 0.5f) * 5f
-        val r = 0.8f + 2.8f * sm(u, 0f, 0.85f)
-        if (u < 0.86f) {
-            drawCircle(Color(0xFFB8F080).a(0.55f), r, Offset(x, y - r * 0.4f), style = Stroke(0.7f))
-            drawCircle(Color(0xFFE8FFD0).a(0.35f), r * 0.35f, Offset(x - r * 0.3f, y - r * 0.7f), blendMode = BlendMode.Plus)
-        } else {
-            val k = (u - 0.86f) / 0.14f
-            drawCircle(Color(0xFFD8FFB8).a(0.6f * (1f - k)), 3f + 5f * k, Offset(x, y - 1f), style = Stroke(0.6f), blendMode = BlendMode.Plus)
+private fun DrawScope.comerMeio(c: VCtx, v: FloatArray) {
+    // vapor dos pratos quentes na mesa
+    for (i in 0 until 4) {
+        val x = 144f + 46f * (i * 3)
+        if (vx(v, x, 20f)) coluna(c, x, 318f, 62f, 9f, 5, 4.6f + i * 0.3f, Color(0xFFFFF4E4), 0.18f, 3f, 11f, seed = 131 + i)
+    }
+    // caldeirão (880, 330): bolhas que estouram + vapor esverdeado; fogo embaixo
+    if (vx(v, 880f, 80f)) {
+        val cx = 880f; val cy = 330f
+        coluna(c, cx - 2f, cy - 2f, 120f, 20f, 8, 5.2f, Color(0xFFE4FFD0), 0.20f, 4f, 16f, seed = 141)
+        for (i in 0 until 8) {
+            val per = 1.4f + 1.6f * h01(i, 151)
+            val u = c.cic(per, h01(i, 152))
+            val x = cx - 34f + 68f * h01(i + (c.cicIdx(per, h01(i, 152)) * 7), 153)
+            val y = cy + 0.6f * (h01(i + c.cicIdx(per, h01(i, 152)) * 5, 154) - 0.5f) * 5f
+            val r = 1f + 3.4f * sm(u, 0f, 0.85f)
+            if (u < 0.86f) {
+                drawCircle(Color(0xFFB8F080).a(0.55f), r, Offset(x, y - r * 0.4f), style = Stroke(0.8f))
+                drawCircle(Color(0xFFE8FFD0).a(0.35f), r * 0.35f, Offset(x - r * 0.3f, y - r * 0.7f), blendMode = BlendMode.Plus)
+            } else {
+                val k = (u - 0.86f) / 0.14f
+                drawCircle(Color(0xFFD8FFB8).a(0.6f * (1f - k)), 3f + 5f * k, Offset(x, y - 1f), style = Stroke(0.6f), blendMode = BlendMode.Plus)
+            }
+        }
+        puff(cx, cy, 70f, Color(0xFF90E060), (0.14f + 0.16f * c.org(8f, 1.5f)) * c.luzK, plus = true, sy = 0.5f)
+        for ((i, dx) in floatArrayOf(-30f, 0f, 30f).withIndex()) chamaViva(c, cx + dx, 372f, 12f, 11f, 6.2f + i * 1.5f, 0.8f)
+    }
+    // reflexo da luz da lareira varrendo o tampo da mesa
+    if (vx(v, 380f, 400f)) {
+        val u = c.cic(7f, 0.2f)
+        val xs = 100f + 680f * u
+        val mesa = Path().apply { moveTo(120f, 324f); lineTo(760f, 324f); lineTo(760f, 340f); lineTo(120f, 340f); close() }
+        clipPath(mesa) {
+            val g = Path().apply { moveTo(xs, 322f); lineTo(xs + 30f, 322f); lineTo(xs + 14f, 342f); lineTo(xs - 16f, 342f); close() }
+            drawPath(g, Brush.horizontalGradient(0f to Color(0xFFFFE0A0).a(0f), 0.5f to Color(0xFFFFE0A0).a(0.25f * c.luzK), 1f to Color(0xFFFFE0A0).a(0f), startX = xs - 16f, endX = xs + 30f), blendMode = BlendMode.Plus)
         }
     }
-    puff(cx, cy, 38f, Color(0xFF90E060), (0.14f + 0.16f * c.org(8f, 1.5f)) * c.luzK, plus = true, sy = 0.5f)
-    chamaViva(c, cx - 8f, 266f, 10f, 9f, 6.2f, 0.7f)
-    chamaViva(c, cx + 8f, 266f, 9f, 8f, 7.7f, 0.7f)
-    // reflexo na mesa: faixa de luz que varre o tampo + reflexo da vela
-    val u = c.cic(7f, 0.2f)
-    val xs = -30f + 190f * u
-    val mesa = Path().apply { moveTo(0f, 214f); lineTo(116f, 214f); lineTo(110f, 236f); lineTo(0f, 238f); close() }
-    clipPath(mesa) {
-        val g = Path().apply { moveTo(xs, 210f); lineTo(xs + 16f, 210f); lineTo(xs + 4f, 240f); lineTo(xs - 12f, 240f); close() }
-        drawPath(g, Brush.horizontalGradient(0f to Color(0xFFFFE0A0).a(0f), 0.5f to Color(0xFFFFE0A0).a(0.22f * c.luzK), 1f to Color(0xFFFFE0A0).a(0f), startX = xs - 12f, endX = xs + 16f), blendMode = BlendMode.Plus)
-    }
-    puff(6f, 240f, 16f, Color(0xFFFFC080), (0.15f + 0.1f * c.org(2f, 3f)) * c.luzK, plus = true, sy = 0.5f)
 }

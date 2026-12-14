@@ -57,7 +57,16 @@ class UserPrefs(context: Context) {
             else prefs.edit().putString(KEY_MASCOT_AMBIENTE, value).apply()
         }
 
+    /** Estação/evento sazonal do cenário: "AUTO" (segue a data, padrão), "PADRAO" (sem sazonalidade) ou o nome da Estacao. */
+    var mascotEstacao: String?
+        get() = prefs.getString(KEY_MASCOT_ESTACAO, null)
+        set(value) {
+            if (value == null) prefs.edit().remove(KEY_MASCOT_ESTACAO).apply()
+            else prefs.edit().putString(KEY_MASCOT_ESTACAO, value).apply()
+        }
+
     private companion object {
+        const val KEY_MASCOT_ESTACAO = "mascot_estacao"
         const val KEY_MASCOT_AMBIENTE = "mascot_ambiente"
         const val KEY_PERSON = "person_name"
         const val KEY_CAPTURE = "capture_enabled"

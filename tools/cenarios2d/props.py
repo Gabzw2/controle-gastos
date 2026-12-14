@@ -5,7 +5,8 @@ import math
 
 import numpy as np
 
-from pix import (BAYER, H, W, XX, YY, Layer, ell, hx, lerp, line, noise, poly, ramp, rect, rrect)
+import pix
+from pix import Layer, ell, hx, lerp, line, noise, poly, ramp, rect, rrect
 
 BOOK_COLS = ["#7a2a3a", "#2c5a6e", "#8a6a2a", "#3a3a7a", "#2f6a4a", "#6a2f6a", "#a04a2a", "#4a4a5a", "#c0902a", "#244a7a"]
 
@@ -87,7 +88,7 @@ def crystal_cluster(lay: Layer, x, y, scale=1.0, col="#4fe6e6", glow=0.9, seed=0
 def coins_pile(lay: Layer, x, y, rw, rh, seed=0):
     """Pilha de ouro/gemas (monte elipsoidal com moedas e brilhos)."""
     rng = np.random.default_rng(seed)
-    m = ell(x, y, rw, rh) & (YY <= y + rh * 0.4)
+    m = ell(x, y, rw, rh) & (pix.YY <= y + rh * 0.4)
     m2 = poly([(x - rw, y + rh * 0.3), (x - rw * 0.5, y - rh * 0.8), (x, y - rh), (x + rw * 0.55, y - rh * 0.7), (x + rw, y + rh * 0.3)]) | m
     lay.paint(m2, hx("#c8902a"), ld=(-0.5, -1), tones=4, grain=0.35, seed=seed)
     # moedas
@@ -136,22 +137,23 @@ def banner(lay: Layer, x, y, w, h, col="#8a1e2e", trim="#e0b050"):
     return m
 
 
-def stone_wall(lay: Layer, y0, y1, base="#3b4066", course=13, seed=0, x0=0, x1=W, joint=0.55):
+def stone_wall(lay: Layer, y0, y1, base="#3b4066", course=13, seed=0, x0=0, x1=None, joint=0.55):
     """Parede de blocos de pedra com juntas escalonadas."""
+    x1 = pix.W if x1 is None else x1
     rng = np.random.default_rng(seed)
     nz = noise(seed, 9, 3)
     m = rect(x0, y0, x1 - 1, y1)
     cols = ramp(hx(base), 5)
     rp = np.array(cols, np.float32)
-    row = ((YY - y0) // course).astype(int)
+    row = ((pix.YY - y0) // course).astype(int)
     off = (row * 17 + (row * row) * 5) % 41
     bw = 26
-    colidx = ((XX + off) // bw).astype(int)
-    fx = (XX + off) % bw
-    fy = (YY - y0) % course
+    colidx = ((pix.XX + off) // bw).astype(int)
+    fx = (pix.XX + off) % bw
+    fy = (pix.YY - y0) % course
     mortar = (fy < 1) | (fx < 1)
     tone = (nz * 2.2 + (np.sin(row * 12.9 + colidx * 78.2) * 0.5 + 0.5) * 1.1).astype(np.float32)
-    idx = np.clip(np.floor(tone + 0.25 + (BAYER - 0.5) * 0.8), 1, 3).astype(int)
+    idx = np.clip(np.floor(tone + 0.25 + (pix.BAYER - 0.5) * 0.8), 1, 3).astype(int)
     img = rp[idx]
     # bisel: lado superior/esquerdo de cada bloco mais claro
     bevel = ((fy == 1) | (fx == 1)) & ~mortar
@@ -169,7 +171,7 @@ def plank_floor_tex(wx, wz, base="#6a4428", seed=0, plank=1.0):
     h = (np.sin(row * 91.7 + seg * 13.3) * 43758.5453) % 1.0
     nz = noise(seed, 5, 2)
     tone = h * 1.6 + 1.0 + (nz - 0.5) * 1.4
-    idx = np.clip(np.floor(tone + (BAYER - 0.5) * 0.7), 0, 4).astype(int)
+    idx = np.clip(np.floor(tone + (pix.BAYER - 0.5) * 0.7), 0, 4).astype(int)
     img = rp[idx]
     gap = (np.abs((wx / plank) - np.round(wx / plank)) < 0.03 * 1.0)
     img[gap] = rp[0] * 0.55

@@ -1,195 +1,172 @@
-"""COMER: salao de banquete / taverna epica (madeira quente, lareira, tochas, mesa farta, caldeirao)."""
+"""COMER (mundo 1024x448): salao de banquete amplo, mesa longa, lareira, caldeirao e tochas."""
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage as ndi
 
-from pix import *  # noqa
-from props import *  # noqa
+import pix
+from pix import hx, rect, rrect, ell, poly, line, noise, arc_band
+from props import stone_wall, candle
+from mundo import YH, floor_tiles, vgrad
 
-YH = 198
-PES = (160, 280)
-
-
-def torch_static(L, x, y):
-    L.paint(rect(x - 2, y, x + 2, y + 22), hx("#4a3220"), ld=(-1, 0), tones=3)
-    L.paint(rect(x - 4, y - 6, x + 4, y + 2), hx("#2a2430"), ld=(-1, -0.3), tones=3)
-    L.fill(poly([(x - 4, y - 6), (x, y - 20), (x + 4, y - 6)]), hx("#ff8a30"))
-    L.fill(poly([(x - 2, y - 6), (x, y - 14), (x + 2, y - 6)]), hx("#ffd060"))
-    L.glow(x, y - 10, 46, hx("#ff8a30"), 0.75)
+LAREIRA_X = 380   # centro da lareira no layer fundo
 
 
-def bg():
+def longe():
     rng = np.random.default_rng(41)
-    L = Layer(opaque=True, bg=hx("#1c120e"))
-    # parede de pedra quente (metade baixa) + madeira (alta)
-    stone_wall(L, 70, YH, base="#5a4238", course=14, seed=7)
-    # tabuas verticais no alto
-    m = rect(0, 0, W - 1, 70)
-    pl = ((XX // 12) % 2).astype(np.float32)
-    rp = np.array(ramp(hx("#5a3a24"), 5), np.float32)
-    idx = np.clip(np.floor(1.2 + pl * 0.9 + (noise(9, 6, 2) - 0.5) * 2.0 + (BAYER - 0.5) * 0.6), 0, 4).astype(int)
-    img = rp[idx]; img[(XX % 12) < 1] = rp[0] * 0.6
-    L.rgb[m] = img[m]; L.a[m] = 255
-    # vigas
-    for y in (18, 66):
-        L.paint(rect(0, y, W, y + 8), hx("#3a2418"), ld=(0, -1), tones=4, grain=0.3, seed=y)
-    for x in (30, 290):
-        L.paint(rect(x - 6, 0, x + 6, YH), hx("#3a2418"), ld=(-1, 0), tones=4, grain=0.3, seed=x)
-    # sombra do teto
-    top = np.clip(1 - YY / 70.0, 0, 1) ** 1.2
-    L.rgb *= (1 - 0.45 * top)[..., None]
-    # lareira central
-    fx0, fx1 = 108, 212
-    L.paint(rect(fx0 - 10, 96, fx1 + 10, YH), hx("#6a5448"), ld=(-0.2, -1), tones=4, grain=0.3, seed=2)
-    L.paint(rect(fx0 - 16, 88, fx1 + 16, 98), hx("#7a6458"), ld=(0, -1), tones=4)
-    opening = rect(fx0, 118, fx1, YH) | ell(160, 118, 52, 24)
-    L.paint_v(opening, hx("#ff9a30"), hx("#7a1e0c"))
-    # as chamas da lareira sao desenhadas animadas pelo app (CenarioVivo.kt)
-    # toras
-    L.paint(rrect(120, YH - 12, 200, YH - 2, 4), hx("#4a2e1c"), ld=(0, -1), tones=3)
-    L.glow(160, YH - 24, 100, hx("#ff7a20"), 0.55, ry=70)
-    # tochas
-    torch_static(L, 66, 128); torch_static(L, 254, 128)
-    # estandartes
-    banner(L, 76, 76, 20, 54, col="#7a1a1e")
-    banner(L, 224, 76, 20, 54, col="#7a1a1e")
-    # presuntos/ervas pendurados na viga
-    for hx_ in (44, 52, 270, 280):
-        L.fill(rect(hx_, 26, hx_, 34), hx("#1a1010"))
-        L.paint(ell(hx_, 41, 5, 8), hx("#a8502e"), ld=(-0.6, -0.8), tones=4)
-    # barris (direita) e estante de canecas (esquerda)
-    for (bx, by) in ((296, 176), (278, 182)):
-        L.paint(rrect(bx - 13, by - 22, bx + 13, by + 14, 6), hx("#6a4428"), ld=(-0.7, -0.4), tones=4, grain=0.2, seed=bx)
-        for yy in (by - 14, by + 6):
-            L.fill(rect(bx - 13, yy, bx + 13, yy + 1), hx("#2a2430"))
-    L.paint(rect(8, 132, 44, 135), hx("#4a2e1c"), ld=(0, -1), tones=3)
-    for i in range(4):
-        x = 12 + i * 8
-        L.paint(rrect(x, 120, x + 6, 132, 1), hx("#c89a3a"), ld=(-0.8, -0.3), tones=3)
-    # rodape
-    L.paint(rect(0, YH - 5, W, YH), hx("#3a2418"), ld=(0, -1), tones=3)
-    # lustre de roda com velas
-    L.fill(rect(160, 0, 160, 26), hx("#1a1010"))
-    L.paint(ell(160, 28, 26, 5), hx("#4a3220"), ld=(0, -1), tones=3)
-    for k in range(-3, 4):
-        candle(L, 160 + k * 8, 28, h=5, w=2, r=20, k=0.5)
+    L = pix.Layer(opaque=True)
+    vgrad(L, np.ones((pix.H, pix.W), bool), [(0, "#0a0610"), (200, "#1c0e14"), (340, "#3a1a14"), (448, "#2a1410")])
+    # vigas do teto e nevoa quente ao fundo; luzes distantes
+    for x in range(0, 512, 64):
+        L.paint(rect(x, 0, x + 14, 448), hx("#26120e"), ld=(-1, 0), tones=3)
+    for _ in range(40):
+        L.glow(rng.uniform(0, 512), rng.uniform(200, 380), rng.uniform(10, 26), hx("#ff9a40"), rng.uniform(0.15, 0.4))
+    L.glow(256, 330, 240, hx("#ff6a20"), 0.3, ry=100)
+    return L
+
+
+def fundo():
+    rng = np.random.default_rng(42)
+    L = pix.Layer()
+    stone_wall(L, 0, 345, base="#4a2e24", course=15, seed=5)
+    top = np.clip(1 - pix.YY / 80.0, 0, 1) ** 1.4
+    L.rgb *= (1 - 0.55 * top)[..., None]
+    # arcos para o fundo (aberturas)
+    for cx in (120, 640):
+        hole = rect(cx - 56, 120, cx + 56, 300) | ell(cx, 120, 56, 50)
+        L.paint(rect(cx - 66, 110, cx + 66, 300) | ell(cx, 110, 66, 60), hx("#6a4a38"), ld=(-0.4, -0.9), tones=4, grain=0.3, seed=cx)
+        L.cut(hole)
+    # lareira gigante central
+    fx = LAREIRA_X
+    L.paint(rect(fx - 110, 90, fx + 110, 300), hx("#5a3a2c"), ld=(0, -1), tones=4, grain=0.3, seed=3)
+    L.paint(rect(fx - 124, 78, fx + 124, 96), hx("#7a5240"), ld=(0, -1), tones=3)
+    L.paint(rect(fx - 90, 150, fx + 90, 300), hx("#1a0c08"), ld=(0, -1), tones=3)       # boca
+    L.paint(ell(fx, 150, 90, 40) & (pix.YY < 160), hx("#1a0c08"), ld=(0, -1), tones=3)
+    L.paint(arc_band(fx, 150, 100, 90, 180, 360, 0.45), hx("#8a6a50"), ld=(0, -1), tones=3)
+    for k in range(5):
+        L.fill(rect(fx - 70 + k * 30, 268, fx - 50 + k * 30, 296), hx("#3a2418"))   # lenha
+    L.glow(fx, 230, 150, hx("#ff6a18"), 0.7, ry=90)
+    # estandartes e tapecarias
+    for bx, c in ((60, "#8a1e2e"), (230, "#c89a3a"), (540, "#8a1e2e"), (720, "#c89a3a")):
+        L.fill(rect(bx - 2, 40, bx + 26, 44), hx("#7a5a2a"))
+        L.paint(poly([(bx, 44), (bx + 24, 44), (bx + 24, 140), (bx + 12, 124), (bx, 140)]), hx(c), ld=(-0.9, -0.2), tones=4)
+        L.fill(ell(bx + 12, 80, 6, 9), hx("#e0b050" if c == "#8a1e2e" else "#8a1e2e"))
+    # tochas na parede
+    for tx in (30, 200, 560, 740):
+        L.paint(rect(tx - 2, 190, tx + 2, 222), hx("#4a3220"), ld=(-1, 0), tones=3)
+        L.paint(rect(tx - 7, 184, tx + 7, 192), hx("#c89a3a"), ld=(0, -1), tones=3)
+        L.fill(poly([(tx, 160), (tx + 5, 176), (tx, 184), (tx - 5, 176)]), hx("#ffd070"))
+        L.glow(tx, 176, 50, hx("#ff9c40"), 0.6)
+    # prateleiras com canecas e barris
+    for sx in (260,):
+        L.paint(rect(sx, 190, sx + 110, 198), hx("#6a4a32"), ld=(0, -1), tones=3)
+        for i in range(7):
+            L.paint(rrect(sx + 6 + i * 15, 172, sx + 16 + i * 15, 190, 2), hx("#b08a50" if i % 2 else "#8a6a3a"), ld=(-0.6, -0.5), tones=3)
+    # vigas do teto + lustres de roda
+    for x in range(0, pix.W, 128):
+        L.paint(rect(x, 0, x + 14, 24), hx("#2a1c1a"), ld=(-1, 0), tones=3)
+    L.paint(rect(0, 0, pix.W, 8), hx("#1a0e0a"), ld=(0, -1), tones=3)
+    for lx in (150, 520):
+        L.fill(rect(lx, 8, lx, 36), hx("#1a1010"))
+        L.paint(ell(lx, 38, 26, 5), hx("#4a3220"), ld=(0, -1), tones=3)
+        for k in (-18, -9, 0, 9, 18):
+            candle(L, lx + k, 38, h=5, w=2, r=20, k=0.16)
+    L.paint(rect(0, 322, pix.W, 345), hx("#5a3a2c"), ld=(0, -1), tones=3)
     return L
 
 
 def chao():
-    rng = np.random.default_rng(42)
-    L = Layer()
-    m = rect(0, YH, W, H)
-    wx, wz = floor_coords(YH, scale=1.0)
-    wx = wx + 0.5
-    img = plank_floor_tex(wx, wz, "#9a6232", seed=3, plank=1.9)
-    L.rgb[m] = img[m]; L.a[m] = 255; L.solid |= m
-    dist = np.clip(1 - (YY - YH) / 60.0, 0, 1) ** 1.4
-    L.rgb = L.rgb * (1 - dist[..., None] * 0.5) + np.array(hx("#2a1a12"), np.float32) * dist[..., None] * 0.5
-    # tapete retangular em perspectiva
-    cy = PES[1]
-    t = np.clip((YY - 206) / (322 - 206), 0, 1)
-    half = 30 + t * 74
-    rug = (YY >= 206) & (np.abs(XX - 160) <= half)
-    inner = (YY >= 206) & (np.abs(XX - 160) <= half - 6 - t * 4) & (YY >= 210)
-    L.fill(rug & ~inner, hx("#c89a3a"))
-    pat = ((np.floor((XX - 160) / (6 + t * 4)) + np.floor(YY / 6)) % 2) == 0
-    base = np.array(hx("#8a1e2a"), np.float32)
-    L.rgb[inner] = base
-    L.rgb[inner & pat] = np.array(hx("#9a2632"), np.float32)
-    L.a[rug] = 255
-    L.solid |= rug
-    L.rgb[rug] = L.rgb[rug] * 0.95
-    # luz da lareira (gradiente quente)
-    L.light += (np.exp(-(((XX - 160) / 150) ** 2 + ((YY - 230) / 80) ** 2) * 1.5) * 0.16)[..., None] * (np.array(hx("#ff8a30"), np.float32) / 255)
-    # migalhas / ossos
-    for _ in range(10):
-        x = rng.uniform(10, 310); y = rng.uniform(220, 316)
-        L.fill(ell(x, y, 2.2, 1.2), hx("#e8dcc0"))
+    L = pix.Layer()
+    # piso de tabuas largas horizontais em perspectiva
+    floor_tiles(L, YH, "#7a4c2a", nrows=10, tile=150, seed=12, haze=("#2a1208", 0.5, 60))
+    # tapete vermelho comprido
+    y0, y1 = 340, 440
+    L.paint(rect(24, y0, pix.W - 24, y1), hx("#8a1e2a"), ld=(0, -1), tones=3, grain=0.25, seed=3)
+    L.fill(rect(24, y0, pix.W - 24, y0 + 2), hx("#e0b050")); L.fill(rect(24, y1 - 2, pix.W - 24, y1), hx("#e0b050"))
+    for x in range(48, pix.W - 30, 48):
+        cy = (y0 + y1) // 2
+        L.fill(poly([(x, cy - 10), (x + 12, cy), (x, cy + 10), (x - 12, cy)]), hx("#e0b050"))
+        L.fill(poly([(x, cy - 5), (x + 6, cy), (x, cy + 5), (x - 6, cy)]), hx("#5a0e18"))
+    L.glow(LAREIRA_X, 380, 200, hx("#ff7a30"), 0.12, ry=30)
     return L
 
 
 def meio():
     rng = np.random.default_rng(43)
-    L = Layer()
-    # mesa de banquete (esquerda), em perspectiva
-    tx0, tx1, ty0, ty1 = -6, 112, 216, 258
-    top = poly([(tx0 + 10, ty0), (tx1 - 12, ty0), (tx1 + 6, ty1), (tx0 - 14, ty1)])
-    L.paint(poly([(tx0 - 14, ty1), (tx1 + 6, ty1), (tx1 + 6, ty1 + 14), (tx0 - 14, ty1 + 14)]), hx("#4a2e1c"), ld=(-0.2, -1), tones=3)
-    for lx in (tx0 - 4, tx1 - 8):
-        L.paint(rect(lx, ty1 + 14, lx + 8, ty1 + 40), hx("#3a2418"), ld=(-1, 0), tones=3)
-    L.paint(top, hx("#8a5a34"), ld=(-0.2, -1), tones=3, grain=0.25, seed=5)
-    # toalha vermelha
-    cloth = poly([(tx0 + 22, ty0 + 1), (tx1 - 24, ty0 + 1), (tx1 - 8, ty1 - 2), (tx0 - 2, ty1 - 2)])
-    L.paint(cloth, hx("#a8283a"), ld=(-0.1, -1), tones=3)
-    L.fill(poly([(tx0 - 2, ty1 - 2), (tx1 - 8, ty1 - 2), (tx1 - 8, ty1 + 4), (tx0 - 4, ty1 + 4)]), hx("#8a1e2e"))
-    # assado grande
-    L.paint(ell(52, 232, 22, 11), hx("#d8d0c0"), ld=(-0.4, -1), tones=3)  # travessa
-    L.paint(ell(52, 228, 17, 9), hx("#b8602a"), ld=(-0.5, -1), tones=5, grain=0.4, seed=2)
-    L.fill(ell(44, 225, 4, 2), hx("#e89a50"))
-    L.fill(line([(64, 232), (76, 238)], 3), hx("#e8dcc0"))  # osso
-    L.fill(ell(78, 239, 3), hx("#f0e6cc"))
-    # paes
-    L.paint(ell(16, 238, 9, 5), hx("#c8883a"), ld=(-0.5, -1), tones=4)
-    L.paint(ell(28, 244, 8, 4), hx("#d89a48"), ld=(-0.5, -1), tones=4)
-    # frutas
-    for (x, y, c) in ((88, 232, "#d83a3a"), (95, 236, "#e8a030"), (84, 238, "#7ac040")):
-        L.paint(ell(x, y, 4), hx(c), ld=(-0.6, -0.8), tones=4)
-    # velas e canecas na mesa
-    candle(L, 6, 230, h=8, w=3, r=26, k=0.5)
-    for (x, y) in ((96, 224), (104, 232)):
-        L.paint(rrect(x - 4, y - 9, x + 4, y, 2), hx("#c89a3a"), ld=(-0.8, -0.3), tones=4)
-        L.fill(ell(x, y - 9, 4, 1.5), hx("#f0e0a0"))
-        L.fill(line([(x + 4, y - 7), (x + 8, y - 5), (x + 4, y - 2)], 1), hx("#c89a3a"))
-    L.glow(52, 226, 40, hx("#ffa850"), 0.3)
-    # caldeirao (direita) sobre fogo
-    cx, cy = 270, 262
-    for k, ang in enumerate((-0.4, 0.0, 0.4)):
-        L.paint(line([(cx - 16 + k * 16, cy + 10), (cx - 6 + k * 6 + ang * 8, cy + 2)], 3), hx("#5a3a22"), ld=(0, -1), tones=3)
-    L.fill(poly([(cx - 16, cy + 8), (cx - 8, cy - 8), (cx, cy + 6), (cx + 8, cy - 10), (cx + 16, cy + 8)]), hx("#ff8a30"))
-    L.fill(poly([(cx - 8, cy + 8), (cx, cy - 2), (cx + 8, cy + 8)]), hx("#ffe080"))
-    L.paint(ell(cx, cy - 16, 27, 18), hx("#4a4658"), ld=(-0.6, -0.8), tones=5, spread=0.9)
-    L.paint(ell(cx, cy - 33, 25, 6), hx("#4a4658"), ld=(-0.4, -1), tones=3)
-    L.fill(ell(cx, cy - 33, 22, 4), hx("#7ac848"))
-    for _ in range(8):
-        L.fill(ell(cx + rng.uniform(-16, 16), cy - 33 + rng.uniform(-2, 2), 2, 1), hx("#b8f080"))
-    L.fill(rect(cx - 27, cy - 20, cx - 23, cy - 16), hx("#34303c"))
-    L.glow(cx, cy - 33, 46, hx("#90e060"), 0.3)
-    L.glow(cx, cy + 4, 50, hx("#ff8a30"), 0.55)
-    # canecas e barril ao lado
-    for (x, y) in ((228, 270), (240, 274)):
-        L.paint(rrect(x - 6, y - 12, x + 6, y, 3), hx("#a87a38"), ld=(-0.8, -0.3), tones=4)
-        L.fill(ell(x, y - 12, 6, 2), hx("#f4e8b0"))
-        L.fill(line([(x + 6, y - 9), (x + 11, y - 6), (x + 6, y - 2)], 2), hx("#a87a38"))
-    outline(L, 0.32)
+    L = pix.Layer()
+    # mesa longa de banquete (atras do dragao, base ~370), com toalha, pratos, velas, jarras
+    mx0, mx1, my = 120, 760, 330
+    L.paint(poly([(mx0, my + 8), (mx1, my + 8), (mx1 - 8, my + 40), (mx0 + 8, my + 40)]), hx("#7a2a2a"), ld=(0, -1), tones=3)
+    L.paint(rect(mx0, my - 6, mx1, my + 10), hx("#c8b8a0"), ld=(0, -1), tones=4, grain=0.2, seed=2)
+    for lx in range(mx0 + 14, mx1, 130):
+        L.paint(rect(lx, my + 40, lx + 12, 374), hx("#4a2e22"), ld=(-1, 0), tones=3)
+    for i, x in enumerate(range(mx0 + 24, mx1 - 20, 46)):
+        L.paint(ell(x, my - 2, 14, 3), hx("#e8e0d0"), ld=(0, -1), tones=3)
+        kind = i % 4
+        if kind == 0:
+            L.paint(ell(x, my - 7, 9, 5), hx("#c8863a"), ld=(-0.5, -1), tones=4)           # assado
+        elif kind == 1:
+            L.paint(rrect(x - 4, my - 16, x + 4, my - 3, 2), hx("#7a3a5a"), ld=(-0.6, -0.5), tones=3)   # jarra
+        elif kind == 2:
+            for k in range(3):
+                L.fill(ell(x - 6 + k * 6, my - 6, 4), hx("#d03a3a"))                        # frutas
+        else:
+            candle(L, x, my - 3, h=10, w=3, r=26, k=0.45)
+    # bancos
+    for bx in range(mx0 + 20, mx1 - 80, 150):
+        L.paint(rect(bx, 356, bx + 90, 362), hx("#5a3a28"), ld=(0, -1), tones=3)
+        L.paint(rect(bx + 6, 362, bx + 12, 374), hx("#3e271c"), ld=(-1, 0), tones=3)
+        L.paint(rect(bx + 78, 362, bx + 84, 374), hx("#3e271c"), ld=(-1, 0), tones=3)
+    # caldeirao grande (direita) com chama embaixo
+    cx, cy = 880, 346
+    L.paint(ell(cx, cy, 44, 34), hx("#2a2a32"), ld=(-0.6, -0.8), tones=4)
+    L.paint(rect(cx - 46, cy - 18, cx + 46, cy - 12), hx("#3a3a44"), ld=(0, -1), tones=3)
+    L.fill(ell(cx, cy - 16, 40, 7), hx("#90e060")); L.fill(ell(cx - 8, cy - 18, 14, 3), hx("#c8ff90"))
+    L.glow(cx, cy - 16, 70, hx("#90e060"), 0.55)
+    for dx in (-30, 0, 30):
+        L.fill(rect(cx + dx - 4, 366, cx + dx + 4, 374), hx("#4a3220"))
+    # barris e caixas
+    for bx in (30, 66, 990):
+        L.paint(rrect(bx - 16, 336, bx + 16, 374, 8), hx("#6a4428"), ld=(-0.6, -0.4), tones=4)
+        for yy in (344, 356, 368):
+            L.fill(rect(bx - 16, yy, bx + 16, yy), hx("#3a3340"))
+    # espeto/assador perto da lareira (a lareira em si esta no fundo)
+    L.paint(rect(780, 346, 782, 374), hx("#3a3340"), ld=(-1, 0), tones=3)
+    L.paint(rect(780, 346, 820, 349), hx("#3a3340"), ld=(0, -1), tones=3)
+    L.paint(ell(804, 358, 12, 8), hx("#b8742a"), ld=(-0.5, -1), tones=4)
+    pix.outline(L, 0.32)
     return L
 
 
 def frente():
     rng = np.random.default_rng(44)
-    L = Layer()
-    # ganchos com linguicas/presuntos no alto
-    for (x, y, k) in ((20, 0, 1), (300, 0, 1)):
-        L.fill(rect(x, 0, x + 1, 44), hx("#1a1010"))
-        L.paint(ell(x, 70, 14, 26), hx("#a0502c"), ld=(-0.6, -0.8), tones=4)
-    # borda de mesa embaixo (madeira) + canecas grandes
-    L.paint(poly([(-10, 290), (110, 296), (130, 332), (-10, 332)]), hx("#5a3820"), ld=(-0.2, -1), tones=4, grain=0.3, seed=3)
-    L.paint(rrect(2, 258, 38, 304, 8), hx("#c8982e"), ld=(-0.8, -0.3), tones=5)
-    L.fill(ell(20, 258, 18, 5), hx("#f4e8b0"))
-    L.paint(poly([(330, 296), (230, 304), (220, 332), (330, 332)]), hx("#5a3820"), ld=(0.2, -1), tones=4, grain=0.3, seed=4)
-    L.paint(ell(296, 300, 24, 16), hx("#d8d0c0"), ld=(-0.4, -1), tones=3)
-    L.paint(ell(296, 296, 18, 10), hx("#d8903a"), ld=(-0.5, -1), tones=4)
-    for _ in range(18):
-        x = rng.uniform(0, 320); y = rng.uniform(190, 320)
-        L.glow(x, y, rng.uniform(3, 7), hx("#ffaa55"), rng.uniform(0.12, 0.3))
+    L = pix.Layer()
+    # vigas do teto e linguas de guirlanda/ panos nos cantos superiores
+    for sgn, x0 in ((1, 0), (-1, 1280)):
+        pts = [(x0, 0), (x0 + sgn * 70, 0), (x0 + sgn * 52, 44), (x0 + sgn * 30, 100), (x0, 120)]
+        m = poly(pts)
+        L.paint(m, hx("#8a1e2e"), ld=(-0.4 * sgn, -0.6), tones=4, grain=0.4, seed=sgn + 5)
+        for k in range(1, 7):
+            xx = x0 + sgn * k * 10
+            L.shade_add(line([(xx, 0), (xx - sgn * 6, 110)], 2) & m, hx("#3a0810"), 0.45)
+    # cestos de frutas e canecas desfocados
+    for (bx, by) in ((20, 436), (1210, 440)):
+        L.paint(rrect(bx - 8, by - 4, bx + 90, by + 30, 10), hx("#8a6a3a"), ld=(-0.5, -1), tones=4)
+        for k in range(6):
+            L.fill(ell(bx + 8 + k * 14, by - 8 + (k % 2) * 3, 8), hx(("#d03a3a", "#e0a030", "#7aa040")[k % 3]))
+    for (bx, by) in ((1100, 440), (180, 444)):
+        L.paint(rrect(bx, by - 40, bx + 28, by, 5), hx("#b08a50"), ld=(-0.6, -0.5), tones=4)
+        L.paint(ell(bx + 14, by - 40, 14, 4), hx("#f0e0b0"), ld=(0, -1), tones=3)
+    for _ in range(34):
+        x = rng.uniform(0, 1280); y = rng.uniform(230, 440)
+        L.glow(x, y, rng.uniform(3, 8), hx("#ffb86a"), rng.uniform(0.1, 0.26))
     return L
 
 
 def post():
     return {
-        "bg": dict(blur=lambda y: 0.5 + 1.5 * max(0, 1 - y / 130), bloom=0.8, vignette=0.4),
-        "chao": dict(blur=lambda y: 0.0, bloom=0.7),
-        "meio": dict(blur=lambda y: 0.0, bloom=0.8),
-        "frente": dict(blur=lambda y: 3.4, bloom=0.7),
+        "longe": dict(blur=lambda y: 1.8, bloom=1.0, vignette=0.2),
+        "fundo": dict(blur=lambda y: 0.6, bloom=1.0),
+        "chao": dict(blur=lambda y: 1.0 * max(0, 1 - (y - YH) / 40), bloom=0.9),
+        "meio": dict(blur=lambda y: 0.0, bloom=0.9),
+        "frente": dict(blur=lambda y: 3.4, bloom=0.8),
     }

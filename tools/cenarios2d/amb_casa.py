@@ -1,202 +1,154 @@
-"""CASA: santuario / covil aconchegante (rocha azul-petroleo, cristais ciano quentes, tesouro, braseiro, almofadas)."""
+"""CASA (mundo 1024x448): covil/santuario amplo com cristais ciano, tesouros, almofadas e braseiro."""
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage as ndi
 
-from pix import *  # noqa
-from props import *  # noqa
-
-YH = 200
-PES = (160, 280)
+import pix
+from pix import hx, rect, rrect, ell, poly, line, noise
+from props import stone_wall, crystal, crystal_cluster, coins_pile, rock, candle
+from mundo import YH, floor_tiles, vgrad
 
 
-def _cave(L, seed, y0, y1, base, light=(0.2, -1)):
-    rng0 = np.random.default_rng(seed)
-    rp = np.array(ramp(hx(base), 5), np.float32)
-    # rocha facetada: celulas de Voronoi com tom proprio + luz vinda de cima/esquerda
-    npts = 150
-    px = rng0.uniform(0, W, npts); py = rng0.uniform(0, H, npts)
-    seeds = np.ones((H, W), bool)
-    seeds[py.astype(int).clip(0, H - 1), px.astype(int).clip(0, W - 1)] = False
-    _, (iy, ix) = ndi.distance_transform_edt(seeds, return_indices=True)
-    cid = iy * W + ix
-    h = (np.sin(cid * 12.9898) * 43758.5453) % 1.0
-    lit = 1.0 - (py_c := iy.astype(np.float32)) / H * 0.8 - (ix.astype(np.float32) / W) * 0.25
-    t = h * 2.0 + lit * 1.3 + (noise(seed + 1, 4, 2) - 0.5) * 0.9 - 0.4
-    idx = np.clip(np.floor(t + (BAYER - 0.5) * 0.7), 0, 4).astype(int)
-    edge = (cid != np.roll(cid, 1, 0)) | (cid != np.roll(cid, 1, 1))
-    m = rect(0, y0, W - 1, y1)
-    img = rp[idx]
-    img[edge] = rp[0] * 0.55
-    L.rgb[m] = img[m]; L.a[m] = 255; L.solid |= m
-    # fissuras
-    rng = np.random.default_rng(seed)
-    for _ in range(14):
-        x = rng.uniform(0, 320); y = rng.uniform(y0, y1 - 20)
-        pts = [(x, y)]
-        for k in range(5):
-            x += rng.uniform(-5, 5); y += rng.uniform(3, 9); pts.append((x, y))
-        L.rgb[line(pts, 1) & m] = rp[0] * 0.6
+def _cave_wall(L, y1, seed, base="#16303a", top="#0a1218"):
+    m = np.zeros((pix.H, pix.W), bool); m[:y1] = True
+    vgrad(L, m, [(0, top), (120, "#10222c"), (300, base), (448, base)])
+    stone_wall(L, 0, y1, base=base, course=17, seed=seed)
+    L.rgb[:y1] *= 0.8
+    nz = noise(seed, 12, 3)
+    for i, c in enumerate(("#0c1a22", "#1c3c46", "#254a54")):
+        k = (nz > 0.5 + 0.08 * (i - 1)) & m & ((pix.BAYER > 0.5) | (i == 0))
+        L.rgb[k] = L.rgb[k] * 0.75 + np.array(hx(c), np.float32) * 0.25
 
 
-def bg():
+def longe():
     rng = np.random.default_rng(31)
-    L = Layer(opaque=True, bg=hx("#0e1a22"))
-    _cave(L, 3, 0, YH, "#2a4048")
-    top = np.clip(1 - YY / 100.0, 0, 1) ** 1.3
-    L.rgb *= (1 - 0.6 * top)[..., None]
-    # oculo no teto com luar
-    cx, cy = 160, 40
-    hole = ell(cx, cy, 34, 24)
-    L.paint(ell(cx, cy, 40, 29), hx("#3a5860"), ld=(0, -1), tones=3)
-    L.paint_v(hole, hx("#0a1a40"), hx("#2a5a8a"))
-    for _ in range(26):
-        sx = rng.integers(cx - 30, cx + 30); sy = rng.integers(cy - 20, cy + 20)
-        if hole[sy, sx]:
-            L.fill(rect(sx, sy, sx, sy), hx("#d8ecff"))
-    L.fill(ell(cx - 8, cy - 4, 9), hx("#f4f8ff")); L.shade_add(ell(cx - 5, cy - 6, 7), hx("#a8c0e8"), 0.3)
-    L.glow(cx, cy, 46, hx("#8ab8ff"), 0.5)
-    L.shaft([(cx - 26, cy + 12), (cx + 26, cy + 12), (cx + 80, 250), (cx - 80, 250)], hx("#8fc0ff"), 0.16, soft=7)
-    # estalactites
-    for sx in (24, 58, 92, 232, 262, 296):
-        h = rng.integers(26, 56); w = rng.integers(10, 18)
-        L.paint(poly([(sx - w, 0), (sx + w, 0), (sx + 1, h)]), hx("#2c464e"), ld=(-0.6, -0.5), tones=4, grain=0.3, seed=sx)
-    # cristais ciano embutidos
-    crystal_cluster(L, 36, 190, 1.7, "#2fc8bc", glow=1.0, seed=1)
-    crystal_cluster(L, 288, 188, 1.6, "#2cc0c8", glow=1.0, seed=2)
-    crystal(L, 116, 110, 26, "#3cd8c4", glow=0.8, tilt=-0.3)
-    crystal(L, 206, 104, 22, "#3cd8c4", glow=0.8, tilt=0.3)
-    crystal(L, 224, 120, 14, "#68e4d8", glow=0.6, tilt=0.2)
-    # tapecaria com sigilo de dragao (esquerda) e prateleira (direita)
-    banner(L, 78, 56, 24, 70, col="#5a2250", trim="#e8b858")
-    L.paint(rect(236, 112, 292, 116), hx("#5a3a28"), ld=(0, -1), tones=3)
-    for i, c in enumerate(("#e05a5a", "#5ab0e0", "#a05ae0", "#5ae08a")):
-        x = 242 + i * 12
-        L.paint(rrect(x, 96, x + 8, 112, 3), hx(c), ld=(-0.6, -0.8), tones=4)
-        L.fill(rect(x + 2, 94, x + 6, 96), hx("#c8a060"))
-        L.glow(x + 4, 104, 10, hx(c), 0.25)
-    # musgo/folhas no rodape
-    L.paint(rect(0, YH - 6, W, YH), hx("#24383c"), ld=(0, -1), tones=3)
+    L = pix.Layer(opaque=True)
+    vgrad(L, np.ones((pix.H, pix.W), bool), [(0, "#03060c"), (160, "#07141e"), (300, "#0f3238"), (448, "#08201f")])
+    for _ in range(60):
+        sx = int(rng.integers(0, pix.W)); sy = int(rng.integers(0, 260))
+        L.fill(rect(sx, sy, sx, sy), hx("#7ff0e0"))
+    # cavernas distantes: cristais gigantes em silhueta + brilho
+    for x in range(10, 512, 52):
+        h = int(rng.integers(60, 190)); w = int(rng.integers(14, 30))
+        crystal(L, x + int(rng.integers(-8, 8)), 360, h, "#48f0e0", w=w, glow=0.8, tilt=rng.uniform(-0.2, 0.2), facets=False)
+    L.glow(256, 330, 260, hx("#28d8c8"), 0.14, ry=100)
+    return L
+
+
+def fundo():
+    rng = np.random.default_rng(32)
+    L = pix.Layer()
+    _cave_wall(L, 350, 3)
+    # aberturas para a caverna distante (janelas de rocha)
+    for (cx, cy, rx, ry) in ((120, 130, 70, 90), (400, 90, 60, 70), (660, 140, 76, 100)):
+        hole = ell(cx, cy, rx, ry) | rect(cx - rx, cy, cx + rx, cy + ry - 10)
+        ring = ell(cx, cy, rx + 10, ry + 10) | rect(cx - rx - 10, cy, cx + rx + 10, cy + ry + 6)
+        L.paint(ring, hx("#254a54"), ld=(-0.4, -0.9), tones=4, grain=0.5, seed=cx)
+        L.cut(hole)
+    # estalactites no teto
+    for x in range(0, pix.W, 38):
+        h = int(rng.integers(20, 90)); w = int(rng.integers(10, 22))
+        L.paint(poly([(x - w, 0), (x + w, 0), (x + rng.uniform(-4, 4), h)]), hx("#1c3c46"), ld=(-0.6, -0.5), tones=4, grain=0.4, seed=x)
+    # cristais grandes embutidos na parede
+    for (cx, cy, s) in ((60, 318, 2.8), (250, 322, 2.2), (540, 316, 3.0), (735, 322, 2.5)):
+        crystal_cluster(L, cx, cy, scale=s, col="#3ce0d0", glow=0.9, seed=cx)
+    # estandartes em ganchos
+    for bx in (210, 470):
+        L.fill(rect(bx - 2, 30, bx + 22, 34), hx("#7a5a2a"))
+        L.paint(poly([(bx, 34), (bx + 20, 34), (bx + 20, 110), (bx + 10, 98), (bx, 110)]), hx("#6a1a34"), ld=(-0.9, -0.2), tones=4)
+        L.fill(ell(bx + 10, 62, 5, 7), hx("#e0b050"))
+    # abertura de luar (teto)
+    L.paint(rect(0, 322, pix.W, 350), hx("#1c3c46"), ld=(0, -1), tones=3)
     return L
 
 
 def chao():
-    rng = np.random.default_rng(32)
-    L = Layer()
-    m = rect(0, YH, W, H)
-    wx, wz = floor_coords(YH, scale=1.0)
-    wx = wx + 1.3
-    n = noise(8, 8, 3)
-    rp = np.array(ramp(hx("#38565a"), 5), np.float32)
-    cx_, cz_ = np.floor(wx / 3.4).astype(int), np.floor(wz / 3.4).astype(int)
-    hsh = (np.sin(cx_ * 127.1 + cz_ * 311.7) * 43758.5453) % 1.0
-    tone = hsh * 1.3 + 0.9 + (n - 0.5) * 1.8
-    idx = np.clip(np.floor(tone + (BAYER - 0.5) * 0.8), 0, 3).astype(int)
-    img = rp[idx]
-    fx = (wx / 3.4) % 1.0; fz = (wz / 3.4) % 1.0
-    joint = (np.minimum(fx, 1 - fx) < 0.04) | (np.minimum(fz, 1 - fz) < 0.04)
-    img[joint] = rp[0] * 0.6
-    L.rgb[m] = img[m]; L.a[m] = 255; L.solid |= m
-    dist = np.clip(1 - (YY - YH) / 60.0, 0, 1) ** 1.4
-    L.rgb = L.rgb * (1 - dist[..., None] * 0.5) + np.array(hx("#1a2c34"), np.float32) * dist[..., None] * 0.5
-    # ninho: tapete/pelego redondo
-    cy = PES[1] - 10
-    nest = ell(160, cy, 112, 29)
-    L.paint(nest, hx("#8a2c4a"), ld=(0, -1), tones=4, grain=0.6, seed=4, spread=0.6)
-    inner = ell(160, cy, 96, 24)
-    L.paint(inner, hx("#a43a58"), ld=(0, -1), tones=4, grain=0.7, seed=5, spread=0.5)
-    ring = ell(160, cy, 100, 25) & ~ell(160, cy, 96, 24)
-    L.fill(ring, hx("#e0b050"))
-    # franjas
-    for i in range(48):
-        a = i / 48 * 2 * np.pi
-        px, py = 160 + np.cos(a) * 112, cy + np.sin(a) * 29
-        L.fill(line([(px, py), (px + np.cos(a) * 3, py + np.sin(a) * 3)], 1), hx("#d8a060"))
-    # padrao em losango no tapete
-    for i in range(10):
-        a = i / 10 * 2 * np.pi
-        px, py = 160 + np.cos(a) * 74, cy + np.sin(a) * 18
-        L.fill(poly([(px, py - 3), (px + 4, py), (px, py + 3), (px - 4, py)]), hx("#e8b860"))
-    L.glow(160, cy, 130, hx("#ff9a50"), 0.18, ry=36)
-    # moedas espalhadas
-    for _ in range(40):
-        x = rng.uniform(8, 312); y = rng.uniform(215, 316)
-        if nest[int(y), int(x)] and rng.random() < 0.7:
-            continue
-        L.fill(ell(x, y, 1.8, 1.0), hx("#f0c850"))
-        L.fill(rect(int(x), int(y) - 1, int(x), int(y) - 1), hx("#fff0a0"))
+    rng = np.random.default_rng(33)
+    L = pix.Layer()
+    floor_tiles(L, YH, "#38565a", nrows=9, tile=100, seed=9, haze=("#14323a", 0.55, 60))
+    # tapete persa grande: vinho com bordado
+    y0, y1 = 336, 436
+    for (x0, x1) in ((40, 360), (400, 640), (700, 984)):
+        L.paint(rect(x0, y0, x1, y1), hx("#6a1a34"), ld=(0, -1), tones=3, grain=0.3, seed=x0)
+        L.fill(rect(x0, y0, x1, y0 + 2), hx("#e0b050")); L.fill(rect(x0, y1 - 2, x1, y1), hx("#e0b050"))
+        L.fill(rect(x0 + 8, y0 + 8, x1 - 8, y0 + 8), hx("#c8863a")); L.fill(rect(x0 + 8, y1 - 9, x1 - 8, y1 - 9), hx("#c8863a"))
+        for x in range(x0 + 24, x1 - 12, 36):
+            cy = (y0 + y1) // 2
+            L.fill(poly([(x, cy - 12), (x + 12, cy), (x, cy + 12), (x - 12, cy)]), hx("#e0b050"))
+            L.fill(poly([(x, cy - 6), (x + 6, cy), (x, cy + 6), (x - 6, cy)]), hx("#3a0e22"))
+        for x in range(x0, x1, 4):
+            L.fill(rect(x, y0 - 3, x, y0 - 1), hx("#d8c28a")); L.fill(rect(x, y1 + 1, x, y1 + 3), hx("#d8c28a"))
+    # poças de brilho ciano
+    for cx in (200, 520, 840):
+        L.glow(cx, 392, 90, hx("#28d8c8"), 0.10, ry=18)
     return L
 
 
 def meio():
-    rng = np.random.default_rng(33)
-    L = Layer()
-    # pilha de tesouro (esquerda)
-    coins_pile(L, 52, 254, 50, 40, seed=2)
-    # bau aberto
-    L.paint(rrect(86, 244, 120, 268, 3), hx("#7a4a2a"), ld=(-0.4, -1), tones=4)
-    L.paint(poly([(86, 246), (120, 246), (116, 232), (90, 232)]), hx("#8a5a32"), ld=(-0.3, -1), tones=4)
-    L.fill(rect(86, 254, 120, 256), hx("#c89a3a"))
-    L.fill(rect(100, 252, 106, 260), hx("#e0b050"))
-    coins_pile(L, 103, 245, 15, 9, seed=3)
-    L.glow(103, 242, 24, hx("#ffc050"), 0.25)
-    # calice e espada
-    L.paint(poly([(30, 236), (42, 236), (40, 246), (32, 246)]), hx("#d8a840"), ld=(-0.7, -0.5), tones=4)
-    L.fill(rect(35, 246, 37, 252), hx("#b88830"))
-    L.fill(line([(60, 216), (72, 190)], 2), hx("#c8d0e0"))
-    L.fill(rect(56, 216, 66, 218), hx("#c89a3a"))
-    # almofadas (direita)
-    def cushion(cx, cy, rw, rh, col, trim="#e8b858"):
-        L.paint(ell(cx, cy, rw, rh), hx(col), ld=(-0.5, -1), tones=5, spread=0.9)
-        L.fill(line([(cx - rw + 3, cy), (cx + rw - 3, cy)], 1) & ell(cx, cy, rw, rh), hx(trim))
-        L.fill(ell(cx, cy - rh + 2, 2.5, 1.5), hx(trim))
-        for sx in (-1, 1):
-            L.fill(poly([(cx + sx * rw, cy - 1), (cx + sx * (rw + 4), cy + 3), (cx + sx * (rw + 1), cy + 3)]), hx(trim))
-    cushion(196, 276, 26, 12, "#7a2a6a")
-    cushion(244, 272, 20, 10, "#2a6a7a")
-    cushion(200, 262, 14, 7, "#a0384a")
-    # braseiro (direita)
-    bx, by = 284, 262
-    for sx in (-12, 0, 12):
-        L.fill(line([(bx + sx * 0.5, by - 16), (bx + sx, by + 8)], 2), hx("#2a2430"))
-    L.paint(poly([(bx - 20, by - 18), (bx + 20, by - 18), (bx + 13, by - 2), (bx - 13, by - 2)]), hx("#3a3440"), ld=(-0.6, -1), tones=4)
-    L.paint(ell(bx, by - 18, 20, 5), hx("#4a4250"), ld=(-0.6, -1), tones=3)
-    L.fill(ell(bx, by - 18, 16, 3.5), hx("#ff6a20"))
-    for _ in range(18):
-        x = bx + rng.uniform(-14, 14); y = by - 18 + rng.uniform(-2, 2)
-        L.fill(rect(int(x), int(y), int(x) + 1, int(y)), hx("#ffd060" if rng.random() < .5 else "#ff9a30"))
-    # a chama do braseiro e desenhada animada pelo app (CenarioVivo.kt)
-    L.glow(bx, by - 22, 54, hx("#ff8a30"), 0.6)
-    # cristais lateral
-    crystal_cluster(L, 14, 262, 1.0, "#2fc8bc", glow=0.9, seed=5)
-    outline(L, 0.32)
+    rng = np.random.default_rng(34)
+    L = pix.Layer()
+    # pilhas de tesouro (varias)
+    coins_pile(L, 90, 366, 70, 34, seed=1)
+    coins_pile(L, 300, 372, 40, 18, seed=2)
+    coins_pile(L, 820, 366, 56, 26, seed=3)
+    # baus abertos
+    for (bx, by, s) in ((190, 372, 1.0), (910, 372, 1.0)):
+        L.paint(rrect(bx - 26, by - 26, bx + 26, by, 3), hx("#6a4428"), ld=(-0.3, -1), tones=4)
+        L.paint(rrect(bx - 26, by - 44, bx + 26, by - 28, 6), hx("#7a5232"), ld=(-0.3, -1), tones=4)
+        L.fill(rect(bx - 26, by - 18, bx + 26, by - 16), hx("#c89a3a")); L.fill(rect(bx - 3, by - 24, bx + 3, by - 12), hx("#e0b050"))
+        L.fill(ell(bx, by - 28, 22, 5), hx("#f4cf58")); L.glow(bx, by - 30, 40, hx("#ffd878"), 0.5)
+    # cristais grandes
+    crystal_cluster(L, 400, 372, scale=2.0, col="#3ce0d0", glow=1.0, seed=7)
+    crystal_cluster(L, 975, 372, scale=2.4, col="#3ce0d0", glow=1.0, seed=8)
+    crystal_cluster(L, 30, 372, scale=2.2, col="#3ce0d0", glow=1.0, seed=9)
+    # braseiro de ferro (direita-centro)
+    bx = 700
+    L.paint(poly([(bx - 22, 340), (bx + 22, 340), (bx + 14, 360), (bx - 14, 360)]), hx("#3a3340"), ld=(-0.5, -1), tones=4)
+    for lx in (bx - 16, bx + 12):
+        L.paint(poly([(lx, 360), (lx + 5, 360), (lx + 2, 374)]), hx("#2a2430"), ld=(-1, 0), tones=3)
+    L.fill(ell(bx, 340, 22, 5), hx("#ff7a30")); L.fill(ell(bx, 339, 15, 3), hx("#ffc050"))
+    L.glow(bx, 332, 70, hx("#ff8a30"), 0.6)
+    # almofadas
+    for (cx, cy, c) in ((250, 380, "#8a2a4a"), (275, 384, "#2a6a8a"), (560, 382, "#c8863a"), (586, 386, "#6a2f6a")):
+        L.paint(rrect(cx - 24, cy - 12, cx + 24, cy + 6, 8), hx(c), ld=(-0.4, -1), tones=4, grain=0.2, seed=cx)
+        L.fill(rect(cx - 20, cy - 3, cx + 20, cy - 3), hx("#e0b050"))
+        L.fill(ell(cx - 24, cy - 3, 3, 3), hx("#e0b050")); L.fill(ell(cx + 24, cy - 3, 3, 3), hx("#e0b050"))
+    # tripe com vela + livros
+    L.paint(rect(468, 340, 470, 372), hx("#6a4428"), ld=(-1, 0), tones=3)
+    L.paint(ell(469, 340, 12, 3), hx("#c89a3a"), ld=(0, -1), tones=3)
+    candle(L, 469, 340, h=8, w=4, r=36, k=0.5)
+    # poção/frascos numa prateleira de pedra
+    L.paint(rect(600, 322, 680, 330), hx("#4a6a6a"), ld=(0, -1), tones=3)
+    for i, c in enumerate(("#e03a5a", "#3ad0e0", "#7a5af0", "#4ae08a", "#e0b050")):
+        L.paint(rrect(606 + i * 14, 306, 614 + i * 14, 322, 3), hx(c), ld=(-0.5, -0.8), tones=3)
+        L.glow(610 + i * 14, 314, 10, hx(c), 0.3)
+    rock(L, 150, 380, 22, 10, "#3a5a60", 3); rock(L, 640, 382, 26, 11, "#3a5a60", 4); rock(L, 880, 380, 18, 8, "#3a5a60", 5)
+    pix.outline(L, 0.3)
     return L
 
 
 def frente():
-    rng = np.random.default_rng(34)
-    L = Layer()
-    # estalactites grandes desfocadas nos cantos superiores
-    L.paint(poly([(-10, -5), (56, -5), (34, 50), (14, 86), (-10, 56)]), hx("#1a2c34"), ld=(0.3, -0.4), tones=4, grain=0.3, seed=1)
-    L.paint(poly([(330, -5), (264, -5), (286, 44), (304, 80), (330, 50)]), hx("#1a2c34"), ld=(-0.3, -0.4), tones=4, grain=0.3, seed=2)
-    # cristais grandes desfocados embaixo
-    crystal(L, 22, 332, 70, "#2fc8bc", glow=1.0, tilt=0.15)
-    crystal(L, 54, 336, 44, "#58e0d0", glow=0.8, tilt=-0.1)
-    crystal(L, 300, 336, 62, "#2cc0c8", glow=1.0, tilt=-0.15)
-    # almofada borrada
-    L.paint(ell(318, 330, 40, 22), hx("#7a2a6a"), ld=(-0.5, -1), tones=4)
-    # pontos de luz quente
-    for _ in range(14):
-        x = rng.uniform(0, 320); y = rng.uniform(180, 320)
-        L.glow(x, y, rng.uniform(3, 7), hx("#ffa050"), rng.uniform(0.12, 0.3))
+    rng = np.random.default_rng(35)
+    L = pix.Layer()
+    # estalagmites e rochas desfocadas nos cantos + cristais
+    L.paint(poly([(-10, 330), (50, 322), (96, 350), (120, 400), (130, 448), (-10, 448)]), hx("#10242c"), ld=(0.7, -0.7), tones=4, grain=0.4, seed=7)
+    L.paint(poly([(1290, 340), (1230, 330), (1190, 356), (1170, 400), (1166, 448), (1290, 448)]), hx("#10242c"), ld=(-0.7, -0.7), tones=4, grain=0.4, seed=8)
+    crystal(L, 1218, 448, 120, "#3ce0d0", glow=1.0, tilt=-0.1); crystal(L, 1250, 448, 80, "#3ce0d0", glow=0.8, tilt=0.1)
+    crystal(L, 50, 448, 100, "#3ce0d0", glow=0.9, tilt=0.12)
+    for x in (130, 560, 940):
+        h = int(rng.integers(40, 80)); w = int(rng.integers(10, 18))
+        L.paint(poly([(x - w, 0), (x + w, 0), (x, h)]), hx("#10242c"), ld=(-0.6, -0.5), tones=4)
+    for _ in range(32):
+        x = rng.uniform(0, 1280); y = rng.uniform(40, 440)
+        L.glow(x, y, rng.uniform(3, 8), hx("#7ff8e0"), rng.uniform(0.1, 0.26))
     return L
 
 
 def post():
     return {
-        "bg": dict(blur=lambda y: 0.6 + 1.6 * max(0, 1 - y / 130), bloom=0.55, vignette=0.4),
-        "chao": dict(blur=lambda y: 1.0 * max(0, 1 - (y - 200) / 36), bloom=0.9),
-        "meio": dict(blur=lambda y: 0.0, bloom=0.5),
-        "frente": dict(blur=lambda y: 3.6, bloom=0.5),
+        "longe": dict(blur=lambda y: 1.8, bloom=1.0, vignette=0.15),
+        "fundo": dict(blur=lambda y: 0.6, bloom=1.0),
+        "chao": dict(blur=lambda y: 1.0 * max(0, 1 - (y - YH) / 40), bloom=0.9),
+        "meio": dict(blur=lambda y: 0.0, bloom=0.9),
+        "frente": dict(blur=lambda y: 3.4, bloom=0.8),
     }

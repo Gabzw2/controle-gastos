@@ -40,7 +40,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.lifecycle.Lifecycle
 import br.casal.gastos.cenario.CENARIO_CICLO_S
 import br.casal.gastos.cenario.LuzCena
+import br.casal.gastos.cenario.CenarioGeom
+import br.casal.gastos.cenario.Locomocao
+import br.casal.gastos.cenario.Mundo
+import br.casal.gastos.cenario.MundoCena
+import br.casal.gastos.cenario.ajusteLuz
 import br.casal.gastos.cenario.luzCena
+import br.casal.gastos.core.cenario.Estacao
 import br.casal.gastos.core.cenario.Ambiente
 import br.casal.gastos.core.cenario.PeriodoDia
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -82,6 +88,10 @@ fun MascotView(
     /** Cenário atrás do mascote (mesmos valores do MascotBackgroundView): liga a luz do ambiente (tinta, rim, sombra). null = sem luz. */
     ambiente: Ambiente? = null,
     periodo: PeriodoDia? = null,
+    /** Mundo compartilhado com o MascotBackgroundView: o dragão anda/voa por ele e a câmera o segue (usa ambiente/periodo para a luz). */
+    mundo: MundoCena? = null,
+    /** Estação efetiva (já resolvida: nunca "Automático"): ajusta levemente a tinta e o rim do dragão. */
+    estacao: Estacao = Estacao.PADRAO,
 ) {
     val context = LocalContext.current
     val reduced = rememberReducedMotion()
@@ -143,6 +153,8 @@ fun MascotView(
                 placement = placement,
                 ambiente = ambiente,
                 periodo = periodo,
+                mundo = mundo,
+                estacao = estacao,
             )
         }
         return
@@ -482,6 +494,8 @@ private fun MascotPuppetScene(
     placement: PuppetPlacement?,
     ambiente: Ambiente?,
     periodo: PeriodoDia?,
+    mundo: MundoCena?,
+    estacao: Estacao,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -517,6 +531,7 @@ private fun MascotPuppetScene(
         draw.reduced = reducedMotion
         draw.ambiente = ambiente
         draw.periodo = periodo
+        draw.estacao = estacao
         if (fx != null) {
             fx.mood = mood
             if (aura != null) fx.aura = aura
@@ -546,6 +561,9 @@ private fun MascotPuppetScene(
         var last = 0L
         var auraAcc = 0f
         var lastLift = 0f
+        var lastFlipX = pose.flipX
+        var lastEstado = ""
+        var lastTempo = 0f
         while (true) {
             val dt: Float
             if (reducedMotion && !exiting && animator.isSettled) {
@@ -575,16 +593,32 @@ private fun MascotPuppetScene(
             }
             val fr = player.update(dt)
             puppet.input.talk = talk
-            puppet.setFlip(pose.flipX)
+            if (mundo != null) {
+                // locomoção: o corpo anda na velocidade do pé de apoio (tempo de ANIMAÇÃO decorrido), vira nas pontas e voa
+                if (pose.flipX != lastFlipX) { mundo.loco.esquerda = pose.flipX; lastFlipX = pose.flipX }
+                val dAnim = if (fr.curName == lastEstado) Locomocao.dtCiclo(lastTempo, fr.curTime, PuppetStates.duration(fr.curName)) else 0f
+                lastEstado = fr.curName; lastTempo = fr.curTime
+                mundo.loco.atualizar(dt, dAnim, fr.curName, reducedMotion, puppet.mezcla)
+                puppet.setFlip(mundo.loco.esquerda)
+            } else {
+                puppet.setFlip(pose.flipX)
+            }
             puppet.update(dt, fr.curName, fr.curTime)
+            if (mundo != null) {
+                puppet.pose.lift += mundo.loco.elevacaoSprite()
+                val liftMundo = (puppet.pose.lift * CenarioGeom.ESCALA_SPRITE).coerceAtLeast(0f)
+                mundo.camera.atualizar(dt, mundo.loco.x, Mundo.Y_CHAO - liftMundo - ALTURA_CORPO_MUNDO / 2f, reducedMotion)
+                mundo.quadro()
+                dirty = true
+            }
             draw.talk = talk
             if (reducedMotion && !draw.drawnOnce) { draw.drawnOnce = true; dirty = true }
             val amb = draw.ambiente
             val per = draw.periodo
-            draw.luz = if (amb != null && per != null) luzCena(amb, per, draw.luzT, CENARIO_CICLO_S, reducedMotion) else null
+            draw.luz = if (amb != null && per != null) draw.estacao.ajusteLuz(luzCena(amb, per, draw.luzT, CENARIO_CICLO_S, reducedMotion, mundo?.posicaoLuz())) else null
 
             if (fx != null) {
-                val g = PuppetLayout.fit(area[0], area[1], meta, placement)
+                val g = PuppetLayout.fit(area[0], area[1], meta, mundo?.placement() ?: placement)
                 val liftPx = puppetLiftPx(puppet.pose, pose, g.scale, meta.tam)
                 if (reducedMotion) {
                     if (kotlin.math.abs(liftPx - fx.liftPx) >= 1f) fx.update(0f, liftPx)
@@ -652,16 +686,20 @@ private fun MascotPuppetScene(
                 aura = fx,
                 reducedMotion = draw.reduced,
                 compact = draw.compact,
-                placement = placement,
+                placement = mundo?.placement() ?: placement,
                 luz = draw.luz,
             )
         }
     }
 }
 
+/** Altura aproximada do corpo do dragão em px de mundo (a câmera mira no centro dele). */
+private const val ALTURA_CORPO_MUNDO = 140f
+
 private class PuppetDrawState {
     var ambiente: Ambiente? = null
     var periodo: PeriodoDia? = null
+    var estacao: Estacao = Estacao.PADRAO
     var luzT = 0f
     var luz: LuzCena? = null
     var talk = -1f

@@ -3,55 +3,27 @@ package br.casal.gastos.cenario
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import br.casal.gastos.core.cenario.Ambiente
+import br.casal.gastos.core.cenario.Estacao
 import br.casal.gastos.core.cenario.PeriodoDia
 import br.casal.gastos.mascot.rememberReducedMotion
 
 /**
- * Inclinação/arrasto opcional do parallax (-1..1 por eixo). Compartilhado entre o fundo e a frente para as
- * camadas andarem juntas. Alimentado por [cenarioArrasto] (toque/arrasto) ou por um sensor, se quiserem.
- */
-@Stable
-class CenarioParallax {
-    var alvo by mutableStateOf(Offset.Zero)
-}
-
-/** Observa o arrasto SEM consumir os eventos (o mascote e os botões continuam recebendo toques). */
-fun Modifier.cenarioArrasto(parallax: CenarioParallax): Modifier = pointerInput(parallax) {
-    awaitPointerEventScope {
-        while (true) {
-            val ev = awaitPointerEvent(PointerEventPass.Initial)
-            val ch = ev.changes.firstOrNull { it.pressed }
-            parallax.alvo = if (ch == null || size.width == 0 || size.height == 0) {
-                Offset.Zero
-            } else {
-                Offset(
-                    ((ch.position.x / size.width - 0.5f) * 2f).coerceIn(-1f, 1f),
-                    ((ch.position.y / size.height - 0.5f) * 2f).coerceIn(-1f, 1f),
-                )
-            }
-        }
-    }
-}
-
-/**
- * Cenário HD-2D animado do ambiente atrás do mascote (camadas em paralaxe sutil, partículas ambientais e tingimento
- * por período). Use duas vezes na mesma caixa, com o mascote no meio: `frente = false` por baixo (bg, chão, meio) e
- * `frente = true` por cima (camada da frente e partículas próximas da câmera). Movimento reduzido do sistema = tudo parado.
+ * Mundo HD-2D animado do ambiente atrás do mascote: 5 camadas em paralaxe seguindo a câmera de [mundo], partículas e luzes
+ * espalhadas pelo mundo e tingimento por período. Use duas vezes na mesma caixa (quadrada), com o mascote no meio:
+ * `frente = false` por baixo (longe, fundo, chão, meio) e `frente = true` por cima (camada da frente e partículas
+ * próximas da câmera). [mundo] é o mesmo objeto passado ao MascotView (o mascote anda e move a câmera; null = câmera
+ * parada no canto esquerdo). Movimento reduzido do sistema = tudo parado.
  */
 @Composable
 fun MascotBackgroundView(
@@ -59,7 +31,9 @@ fun MascotBackgroundView(
     periodo: PeriodoDia,
     modifier: Modifier = Modifier,
     frente: Boolean = false,
-    parallax: CenarioParallax? = null,
+    mundo: MundoCena? = null,
+    /** Estação efetiva (já resolvida a partir de "Automático" + data). Trocar anima um fade de ~0,6 s. */
+    estacao: Estacao = Estacao.PADRAO,
     reduzirMovimento: Boolean = rememberReducedMotion(),
 ) {
     val context = LocalContext.current
@@ -67,23 +41,37 @@ fun MascotBackgroundView(
         value = CenarioAssets.carregar(context, ambiente)
     }
     var t by remember { mutableFloatStateOf(0f) }
-    var suave by remember { mutableStateOf(Offset.Zero) }
+    val cameraParada = remember { CameraCena() }
+    val cena = remember { EstacaoCena() }
+    var revFade by remember { mutableIntStateOf(0) }
+    // troca de estação: fade de ~0,6 s (na hora com movimento reduzido); a primeira vez entra direto
+    cena.fade.alvo(estacao, imediato = reduzirMovimento || camadas == null)
     LaunchedEffect(reduzirMovimento) {
         if (reduzirMovimento) return@LaunchedEffect
-        var ultimo = 0L
+        var ant = 0L
         while (true) {
             withFrameNanos { ns ->
                 // relógio global (mesmo valor para fundo e frente no mesmo quadro)
                 t = ((ns / 1_000_000_000.0) % CENARIO_CICLO_S).toFloat()
-                val dt = if (ultimo == 0L) 0.016f else ((ns - ultimo) / 1e9f).coerceIn(0f, 0.1f)
-                ultimo = ns
-                val alvo = parallax?.alvo ?: Offset.Zero
-                suave += (alvo - suave) * (1f - kotlin.math.exp(-6f * dt))
+                if (ant != 0L && cena.fade.atualizar((ns - ant) / 1e9f)) revFade++
+                ant = ns
             }
         }
     }
     val def = CenarioCatalogo.def(ambiente)
     Canvas(modifier.clipToBounds()) {
-        drawCenario(def, camadas, periodo, t, CENARIO_CICLO_S, suave, frente, 1f, reduzirMovimento)
+        mundo?.rev // o mascote avisa a cada quadro: câmera e dragão andam juntos
+        revFade
+        val cam = mundo?.camera ?: cameraParada
+        if (mundo != null) {
+            // pé do dragão no mundo (para a atenuação das partículas) e para onde ele olha (respiração fria)
+            cena.dragaoX = mundo.loco.x
+            cena.dragaoY = Mundo.Y_CHAO - mundo.loco.altitude
+            cena.olhaDireita = !mundo.loco.esquerda
+        } else { cena.dragaoX = Float.NaN; cena.dragaoY = Float.NaN }
+        drawMundo(
+            def, camadas, periodo, t, CENARIO_CICLO_S, cam, frente, reduzirMovimento,
+            ganchoFundo = mundo?.ganchoFundo, ganchoFrente = mundo?.ganchoFrente, estacoes = cena,
+        )
     }
 }

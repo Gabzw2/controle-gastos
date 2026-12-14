@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import br.casal.gastos.core.cenario.Ambiente
 import br.casal.gastos.core.cenario.PeriodoDia
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.min
@@ -120,7 +121,20 @@ private fun mul(a: Color, b: Color): Color = Color(a.red * b.red, a.green * b.gr
  * Luz do ambiente no instante [t] (s). [ciclo] como em [drawCenario]. [reduzido]: movimento reduzido (sem tremor).
  * Pura e barata: pode ser chamada a cada quadro.
  */
-fun luzCena(ambiente: Ambiente, periodo: PeriodoDia, t: Float, ciclo: Float = CENARIO_CICLO_S, reduzido: Boolean = false): LuzCena {
+fun luzCena(
+    ambiente: Ambiente, periodo: PeriodoDia, t: Float, ciclo: Float = CENARIO_CICLO_S, reduzido: Boolean = false,
+    /** Onde o dragão está no mundo: com isto a luz varia com as fontes do ambiente (janela, sol, braseiro, lareira, tochas). */
+    pos: PosicaoNoMundo? = null,
+): LuzCena {
+    val base = luzCenaBase(ambiente, periodo, t, ciclo, reduzido)
+    return if (pos == null) base else luzCenaNoMundo(base, ambiente, periodo, t, ciclo, reduzido, pos)
+}
+
+/** Posição do dragão para a luz: [x] dos pés no mundo, [altitude] (px de mundo, 0 = no chão) e [camX] (câmera, para as fontes das camadas lentas). */
+data class PosicaoNoMundo(val x: Float, val altitude: Float = 0f, val camX: Float = 0f)
+
+/** Como [luzCena] sem posição: perfil fixo do ambiente (usado quando não há câmera/mundo e como base do cálculo por posição). */
+fun luzCenaBase(ambiente: Ambiente, periodo: PeriodoDia, t: Float, ciclo: Float = CENARIO_CICLO_S, reduzido: Boolean = false): LuzCena {
     val pf = LuzCenaCatalogo.perfil(ambiente)
     val ctx = VCtx(if (reduzido) ciclo * 0.37f else t, ciclo, CenarioCatalogo.tinta(periodo).luzK, reduzido)
     val tr = if (reduzido) 0.5f else ctx.org(11f + ambiente.ordinal * 3f, 2.6f)
@@ -198,4 +212,76 @@ fun DrawScope.drawSombraProjetada(feet: Offset, larguraCorpo: Float, luz: LuzCen
             drawCircle(br, 1f, Offset.Zero, blendMode = BlendMode.SrcOver)
         }
     }
+}
+
+
+private fun lerpC(a: Color, b: Color, k: Float): Color = Color(
+    a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k, a.alpha + (b.alpha - a.alpha) * k,
+)
+
+private fun suave(x: Float): Float { val k = x.coerceIn(0f, 1f); return k * k * (3f - 2f * k) }
+
+/**
+ * Luz dependente da posição: soma a influência de cada [FonteLuz] do ambiente (queda suave até o raio dela, mais forte
+ * perto) e deriva daí: a tinta e o rim (cor média das fontes, rim mais forte e do LADO da fonte mais próxima), a direção da
+ * sombra (da fonte para o dragão no plano do chão; a profundidade da fonte puxa a sombra para o observador) e o
+ * comprimento (fonte rasante = sombra longa; fonte atrás = curta). Longe de qualquer fonte volta ao perfil do ambiente.
+ * Voar afasta o dragão das fontes do chão (e o sol, mais alto, perde menos).
+ */
+private fun luzCenaNoMundo(base: LuzCena, ambiente: Ambiente, periodo: PeriodoDia, t: Float, ciclo: Float, reduzido: Boolean, pos: PosicaoNoMundo): LuzCena {
+    val def = CenarioCatalogo.def(ambiente)
+    val ctx = VCtx(if (reduzido) ciclo * 0.37f else t, ciclo, CenarioCatalogo.tinta(periodo).luzK, reduzido)
+    val noite = periodo == PeriodoDia.NOITE
+    val solarK = LuzCenaCatalogo.solarPeriodo(periodo)
+    var wSum = 0f
+    var r = 0f; var g = 0f; var b = 0f
+    var dxSum = 0f; var dzSum = 0f; var ladoSum = 0f; var rasanteSum = 0f
+    for ((i, f) in def.fontes.withIndex()) {
+        val fx = f.xMundo(pos.camX)
+        val dx = pos.x - fx
+        // distância 3D aproximada: horizontal, profundidade (fonte na parede) e a altura do dragão
+        val alt = pos.altitude * (if (f.solar) 0.25f else 0.7f)
+        val d = sqrt(dx * dx + f.prof * f.prof * 0.35f + alt * alt)
+        val queda = suave(1f - d / f.raio)
+        if (queda <= 0f) continue
+        val tr = if (reduzido) 0.5f else ctx.org(5f + i * 1.7f, 2.2f)
+        var w = f.forca * queda * queda * (1f + (tr - 0.5f) * 0.7f * f.tremor)
+        w *= if (f.solar) solarK else if (noite) 1.15f else 1f
+        if (w <= 1e-3f) continue
+        wSum += w
+        r += f.cor.red * w; g += f.cor.green * w; b += f.cor.blue * w
+        val dh = sqrt(dx * dx + f.prof * f.prof).coerceAtLeast(1f)
+        dxSum += dx / dh * w; dzSum += f.prof / dh * w
+        ladoSum += -(dx / 110f).coerceIn(-1f, 1f) * w
+        rasanteSum += (abs(dx) / dh) * w
+    }
+    if (wSum < 1e-3f) return base
+    val k = (wSum * 1.4f).coerceIn(0f, 1f)          // quanto manda a posição (resto = perfil do ambiente)
+    val forca = wSum.coerceIn(0f, 1.2f)
+    val cor = Color(r / wSum, g / wSum, b / wSum, 1f)
+    // tinta: puxa um pouco para a cor das fontes (o ciano do dragão não pode sumir)
+    val bt = base.tintaMultiplicativa
+    val tingida = Color(
+        (bt.red * (0.9f + 0.12f * cor.red)).coerceIn(0f, 1f), (bt.green * (0.9f + 0.12f * cor.green)).coerceIn(0f, 1f),
+        (bt.blue * (0.9f + 0.12f * cor.blue)).coerceIn(0f, 1f), 1f,
+    )
+    val tinta = lerpC(bt, tingida, k)
+    val rimCor = lerpC(base.corRim.copy(alpha = 1f), cor, 0.75f * k)
+    val rimA = (base.corRim.alpha * (0.45f + 0.9f * forca)).coerceIn(0.1f, 0.95f)
+    val dir0 = Offset(dxSum / wSum, dzSum / wSum)
+    val dir = Offset(base.direcaoLuz.x + (dir0.x - base.direcaoLuz.x) * k, base.direcaoLuz.y + (dir0.y - base.direcaoLuz.y) * k)
+    val dn = sqrt(dir.x * dir.x + dir.y * dir.y).coerceAtLeast(1e-4f)
+    val lado = (base.lado + (ladoSum / wSum - base.lado) * k).coerceIn(-1f, 1f)
+    val comp = base.alongamento * (0.55f + 1.0f * (rasanteSum / wSum)) * k + base.alongamento * (1f - k)
+    val sombra = (base.intensidadeSombra * (0.55f + 0.75f * forca)).coerceIn(0f, 0.9f)
+    return LuzCena(
+        tintaMultiplicativa = tinta,
+        corRim = rimCor.copy(alpha = rimA),
+        direcaoLuz = Offset(dir.x / dn, (dir.y / dn).coerceAtLeast(0.2f)).let { o -> val n = sqrt(o.x * o.x + o.y * o.y); Offset(o.x / n, o.y / n) },
+        lado = lado,
+        intensidadeSombra = sombra,
+        alongamento = comp.coerceIn(0.5f, 3f),
+        corSombra = base.corSombra,
+        corRebote = lerpC(base.corRebote, cor.copy(alpha = base.corRebote.alpha), 0.5f * k),
+    )
 }

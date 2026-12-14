@@ -357,6 +357,9 @@ class PuppetAnimator(private val meta: PuppetMeta, private val seed: Int = 7) {
     private val prev = PuppetPose()
     private var blendT = BLEND_SEC
     private var blendDur = BLEND_SEC
+
+    /** 0..1: quanto da pose do estado atual já substituiu a anterior (a mistura de troca de estado). Locomoção usa para o corpo não patinar. */
+    val mezcla: Float get() = if (blendT < blendDur) PuppetRig.smooth01(blendT / blendDur) else 1f
     private var started = false
 
     /** 0 = movimento livre (osciladores por humor + molas); 1 = estado de ciclo fechado (andar/voar), sem osciladores livres. */
