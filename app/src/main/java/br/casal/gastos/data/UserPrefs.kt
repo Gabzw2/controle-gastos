@@ -49,7 +49,16 @@ class UserPrefs(context: Context) {
             mascotAura = value.serialize()
         }
 
+    /** Cenário atrás do mascote: "AUTO" (rotina por horário, padrão) ou o nome do Ambiente (RotinaCenario.codificar). */
+    var mascotAmbiente: String?
+        get() = prefs.getString(KEY_MASCOT_AMBIENTE, null)
+        set(value) {
+            if (value == null) prefs.edit().remove(KEY_MASCOT_AMBIENTE).apply()
+            else prefs.edit().putString(KEY_MASCOT_AMBIENTE, value).apply()
+        }
+
     private companion object {
+        const val KEY_MASCOT_AMBIENTE = "mascot_ambiente"
         const val KEY_PERSON = "person_name"
         const val KEY_CAPTURE = "capture_enabled"
         const val KEY_HOUSEHOLD = "household_code"

@@ -120,22 +120,26 @@ class AuraFx(
         val s = sim
         val t = s.time
         val breath = 0.5f + 0.5f * sin(t * TWO_PI / 2.8f)
+        // cintila junto com os arcos elétricos (a mesma função do tempo que o desenho usa)
+        val arcE = if (reducedMotion) 0.3f else AuraArcs.energy(a.tipo, t, compact)
         val base: Float = if (reducedMotion) {
             0.30f
         } else {
             when (a.tipo) {
-                AuraTipo.FOGO -> 0.44f + 0.16f * sin(t * 11f) * sin(t * 3.7f + 1f)
-                AuraTipo.TROVAO -> 0.24f + 0.70f * s.flash + 0.06f * sin(t * 37f)
-                AuraTipo.GELO -> 0.40f + 0.08f * breath
-                AuraTipo.LUZ -> 0.40f + 0.20f * breath
-                AuraTipo.TREVAS -> 0.30f + 0.18f * breath + 0.3f * s.flash
-                AuraTipo.VENTO -> 0.26f + 0.10f * sin(t * 3.1f) + 0.05f * sin(t * 7.3f)
-                AuraTipo.COSMICO -> 0.34f + 0.12f * sin(t * 4.1f) * sin(t * 1.7f)
+                AuraTipo.FOGO -> 0.44f + 0.16f * sin(t * 11f) * sin(t * 3.7f + 1f) + 0.08f * arcE
+                AuraTipo.TROVAO -> 0.22f + 0.46f * arcE + 0.55f * s.flash + 0.06f * sin(t * 37f)
+                AuraTipo.GELO -> 0.40f + 0.08f * breath + 0.12f * arcE
+                AuraTipo.LUZ -> 0.40f + 0.20f * breath + 0.12f * arcE
+                AuraTipo.TREVAS -> 0.28f + 0.18f * breath + 0.22f * arcE + 0.3f * s.flash
+                AuraTipo.VENTO -> 0.26f + 0.10f * sin(t * 3.1f) + 0.05f * sin(t * 7.3f) + 0.1f * arcE
+                AuraTipo.COSMICO -> 0.34f + 0.12f * sin(t * 4.1f) * sin(t * 1.7f) + 0.1f * arcE
+                AuraTipo.DRACONICA -> 0.30f + 0.12f * breath + 0.40f * arcE + 0.35f * s.flash + 0.04f * sin(t * 29f)
                 AuraTipo.NENHUMA -> 0f
             }
         }
-        val alpha = ((base + 0.35f * min(1f, s.pulse)) * min(1.15f, 0.55f + 0.5f * s.intensity)).coerceIn(0f, 0.9f)
-        val tone = if (a.cor.dark) AuraPalette.HOT else AuraPalette.LIGHT
+        val alpha = ((base + 0.35f * min(1f, s.pulse)) * min(1.15f, 0.55f + 0.5f * s.intensity)).coerceIn(0f, 0.89f)
+        // só 2 tons (muda o RGB raramente: o player guarda um ColorFilter por RGB)
+        val tone = if (a.cor.dark || (!reducedMotion && arcE > 0.5f && a.tipo == AuraTipo.DRACONICA)) AuraPalette.HOT else AuraPalette.LIGHT
         rim = Color(AuraPalette.argb(a.cor, tone, t, 0f)).copy(alpha = alpha)
     }
 

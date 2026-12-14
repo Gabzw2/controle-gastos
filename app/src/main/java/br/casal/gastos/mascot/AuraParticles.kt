@@ -173,7 +173,7 @@ class AuraSim(val tipo: AuraTipo, capacity: Int = AURA_MAX_PARTICLES, seed: Int 
         val s = strength.coerceIn(0f, 1.5f)
         pulse = max(pulse, s)
         when (tipo) {
-            AuraTipo.TROVAO, AuraTipo.TREVAS -> spawnBolt()
+            AuraTipo.TROVAO, AuraTipo.TREVAS, AuraTipo.DRACONICA -> spawnBolt()
             AuraTipo.NENHUMA -> {}
             AuraTipo.COSMICO -> { spawnShooting(); spawnShooting() }
             else -> burst(max(3, (9 * density * s).toInt()))
@@ -201,7 +201,7 @@ class AuraSim(val tipo: AuraTipo, capacity: Int = AURA_MAX_PARTICLES, seed: Int 
         spawnKind(0, rate0(), dt)
         spawnKind(1, rate1(), dt)
         if (tipo == AuraTipo.COSMICO) ensureStars()
-        if (tipo == AuraTipo.TROVAO || tipo == AuraTipo.TREVAS) updateBolts(dt)
+        if (tipo == AuraTipo.TROVAO || tipo == AuraTipo.TREVAS || tipo == AuraTipo.DRACONICA) updateBolts(dt)
         integrate(dt)
     }
 
@@ -221,7 +221,7 @@ class AuraSim(val tipo: AuraTipo, capacity: Int = AURA_MAX_PARTICLES, seed: Int 
         repeat(120) { update(1f / 30f) }
         pulse = 0f
         flash = 0f
-        if ((tipo == AuraTipo.TROVAO || tipo == AuraTipo.TREVAS) && freezeBolts) {
+        if ((tipo == AuraTipo.TROVAO || tipo == AuraTipo.TREVAS || tipo == AuraTipo.DRACONICA) && freezeBolts) {
             for (b in 0 until AURA_MAX_BOLTS) boltLife[b] = 0f
             spawnBolt()
             for (b in 0 until AURA_MAX_BOLTS) if (boltLife[b] > 0f) boltLife[b] = 1e9f
@@ -254,6 +254,7 @@ class AuraSim(val tipo: AuraTipo, capacity: Int = AURA_MAX_PARTICLES, seed: Int 
         AuraTipo.TREVAS -> 4.5f // fumaça
         AuraTipo.VENTO -> 8.5f // folhas
         AuraTipo.COSMICO -> 0f // estrelas fixas (ensureStars)
+        AuraTipo.DRACONICA -> 15f // brasas sombrias
         AuraTipo.NENHUMA -> 0f
     }
 
@@ -262,6 +263,7 @@ class AuraSim(val tipo: AuraTipo, capacity: Int = AURA_MAX_PARTICLES, seed: Int 
         AuraTipo.LUZ -> 9f // brilhos
         AuraTipo.TREVAS -> 9f // motes sugados pelo vórtice
         AuraTipo.COSMICO -> 0.5f // estrelas cadentes
+        AuraTipo.DRACONICA -> 7f // fragmentos e faíscas ciano
         else -> 0f
     }
 
@@ -292,7 +294,7 @@ class AuraSim(val tipo: AuraTipo, capacity: Int = AURA_MAX_PARTICLES, seed: Int 
         val i = p.spawn()
         p.seed[i] = rnd()
         p.kind[i] = kind
-        p.z[i] = if (rnd() < 0.42f) 1f else -1f
+        p.z[i] = if (rnd() < 0.42f) rnd(0.15f, 1f) else -rnd(0.15f, 1f) // profundidade contínua
         when (tipo) {
             AuraTipo.FOGO -> {
                 p.x[i] = gauss() * 0.42f
@@ -374,6 +376,22 @@ class AuraSim(val tipo: AuraTipo, capacity: Int = AURA_MAX_PARTICLES, seed: Int 
             } else {
                 p.kill(i)
             }
+            AuraTipo.DRACONICA -> if (kind == 0) {
+                p.x[i] = gauss() * 0.46f
+                p.y[i] = rnd(0.0f, 0.45f)
+                p.vy[i] = rnd(0.22f, 0.55f)
+                p.vx[i] = gauss() * 0.06f
+                p.life[i] = rnd(1.5f, 2.8f)
+                p.size[i] = if (rnd() < 0.3f) 1f else 0f
+            } else {
+                val th = rnd() * TAU
+                p.x[i] = cos(th) * rnd(0.3f, 0.62f)
+                p.y[i] = 0.42f + sin(th) * rnd(0.25f, 0.55f)
+                p.vx[i] = gauss() * 0.55f
+                p.vy[i] = rnd(-0.1f, 0.45f)
+                p.life[i] = rnd(0.4f, 0.95f)
+                p.size[i] = if (rnd() < 0.4f) 1f else 0f
+            }
             AuraTipo.NENHUMA -> p.kill(i)
         }
     }
@@ -407,25 +425,31 @@ class AuraSim(val tipo: AuraTipo, capacity: Int = AURA_MAX_PARTICLES, seed: Int 
                 continue
             }
             val ag = p.age[i]
+            val dtz = dt * (0.78f + 0.22f * (p.z[i] + 1f)) // profundidade: a da frente anda mais rápido
             when (tipo) {
                 AuraTipo.FOGO -> {
-                    p.x[i] += (p.vx[i] + sin(ag * 5f + p.seed[i] * TAU) * 0.10f) * dt
-                    p.y[i] += p.vy[i] * dt
-                    p.vy[i] *= (1f - 0.12f * dt)
+                    p.x[i] += (p.vx[i] + sin(ag * 5f + p.seed[i] * TAU) * 0.10f) * dtz
+                    p.y[i] += p.vy[i] * dtz
+                    p.vy[i] *= (1f - 0.12f * dtz)
                 }
                 AuraTipo.TROVAO -> {
-                    p.x[i] += p.vx[i] * dt
-                    p.y[i] += p.vy[i] * dt
-                    if (rnd() < 8f * dt) { p.vx[i] = gauss() * 0.6f; p.vy[i] = gauss() * 0.6f }
+                    p.x[i] += p.vx[i] * dtz
+                    p.y[i] += p.vy[i] * dtz
+                    if (rnd() < 8f * dtz) { p.vx[i] = gauss() * 0.6f; p.vy[i] = gauss() * 0.6f }
+                }
+                AuraTipo.DRACONICA -> {
+                    p.x[i] += (p.vx[i] + sin(ag * 4f + p.seed[i] * TAU) * 0.09f) * dtz
+                    p.y[i] += p.vy[i] * dtz
+                    if (p.kind[i] == 0) p.vy[i] *= (1f - 0.1f * dtz) else p.vx[i] *= (1f - 1.6f * dtz)
                 }
                 AuraTipo.GELO -> {
-                    p.x[i] += (p.vx[i] + sin(ag * 1.3f + p.seed[i] * TAU) * 0.07f) * dt
-                    p.y[i] += p.vy[i] * dt
+                    p.x[i] += (p.vx[i] + sin(ag * 1.3f + p.seed[i] * TAU) * 0.07f) * dtz
+                    p.y[i] += p.vy[i] * dtz
                     if (p.y[i] < -0.05f) p.kill(i)
                 }
                 AuraTipo.LUZ -> {
-                    p.x[i] += cos(ag * 1.1f + p.seed[i] * TAU) * 0.11f * dt
-                    p.y[i] += p.vy[i] * dt
+                    p.x[i] += cos(ag * 1.1f + p.seed[i] * TAU) * 0.11f * dtz
+                    p.y[i] += p.vy[i] * dtz
                 }
                 AuraTipo.TREVAS -> {
                     p.a[i] += p.w[i] * dt
@@ -469,6 +493,8 @@ class AuraSim(val tipo: AuraTipo, capacity: Int = AURA_MAX_PARTICLES, seed: Int 
             spawnBolt()
             boltTimer = if (tipo == AuraTipo.TROVAO) {
                 (0.35f + rnd() * 0.75f) / max(0.3f, intensity)
+            } else if (tipo == AuraTipo.DRACONICA) {
+                (0.6f + rnd() * 1.1f) / max(0.3f, intensity)
             } else {
                 (0.9f + rnd() * 1.4f) / max(0.3f, intensity)
             }
@@ -527,7 +553,7 @@ class AuraSim(val tipo: AuraTipo, capacity: Int = AURA_MAX_PARTICLES, seed: Int 
         boltLife[slot] = boltMax[slot]
         boltAge[slot] = 0f
         boltStep[slot] = 0
-        flash = max(flash, if (tipo == AuraTipo.TROVAO) 1f else 0.6f)
+        flash = max(flash, if (tipo == AuraTipo.TROVAO) 1f else if (tipo == AuraTipo.DRACONICA) 0.8f else 0.6f)
         buildBolt(slot)
     }
 

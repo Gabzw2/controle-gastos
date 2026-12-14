@@ -1,660 +1,591 @@
 package br.casal.gastos.mascot
 
-import androidx.compose.ui.graphics.BlendMode
-import kotlin.math.PI
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipRect
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-private const val TAU = (2.0 * PI).toFloat()
+/*
+ * Camadas traseira e frontal da aura. Ordem na traseira: brilho de fundo -> ondas de energia -> assinatura do elemento
+ * (chamas, cristais, raios, fumaça, espirais, nebulosa) -> arcos elétricos -> raios fortes -> partículas de trás.
+ * Frontal: assinatura da frente (névoa, labaredas baixas, espirais) -> arcos -> raios -> partículas da frente.
+ * Coordenadas "B": alturas de corpo (X lateral, Y para cima); [AuraPen.X]/[AuraPen.Y] convertem para a tela.
+ */
 
-private fun AuraPen.cx(xB: Float): Int = (xB * B).roundToInt()
-
-/** Camada TRASEIRA (atrás do sprite). */
 internal fun AuraPen.drawBack(sim: AuraSim) {
-    when (sim.tipo) {
-        AuraTipo.FOGO -> fogoBack(sim)
-        AuraTipo.TROVAO -> trovaoBack(sim)
-        AuraTipo.GELO -> geloBack(sim)
-        AuraTipo.LUZ -> luzBack(sim)
-        AuraTipo.TREVAS -> trevasBack(sim)
-        AuraTipo.VENTO -> ventoBack(sim)
-        AuraTipo.COSMICO -> cosmicoBack(sim)
-        AuraTipo.NENHUMA -> return
-    }
+    halo(sim)
+    waves(sim)
+    signatureBack(sim)
+    arcs(sim, front = false)
+    bolts(sim, front = false)
     particles(sim, front = false)
 }
 
-/** Camada FRONTAL (na frente do sprite). */
 internal fun AuraPen.drawFront(sim: AuraSim) {
-    when (sim.tipo) {
-        AuraTipo.TROVAO -> { crackle(sim, front = true); bolts(sim, front = true) }
-        AuraTipo.TREVAS -> { vortex(sim, front = true); bolts(sim, front = true) }
-        AuraTipo.VENTO -> { ribbons(sim, front = true); gusts(sim, front = true) }
-        AuraTipo.GELO -> frontMist(sim)
-        AuraTipo.FOGO -> frontFlicker(sim)
-        else -> {}
-    }
+    signatureFront(sim)
+    arcs(sim, front = true)
+    bolts(sim, front = true)
     particles(sim, front = true)
 }
 
-// =====================================================================================================
-// FOGO
-// =====================================================================================================
+// ----------------------------------------------------------------------------------------------------- fundo
 
-/** Uma língua de fogo: gota afunilada com ondulação, miolo quente no pé e ponta escura. */
-private fun AuraPen.flameTongue(x: Float, y0: Int, h: Float, w0: Float, sway: Float, ph: Float, core: Boolean, a: Float) {
-    val hc = h.toInt()
-    if (hc < 3) return
-    val outline = c(AuraPalette.OUTLINE)
-    val shade = c(AuraPalette.SHADE)
-    val mainC = c(AuraPalette.MAIN)
-    val light = c(AuraPalette.LIGHT)
-    val hot = c(AuraPalette.HOT)
-    for (r in 0 until hc) {
-        val u = r.toFloat() / hc
-        val prof = (1f - u.pow(1.8f)).pow(0.8f) * (0.55f + 0.45f * sin(min(1f, u * 3.5f) * PI.toFloat() / 2f))
-        val half = (w0 * prof).roundToInt()
-        val bend = sway * u.pow(1.5f) * sin(t * 3.2f + ph - u * 4.2f) * B * 0.20f
-        val cxr = (x + bend).roundToInt()
-        rect(cxr - half - 1, y0 + r, 2 * half + 3, 1, outline, 0.9f * a)
-        rect(cxr - half, y0 + r, 2 * half + 1, 1, if (u < 0.12f) shade else mainC, a)
-        val h2 = (half * 0.62f).roundToInt()
-        if (u < 0.92f && h2 >= 1) rect(cxr - h2, y0 + r, 2 * h2 + 1, 1, if (u > 0.7f) hot else light, a)
-        val h3 = (half * 0.30f).roundToInt()
-        if (core && u < 0.5f && h3 >= 1) rect(cxr - h3, y0 + r, 2 * h3 + 1, 1, hot, a)
+private fun AuraPen.halo(sim: AuraSim) {
+    val breath = 0.5f + 0.5f * sin(t * 2.1f)
+    val boost = 1f + 0.5f * sim.flash + 0.4f * min(1f, sim.pulse)
+    val cx = ox
+    val cy = Y(0.5f)
+    val r = 0.72f * B
+    if (tipo == AuraTipo.DRACONICA || tipo == AuraTipo.TREVAS) {
+        glow(cx, cy, r * 1.2f * sx, r * 1.3f * sy, p(AuraPalette.OUTLINE, 0.7f), plus = false) // energia sombria
+        // bancos de névoa sombria que sobem e giram devagar atrás do corpo
+        for (k in 0 until n(4, 3)) {
+            val th = t * 0.22f + k * 1.7f
+            glow(ox + cos(th) * 0.36f * B * sx, Y(0.38f + 0.2f * sin(th * 1.3f)) , 0.38f * B * sx, 0.3f * B * sy, p(AuraPalette.SHADE, 0.4f), plus = false)
+        }
+        glow(cx, Y(0.1f), 0.7f * B * sx, 0.2f * B * sy, p(AuraPalette.MAIN, 0.3f * (0.7f + 0.3f * breath)))
     }
+    glow(cx, cy, r * sx, r * 1.1f * sy, p(AuraPalette.MAIN, (0.20f + 0.08f * breath) * boost))
+    glow(cx, cy, r * 0.5f * sx, r * 0.6f * sy, s(AuraPalette.LIGHT, (0.10f + 0.06f * breath) * boost))
 }
 
-private fun AuraPen.fogoBack(sim: AuraSim) {
+private fun AuraPen.waves(sim: AuraSim) {
+    val period = wavePeriod(tipo) * 1.25f
+    val k = n(3, 2)
+    val cx = ox
+    val cy = Y(0.46f)
     val pulse = min(1f, sim.pulse)
-    val flash = sim.flash
-    bloom(0, cx(0.42f * vs), B * 0.66f, B * 0.9f * vs, 0.030f + 0.03f * pulse + 0.02f * flash, bands = n(5, 3))
-    val count = n(7, 5)
-    for (pass in 0 until count) {
-        val i = if (pass % 2 == 0) pass / 2 else count - 1 - pass / 2
-        val f = if (count == 1) 0.5f else i.toFloat() / (count - 1)
-        val d = abs(2f * f - 1f)
-        val x = (2f * f - 1f) * B * 0.56f + (hash(i + 5) - 0.5f) * 4f
-        val ph = hash(i * 17 + 3) * TAU
-        val flick = 0.82f + 0.18f * sin(t * (4.5f + hash(i + 40) * 3.5f) + ph) * sin(t * 1.3f + ph)
-        val hF = (1.35f - 0.6f * d.pow(1.2f)) * (0.85f + 0.3f * hash(i + 60)) * flick * (1f + 0.30f * pulse)
-        val h = B * hF * vs
-        val w0 = B * (0.105f + 0.035f * hash(i + 9)) * (1f - 0.25f * d)
-        val y0 = (B * 0.04f * (1f - d)).roundToInt()
-        flameTongue(x, y0, h, w0, 1f, ph, core = true, a = 0.97f)
-    }
-}
-
-/** Línguas baixas na frente dos pés (pequenas) para dar profundidade. */
-private fun AuraPen.frontFlicker(sim: AuraSim) {
-    val count = n(4, 2)
-    for (i in 0 until count) {
-        val f = (i + 0.5f) / count
-        val x = (2f * f - 1f) * B * 0.40f
-        val ph = hash(i * 5 + 77) * TAU
-        val h = B * (0.17f + 0.07f * sin(t * (5f + i) + ph)) * (1f + 0.3f * sim.pulse)
-        flameTongue(x, (-B * 0.03f).roundToInt(), h, B * 0.05f, 0.5f, ph, core = false, a = 0.9f)
-    }
-}
-
-// =====================================================================================================
-// TROVAO
-// =====================================================================================================
-
-private fun AuraPen.bolts(sim: AuraSim, front: Boolean) {
-    val flick = if (((sim.time * 40f).toInt() % 3) == 0) 0.65f else 1f
-    val halo = c(if (sim.tipo == AuraTipo.TREVAS) AuraPalette.MAIN else AuraPalette.SHADE)
-    val outline = c(AuraPalette.OUTLINE)
-    val light = c(AuraPalette.LIGHT)
-    val hot = c(AuraPalette.HOT)
-    val thick = if (sim.tipo == AuraTipo.TREVAS) 3 else 2
-    for (b in 0 until AURA_MAX_BOLTS) {
-        if (sim.boltLife[b] <= 0f) continue
-        if ((sim.boltZ[b] > 0f) != front) continue
-        val fade = min(1f, sim.boltLife[b] / (sim.boltMax[b] * 0.5f))
-        val a = (0.4f + 0.6f * fade) * flick
-        val base = b * AURA_BOLT_SEGMENTS
-        val n = sim.boltN[b]
-        // halo aditivo
-        for (s in 0 until n) {
-            val i = (base + s) * 4
-            val lvl = sim.boltLvl[base + s]
-            line(sim.boltSeg[i] * B, sim.boltSeg[i + 1] * B * 1f, sim.boltSeg[i + 2] * B, sim.boltSeg[i + 3] * B * 1f,
-                if (lvl == 0) thick + 4 else 3, halo, 0.22f * a, BlendMode.Plus)
+    scope.clipRect(0f, 0f, w, oy + 0.03f * B) {
+        for (i in 0 until k) {
+            val u0 = t / period + i.toFloat() / k
+            val u = u0 - floor(u0)
+            val r = (0.26f + 0.78f * u) * B
+            val a = (1f - u) * (1f - u) * (0.6f + 0.5f * pulse)
+            ringPx(path, cx, cy, r * sx, r * sy)
+            stroke(path, s(AuraPalette.LIGHT, a * 0.35f), hair * (4f + 5f * (1f - u)), plus = true)
+            stroke(path, s(AuraPalette.HOT, a * 0.9f), hair * (1f + 1.2f * (1f - u)), plus = true)
         }
-        for (s in 0 until n) {
-            val i = (base + s) * 4
-            val lvl = sim.boltLvl[base + s]
-            line(sim.boltSeg[i] * B, sim.boltSeg[i + 1] * B, sim.boltSeg[i + 2] * B, sim.boltSeg[i + 3] * B,
-                if (lvl == 0) thick + 2 else 3, outline, 0.85f * a)
-        }
-        for (s in 0 until n) {
-            val i = (base + s) * 4
-            val lvl = sim.boltLvl[base + s]
-            line(sim.boltSeg[i] * B, sim.boltSeg[i + 1] * B, sim.boltSeg[i + 2] * B, sim.boltSeg[i + 3] * B,
-                if (lvl == 0) thick else 1, light, a)
-        }
-        for (s in 0 until n) {
-            val i = (base + s) * 4
-            if (sim.boltLvl[base + s] != 0) continue
-            line(sim.boltSeg[i] * B, sim.boltSeg[i + 1] * B, sim.boltSeg[i + 2] * B, sim.boltSeg[i + 3] * B, 1, hot, a)
+        if (pulse > 0.04f) {
+            val r = (0.3f + 0.8f * (1f - pulse)) * B
+            ringPx(path, cx, cy, r * sx, r * sy)
+            stroke(path, s(AuraPalette.HOT, pulse * 0.9f), hair * 3f, plus = true)
         }
     }
 }
 
-/** Arcos curtos que "crepitam" ao redor do corpo (refeitos ~14x por segundo). */
-private fun AuraPen.crackle(sim: AuraSim, front: Boolean) {
-    val step = if (reduced) 3 else (sim.time * 14f).toInt()
-    val arcs = n(4, 2)
-    val light = c(AuraPalette.LIGHT)
-    val hot = c(AuraPalette.HOT)
-    val shade = c(AuraPalette.SHADE)
-    for (k in 0 until arcs) {
-        if ((k % 2 == 0) == front) continue // metade atrás, metade na frente
-        if (hash(step * 7 + k * 3) > 0.62f) continue
-        val th0 = TAU * hash(step * 13 + k)
-        val span = 0.5f + 0.7f * hash(step * 5 + k + 100)
-        val rad = B * (0.52f + 0.16f * hash(step + k * 9))
-        var lx = rad * cos(th0)
-        var ly = B * 0.42f + rad * sin(th0) * 0.95f
-        val segs = 7
-        for (s in 1..segs) {
-            val th = th0 + span * s / segs
-            val jr = rad + (hash(step * 31 + k * 11 + s) - 0.5f) * B * 0.10f
-            val x = jr * cos(th)
-            val y = B * 0.42f + jr * sin(th) * 0.95f
-            line(lx, ly, x, y, 3, shade, 0.5f, BlendMode.Plus)
-            line(lx, ly, x, y, 1, light, 0.95f)
-            if (s % 3 == 0) cell(x.roundToInt(), y.roundToInt(), hot, 1f)
-            lx = x; ly = y
-        }
+/** Elipse de centro/raios em px, em 56 passos. */
+internal fun AuraPen.ringPx(pa: Path, cx: Float, cy: Float, rx: Float, ry: Float) {
+    pa.reset()
+    val steps = 56
+    for (i in 0..steps) {
+        val th = TAU * i / steps
+        val x = cx + rx * cos(th)
+        val y = cy + ry * sin(th)
+        if (i == 0) pa.moveTo(x, y) else pa.lineTo(x, y)
     }
 }
 
-private fun AuraPen.trovaoBack(sim: AuraSim) {
-    val flash = sim.flash
-    bloom(0, cx(0.42f * vs), B * 0.60f, B * 0.80f * vs, 0.045f + 0.11f * flash + 0.02f * sim.pulse, bands = n(4, 3))
-    // colunas de carga estática nas laterais
-    val step = if (reduced) 2 else (sim.time * 16f).toInt()
-    val light = c(AuraPalette.LIGHT)
-    for (side in 0 until 2) {
-        val x0 = (if (side == 0) -1f else 1f) * B * 0.56f
-        var lx = x0
-        var ly = 0f
-        val segs = n(9, 6)
-        for (s in 1..segs) {
-            val y = s * B * 0.95f * vs / segs
-            val x = x0 + (hash(step * 17 + s * 5 + side * 50) - 0.5f) * B * 0.10f
-            line(lx, ly, x, y, 1, light, 0.55f * (1f - s.toFloat() / (segs + 2)))
-            lx = x; ly = y
-        }
+// ----------------------------------------------------------------------------------------------------- assinatura
+
+private fun AuraPen.signatureBack(sim: AuraSim) {
+    when (tipo) {
+        AuraTipo.FOGO -> flames(sim, dragon = false)
+        AuraTipo.DRACONICA -> flames(sim, dragon = true)
+        AuraTipo.GELO -> crystals(sim)
+        AuraTipo.LUZ -> rays(sim)
+        AuraTipo.TREVAS -> smoke(sim)
+        AuraTipo.VENTO -> ribbons(sim, front = false)
+        AuraTipo.COSMICO -> nebula(sim)
+        AuraTipo.TROVAO -> plasma(sim)
+        AuraTipo.NENHUMA -> {}
     }
-    crackle(sim, front = false)
-    bolts(sim, front = false)
 }
 
-// =====================================================================================================
-// GELO
-// =====================================================================================================
-
-/** Cristal hexagonal: prisma reto com ponta, duas faces (clara/escura), brilho e contorno. */
-private fun AuraPen.crystal(x: Float, y0: Int, h: Float, halfW: Int, lean: Float, a: Float) {
-    val hc = h.toInt()
-    if (hc < 6) return
-    val outline = c(AuraPalette.OUTLINE)
-    val left = c(AuraPalette.LIGHT)
-    val right = c(AuraPalette.MAIN)
-    val hot = c(AuraPalette.HOT)
-    val shade = c(AuraPalette.SHADE)
-    val xi = x.roundToInt()
-    val bodyH = (hc * 0.70f).toInt()
-    // corpo reto (um retângulo por face) com leve inclinação em degraus
-    val tiers = 3
-    for (tr in 0 until tiers) {
-        val ya = y0 + bodyH * tr / tiers
-        val yb = y0 + bodyH * (tr + 1) / tiers
-        val sx = xi + (lean * (tr + 0.5f) / tiers * hc).roundToInt()
-        rect(sx - halfW - 1, ya, 2 * halfW + 3, yb - ya, outline, 0.9f * a)
-        rect(sx - halfW, ya, halfW + 1, yb - ya, left, a)
-        rect(sx + 1, ya, halfW, yb - ya, right, a)
-        rect(sx - halfW, ya, 1, yb - ya, hot, 0.9f * a)
-        rect(sx - halfW + 2, ya + 1, 1, max(1, yb - ya - 3), hot, 0.55f * a)
-        rect(sx + halfW, ya, 1, yb - ya, shade, a)
+private fun AuraPen.signatureFront(sim: AuraSim) {
+    when (tipo) {
+        AuraTipo.FOGO -> { mist(0.16f, 0.5f); lowFlames(sim, dragon = false) }
+        AuraTipo.DRACONICA -> { mist(0.3f, 1f); lowFlames(sim, dragon = true) }
+        AuraTipo.TREVAS -> mist(0.3f, 1f)
+        AuraTipo.GELO -> mist(0.18f, 0.35f)
+        AuraTipo.VENTO -> ribbons(sim, front = true)
+        AuraTipo.COSMICO -> orbitFront()
+        else -> {}
     }
-    // ponta
-    val tipH = hc - bodyH
-    for (r in 0 until tipH) {
-        val u = r.toFloat() / tipH
-        val half = (halfW * (1f - u)).roundToInt()
-        val sx = xi + (lean * (bodyH + r).toFloat()).roundToInt()
-        rect(sx - half - 1, y0 + bodyH + r, 2 * half + 3, 1, outline, 0.9f * a)
-        rect(sx - half, y0 + bodyH + r, half + 1, 1, if (u > 0.6f) hot else left, a)
-        rect(sx + 1, y0 + bodyH + r, half, 1, right, a)
-    }
-    cell(xi + (lean * hc).roundToInt(), y0 + hc, outline, 0.7f * a)
 }
 
-private fun AuraPen.geloBack(sim: AuraSim) {
+/** Corpo de uma língua de chama: base centrada em (x0, y0) de meia largura [wd], altura [hh], ponta deslocada [sway]. */
+private fun AuraPen.tongue(pa: Path, x0: Float, y0: Float, wd: Float, hh: Float, sway: Float, curl: Float) {
+    pa.reset()
+    pa.moveTo(x0 - wd * 0.9f, y0)
+    pa.cubicTo(x0 - wd * 1.75f + sway * 0.12f + curl * 0.2f, y0 - hh * 0.28f, x0 + sway * 0.55f - wd * 1.0f + curl, y0 - hh * 0.64f, x0 + sway, y0 - hh)
+    pa.cubicTo(x0 + sway * 0.75f + wd * 0.35f + curl, y0 - hh * 0.6f, x0 + wd * 1.7f + sway * 0.1f + curl * 0.2f, y0 - hh * 0.3f, x0 + wd * 0.9f, y0)
+    pa.close()
+}
+
+private fun AuraPen.vgrad(y1: Float, y0: Float, top: Color, mid: Color, bottom: Color): Brush =
+    Brush.verticalGradient(0f to top, 0.5f to mid, 1f to bottom, startY = y1, endY = y0)
+
+/** Labaredas subindo atrás do corpo. [dragon]: chamas escuras (roxo) de contorno ciano. */
+private fun AuraPen.flames(sim: AuraSim, dragon: Boolean) {
+    val n = n(if (dragon) 7 else 8, 5)
     val pulse = min(1f, sim.pulse)
-    // névoa fria rente ao chão e bloom
-    bloom(0, cx(0.40f * vs), B * 0.58f, B * 0.75f * vs, 0.040f + 0.03f * pulse, bands = n(4, 3))
-    val light = c(AuraPalette.LIGHT)
-    val mainC = c(AuraPalette.MAIN)
-    for (k in 0 until n(3, 2)) {
-        val dx = sin(t * 0.30f + k * 2.1f) * B * 0.22f
-        val dy = B * (0.06f + 0.05f * k)
-        fillEllipse(dx.roundToInt(), dy.roundToInt(), B * (0.80f - 0.1f * k), B * (0.12f + 0.02f * k), mainC, 0.06f)
-        fillEllipse(dx.roundToInt(), dy.roundToInt(), B * (0.70f - 0.1f * k), B * (0.09f + 0.02f * k), light, 0.07f, BlendMode.Plus)
-    }
-    // cristais crescendo do chão, em arco atrás do mascote
-    val count = n(9, 6)
-    for (pass in 0 until count) {
-        val i = if (pass % 2 == 0) pass / 2 else count - 1 - pass / 2
-        val f = if (count == 1) 0.5f else i.toFloat() / (count - 1)
-        val d = abs(2f * f - 1f)
-        val x = (2f * f - 1f) * B * 0.60f
-        val ph = hash(i * 11 + 5) * TAU
-        val grow = 0.93f + 0.07f * sin(t * 0.9f + ph) + 0.20f * pulse
-        val h = B * (0.38f + 0.55f * hash(i + 21)) * (1f - 0.38f * d) * grow * vs
-        val halfW = if (hash(i + 33) > 0.5f) 4 else 3
-        val y0 = (B * 0.07f * (1f - d) + hash(i) * 2f).roundToInt()
-        crystal(x, y0, h, halfW, (2f * f - 1f) * 0.10f, 0.97f)
-    }
-    // estilhaços flutuando
-    val shards = n(6, 3)
-    for (k in 0 until shards) {
-        val th = TAU * (k.toFloat() / shards) + t * 0.22f
-        if (sin(th) > 0.15f) { // lado de trás aqui; o da frente em frontMist()
-            shard(th, k)
-        }
-    }
-}
-
-private fun AuraPen.shard(th: Float, k: Int) {
-    val x = (cos(th) * B * 0.78f).roundToInt()
-    val y = (B * (0.44f + 0.14f * sin(t * 0.7f + k * 1.7f) + 0.25f * sin(th))).roundToInt()
-    val outline = c(AuraPalette.OUTLINE)
-    val left = c(AuraPalette.LIGHT)
-    val right = c(AuraPalette.MAIN)
-    val hot = c(AuraPalette.HOT)
-    // losango 5 de altura x 3 de largura
-    rect(x - 1, y - 3, 3, 1, outline, 0.9f); rect(x - 2, y - 2, 5, 5, outline, 0.9f); rect(x - 1, y + 3, 3, 1, outline, 0.9f)
-    rect(x, y - 2, 1, 5, left, 1f); rect(x - 1, y - 1, 1, 3, left, 1f); rect(x + 1, y - 1, 1, 3, right, 1f)
-    cell(x, y + 1, hot, 1f)
-}
-
-private fun AuraPen.frontMist(sim: AuraSim) {
-    val light = c(AuraPalette.LIGHT)
-    val mainC = c(AuraPalette.MAIN)
-    val dx = sin(t * 0.37f + 1f) * B * 0.2f
-    fillEllipse(dx.roundToInt(), (-B * 0.03f).roundToInt(), B * 0.75f, B * 0.07f, mainC, 0.05f)
-    fillEllipse(dx.roundToInt(), (-B * 0.03f).roundToInt(), B * 0.62f, B * 0.05f, light, 0.06f, BlendMode.Plus)
-    val shards = n(6, 3)
-    for (k in 0 until shards) {
-        val th = TAU * (k.toFloat() / shards) + t * 0.22f
-        if (sin(th) <= 0.15f) shard(th, k)
-    }
-}
-
-// =====================================================================================================
-// LUZ
-// =====================================================================================================
-
-private fun AuraPen.featherSegments(x0: Float, y0: Float, ang: Float, len: Float, a: Float) {
-    val outline = c(AuraPalette.OUTLINE)
-    val mainC = c(AuraPalette.MAIN)
-    val light = c(AuraPalette.LIGHT)
-    val hot = c(AuraPalette.HOT)
-    val dx = cos(ang)
-    val dy = sin(ang)
-    val p1x = x0 + dx * len * 0.42f; val p1y = y0 + dy * len * 0.42f
-    val p2x = x0 + dx * len * 0.78f; val p2y = y0 + dy * len * 0.78f
-    val p3x = x0 + dx * len; val p3y = y0 + dy * len
-    line(x0, y0, p1x, p1y, 7, outline, 0.8f * a)
-    line(p1x, p1y, p2x, p2y, 5, outline, 0.8f * a)
-    line(p2x, p2y, p3x, p3y, 3, outline, 0.8f * a)
-    line(x0, y0, p1x, p1y, 5, mainC, a)
-    line(x0, y0, p1x, p1y, 3, light, a)
-    line(p1x, p1y, p2x, p2y, 3, light, a)
-    line(p2x, p2y, p3x, p3y, 1, hot, a)
-}
-
-private fun AuraPen.wing(side: Float, pulse: Float) {
-    val nF = n(6, 4)
-    val sx = side * B * 0.13f
-    val sy = B * 0.56f * vs.coerceAtLeast(0.85f)
-    val flap = sin(t * 1.6f) // abre/fecha devagar
-    for (k in 0 until nF) {
-        val f = k.toFloat() / (nF - 1)
-        // do mais baixo (quase horizontal) ao mais alto (quase vertical)
-        val deg = 8f + f * 78f + flap * 7f * (0.4f + 0.6f * f) + pulse * 10f
-        val ang = Math.toRadians(deg.toDouble()).toFloat()
-        val dirx = if (side > 0f) cos(ang) else -cos(ang)
-        val len = B * (0.42f + 0.34f * sin(f * 2.4f + 0.35f)) * (1f + 0.15f * pulse)
-        val a2 = atan2f(sin(ang), dirx)
-        featherSegments(sx, sy, a2, len, 0.88f)
-    }
-}
-
-private fun atan2f(y: Float, x: Float): Float = kotlin.math.atan2(y, x)
-
-private fun AuraPen.luzBack(sim: AuraSim) {
-    val pulse = min(1f, sim.pulse)
-    bloom(0, cx(0.5f * vs), B * 0.62f, B * 0.9f * vs, 0.050f + 0.04f * pulse, bands = n(4, 3))
-    // feixes celestiais descendo
-    val light = c(AuraPalette.LIGHT)
-    val hot = c(AuraPalette.HOT)
-    val mainC = c(AuraPalette.MAIN)
-    val beams = n(7, 5)
-    val hgt = (1.25f * B * vs).toInt()
-    val segs = 8
-    for (k in 0 until beams) {
-        val f = if (beams == 1) 0.5f else k.toFloat() / (beams - 1)
-        val ph = hash(k * 7 + 2) * TAU
-        val bx = ((2f * f - 1f) * B * 0.78f + sin(t * 0.25f + ph) * B * 0.04f).roundToInt()
-        val bw = (B * (0.025f + 0.03f * hash(k + 60))).roundToInt().coerceAtLeast(2)
-        val shimmer = 0.55f + 0.45f * sin(t * 1.2f + ph)
-        val tilt = 0.10f * (1f - 2f * f)
-        for (sgi in 0 until segs) {
-            val y = (hgt * sgi.toFloat() / segs).roundToInt()
-            val hh = (hgt / segs) + 1
-            val u = (sgi + 1f) / segs // mais forte no alto
-            val a = (0.03f + 0.12f * u * u) * shimmer * (if (u > 0.8f) (1f - u) / 0.2f else 1f)
-            val x = bx + (-tilt * y).roundToInt()
-            rect(x - bw, y, 2 * bw + 1, hh, mainC, a * 0.9f, quant = false)
-            rect(x - bw, y, 2 * bw + 1, hh, light, a, BlendMode.Plus, quant = false)
-            rect(x - bw / 2, y, bw + 1, hh, hot, a * 1.1f, BlendMode.Plus, quant = false)
-        }
-    }
-    // asas etéreas
-    val flapPulse = pulse
-    wing(1f, flapPulse)
-    wing(-1f, flapPulse)
-    // halo dourado sobre a cabeça
-    val hy = (B * 1.02f * vs.coerceAtLeast(0.9f)).roundToInt()
-    ring(0, hy, B * 0.17f, B * 0.055f, 0, 1f, 0f, 3, c(AuraPalette.OUTLINE), 0.8f)
-    ring(0, hy, B * 0.17f, B * 0.055f, 0, 1f, 0f, 1, hot, 0.95f)
-    ring(0, hy, B * 0.17f, B * 0.055f, 0, 1f, 0f, 3, light, 0.25f, BlendMode.Plus)
-}
-
-// =====================================================================================================
-// TREVAS
-// =====================================================================================================
-
-private fun AuraPen.blob(x: Int, y: Int, r: Int, a: Float) {
-    val body = c(if (dark) AuraPalette.SHADE else AuraPalette.OUTLINE)
-    val rim = c(if (dark) AuraPalette.OUTLINE else AuraPalette.LIGHT)
-    disc(x, y, r, rim, a * 0.9f)
-    disc(x + 1, y - 1, max(1, r - 1), body, a)
-}
-
-/** Braços do vórtice: espirais de fumaça sombria subindo em funil. */
-private fun AuraPen.vortex(sim: AuraSim, front: Boolean) {
-    val arms = n(3, 3)
-    val steps = n(26, 16)
-    val dir = 1f
-    for (arm in 0 until arms) {
-        for (s in 0 until steps) {
-            val f = s.toFloat() / steps
-            val th = TAU * (arm.toFloat() / arms) + t * 1.1f * dir + f * 5.2f
-            val z = sin(th)
-            if ((z > 0f) != front) continue
-            val rad = B * (0.11f + 0.64f * f.pow(0.85f))
-            val x = (rad * cos(th)).roundToInt()
-            val y = (B * (0.03f + 0.86f * f) * vs).roundToInt()
-            val env = sin(f * PI.toFloat()).pow(0.7f)
-            val r = 1 + (f * 3.2f).toInt()
-            blob(x, y, r, 0.9f * env)
-        }
-    }
-}
-
-private fun AuraPen.trevasBack(sim: AuraSim) {
-    val flash = sim.flash
-    val pulse = min(1f, sim.pulse)
-    val body = c(if (dark) AuraPalette.SHADE else AuraPalette.OUTLINE)
-    // massa escura central + brilho arroxeado por baixo
-    fillEllipse(0, cx(0.42f), B * 0.36f, B * 0.50f * vs, body, 0.30f)
-    fillEllipse(0, cx(0.42f), B * 0.24f, B * 0.36f * vs, body, 0.30f)
-    bloom(0, cx(0.42f * vs), B * 0.62f, B * 0.82f * vs, 0.040f + 0.10f * flash + 0.02f * pulse, bands = n(4, 3))
-    vortex(sim, front = false)
-    bolts(sim, front = false)
-}
-
-// =====================================================================================================
-// VENTO
-// =====================================================================================================
-
-/** Fitas de vento em hélice em volta do corpo. */
-private fun AuraPen.ribbons(sim: AuraSim, front: Boolean) {
-    val nR = n(4, 3)
-    val steps = n(30, 20)
-    val outline = c(AuraPalette.OUTLINE)
-    val light = c(AuraPalette.LIGHT)
-    val hot = c(AuraPalette.HOT)
-    for (j in 0 until nR) {
-        var lx = 0f
-        var ly = 0f
-        var lz = 0f
-        for (s in 0..steps) {
-            val f = s.toFloat() / steps
-            val th = TAU * (j.toFloat() / nR) + t * 1.5f + f * TAU * 1.15f
-            val rad = B * (0.50f + 0.10f * sin(f * PI.toFloat())) + sin(t * 2f + j) * B * 0.02f
-            val x = rad * cos(th)
-            val y = B * (0.02f + 1.0f * f) * vs
-            val z = sin(th)
-            if (s > 0 && ((z + lz) > 0f) == front) {
-                val env = sin(f * PI.toFloat())
-                val a = 0.95f * env
-                val th2 = if (env > 0.55f) 2 else 1
-                line(lx, ly, x, y, th2 + 2, outline, 0.55f * a)
-                line(lx, ly, x, y, th2, if (f > 0.5f) hot else light, a)
+    val baseY = oy - 0.012f * B
+    val hMax = 1.1f * B * sy
+    val topY = baseY - hMax
+    glow(ox, baseY, 0.62f * B * sx, 0.1f * B * sy, p(AuraPalette.MAIN, 0.34f))
+    val b0 = if (dragon) vgrad(topY, baseY, p(AuraPalette.SHADE, 0f), p(AuraPalette.SHADE, 0.6f), p(AuraPalette.OUTLINE, 0.97f))
+    else vgrad(topY, baseY, p(AuraPalette.MAIN, 0f), p(AuraPalette.MAIN, 0.42f), p(AuraPalette.SHADE, 0.72f))
+    val b1 = if (dragon) vgrad(topY, baseY, p(AuraPalette.MAIN, 0f), p(AuraPalette.MAIN, 0.3f), p(AuraPalette.MAIN, 0.5f))
+    else vgrad(topY, baseY, p(AuraPalette.LIGHT, 0f), p(AuraPalette.LIGHT, 0.4f), p(AuraPalette.LIGHT, 0.62f))
+    val b2 = if (dragon) vgrad(topY, baseY, s(AuraPalette.LIGHT, 0f), s(AuraPalette.LIGHT, 0.3f), s(AuraPalette.HOT, 0.6f))
+    else vgrad(topY, baseY, p(AuraPalette.HOT, 0f), p(AuraPalette.HOT, 0.42f), p(AuraPalette.HOT, 0.72f))
+    val edge = if (dragon) vgrad(topY, baseY, s(AuraPalette.LIGHT, 0f), s(AuraPalette.LIGHT, 0.5f), s(AuraPalette.LIGHT, 0.85f)) else null
+    for (layer in 0 until 3) {
+        val ls = if (layer == 0) 1f else if (layer == 1) 0.7f else 0.4f
+        val hs = if (layer == 0) 1f else if (layer == 1) 0.82f else 0.58f
+        for (i in 0 until n) {
+            val xn = (i + 0.5f) / n * 2f - 1f
+            val prof = 1f - 0.5f * xn * xn
+            val hb = (0.45f + 0.55f * hash(i * 7 + 3)) * prof
+            val flick = 0.88f + 0.12f * sin(t * (3.1f + hash(i) * 2.3f) + i * 1.9f)
+            val hh = B * sy * (0.34f + 0.56f * hb) * flick * (1f + 0.25f * pulse) * hs * (if (dragon) 0.98f else 0.9f)
+            val wd = B * sx * (if (dragon) 0.098f else 0.086f) * (0.8f + 0.4f * hash(i * 5)) * ls
+            val sway = sin(t * (2f + hash(i * 3) * 1.5f) + i * 2.4f) * wd * (if (dragon) 2.7f else 2.0f)
+            val curl = if (dragon) (if (i % 2 == 0) 1f else -1f) * wd * 0.95f * (0.6f + 0.4f * sin(t * 1.3f + i)) else 0f
+            val cx = ox + xn * (if (dragon) 0.64f else 0.5f) * B * sx
+            tongue(path, cx, baseY - (0.02f + 0.03f * hash(i * 11)) * B * (1f - abs(xn)), wd, hh, sway, curl)
+            when (layer) {
+                0 -> { fillBrush(path, b0); if (edge != null) strokeBrush(path, edge, hair * 1.4f, plus = true) }
+                1 -> fillBrush(path, b1, plus = true)
+                else -> fillBrush(path, b2, plus = true)
             }
-            lx = x; ly = y; lz = z
+            if (layer == 0 && i % 2 == 0) { // língua menor ao lado (cria a labareda de dois lobos)
+                val sgn = if (xn < 0f) -1f else 1f
+                tongue(path, cx + sgn * wd * 1.9f, baseY, wd * 0.62f, hh * 0.55f, -sgn * wd * 1.1f + sway * 0.6f, -curl * 0.5f)
+                fillBrush(path, b0)
+                if (edge != null) strokeBrush(path, edge, hair * 1.2f, plus = true)
+            }
         }
     }
 }
 
-/** Rajadas horizontais (traços finos) cruzando o quadro. */
-private fun AuraPen.gusts(sim: AuraSim, front: Boolean) {
-    val count = n(6, 3)
-    val hot = c(AuraPalette.HOT)
-    val light = c(AuraPalette.LIGHT)
-    for (k in 0 until count) {
-        if ((k % 2 == 0) == front) continue
-        val sp = 0.9f + 0.9f * hash(k + 70)
-        val u = (t * sp * 0.35f + hash(k * 3 + 1)).let { it - floor(it) }
-        val x = (-1.3f + 2.6f * u) * B
-        val y = B * (0.10f + 0.85f * hash(k * 9 + 4)) + sin(t * 3f + k) * 1.5f
-        val len = (B * (0.14f + 0.12f * hash(k + 2))).roundToInt()
-        val env = sin(u * PI.toFloat())
-        line(x - len, y, x, y, 1, light, 0.8f * env)
-        line(x - len / 3, y, x, y, 1, hot, env)
-    }
-}
-
-private fun AuraPen.ventoBack(sim: AuraSim) {
-    bloom(0, cx(0.45f * vs), B * 0.58f, B * 0.72f * vs, 0.035f + 0.03f * sim.pulse, bands = n(4, 3))
-    ribbons(sim, front = false)
-    gusts(sim, front = false)
-}
-
-// =====================================================================================================
-// COSMICO
-// =====================================================================================================
-
-private val CONST_A = floatArrayOf(-0.78f, 0.62f, -0.55f, 0.95f, -0.36f, 0.78f, -0.20f, 1.12f, -0.62f, 0.38f, -0.88f, 0.22f)
-private val CONST_B = floatArrayOf(0.80f, 0.42f, 0.56f, 0.80f, 0.34f, 0.60f, 0.62f, 1.10f, 0.92f, 0.78f)
-
-private fun AuraPen.constellation(pts: FloatArray, seedOff: Int, a: Float) {
-    val light = c(AuraPalette.LIGHT, 0.1f * seedOff)
-    val hot = c(AuraPalette.HOT, 0.1f * seedOff)
-    val n = pts.size / 2
-    val dx = sin(t * 0.12f + seedOff) * B * 0.03f
-    var lx = 0f
-    var ly = 0f
+private fun AuraPen.lowFlames(sim: AuraSim, dragon: Boolean) {
+    val n = n(4, 2)
+    val baseY = oy + 0.012f * B
+    val hMax = 0.24f * B * sy
+    val b0 = if (dragon) vgrad(baseY - hMax, baseY, p(AuraPalette.SHADE, 0f), p(AuraPalette.SHADE, 0.5f), p(AuraPalette.OUTLINE, 0.8f))
+    else vgrad(baseY - hMax, baseY, p(AuraPalette.MAIN, 0f), p(AuraPalette.MAIN, 0.4f), p(AuraPalette.MAIN, 0.7f))
+    val edge = vgrad(baseY - hMax, baseY, s(AuraPalette.LIGHT, 0f), s(AuraPalette.LIGHT, 0.5f), s(AuraPalette.HOT, 0.8f))
     for (i in 0 until n) {
-        val x = pts[i * 2] * B + dx
-        val y = pts[i * 2 + 1] * B * min(1f, vs + 0.1f)
-        if (i > 0) { // linha pontilhada
-            val steps = (max(abs(x - lx), abs(y - ly))).toInt()
-            var k = 0
-            while (k <= steps) {
-                val f = if (steps == 0) 0f else k.toFloat() / steps
-                cell((lx + (x - lx) * f).roundToInt(), (ly + (y - ly) * f).roundToInt(), light, 0.55f * a)
-                k += 3
+        val side = if (i % 2 == 0) -1f else 1f
+        val xn = side * (0.5f + 0.1f * (i / 2) + 0.05f * hash(i * 5))
+        val hh = B * sy * (0.1f + 0.12f * hash(i * 17 + 2)) * (0.85f + 0.15f * sin(t * 3.7f + i * 2.1f))
+        val wd = B * sx * 0.036f * (0.8f + 0.4f * hash(i * 3))
+        val sway = sin(t * 2.6f + i * 1.7f) * wd * 2f
+        tongue(path, ox + xn * B * sx, baseY, wd, hh, sway, if (dragon) wd * (if (i % 2 == 0) 0.7f else -0.7f) else 0f)
+        fillBrush(path, b0)
+        strokeBrush(path, edge, hair * 1.2f, plus = true)
+    }
+}
+
+/** Névoa baixa em volta dos pés (passa na frente). [k] = força, [dark] 0..1 = quanto é sombria. */
+private fun AuraPen.mist(k: Float, dark: Float) {
+    val c = n(3, 2)
+    for (i in 0 until c) {
+        val cx = ox + sin(t * 0.35f + i * 2.1f) * 0.34f * B * sx
+        val cy = oy - 0.005f * B + i * 0.01f * B
+        if (dark > 0.4f) glow(cx, cy, 0.46f * B * sx, 0.07f * B * sy, p(AuraPalette.SHADE, k * dark), plus = false)
+        glow(cx, cy, 0.44f * B * sx, 0.06f * B * sy, s(AuraPalette.LIGHT, k * 0.35f))
+    }
+}
+
+/** Cristais de gelo subindo do chão atrás do corpo. */
+private fun AuraPen.crystals(sim: AuraSim) {
+    val n = n(7, 5)
+    val pulse = min(1f, sim.pulse)
+    val y0 = oy - 0.01f * B
+    glow(ox, y0, 0.6f * B * sx, 0.1f * B * sy, s(AuraPalette.LIGHT, 0.26f))
+    val pa = path
+    for (i in 0 until n) {
+        val xn = (i + 0.5f) / n * 2f - 1f
+        val grow = 0.94f + 0.06f * sin(t * 1.1f + i * 1.7f) + 0.2f * pulse
+        val hh = B * sy * (0.34f + 0.52f * hash(i * 7 + 1)) * (1f - 0.3f * abs(xn)) * grow
+        val wd = B * sx * (0.045f + 0.035f * hash(i * 3 + 5))
+        val lean = xn * 0.07f * B * sx + (hash(i * 13) - 0.5f) * 0.05f * B * sx
+        val cx = ox + xn * 0.52f * B * sx
+        val by = y0 - 0.02f * B * hash(i * 9)
+        // contorno
+        pa.reset()
+        pa.moveTo(cx - wd, by)
+        pa.lineTo(cx - wd * 0.85f + lean * 0.4f, by - hh * 0.62f)
+        pa.lineTo(cx + lean, by - hh)
+        pa.lineTo(cx + wd * 0.85f + lean * 0.4f, by - hh * 0.62f)
+        pa.lineTo(cx + wd, by)
+        pa.close()
+        fill(pa, p(AuraPalette.SHADE, 0.92f))
+        // faceta clara (esquerda)
+        path2.reset()
+        path2.moveTo(cx - wd, by)
+        path2.lineTo(cx - wd * 0.85f + lean * 0.4f, by - hh * 0.62f)
+        path2.lineTo(cx + lean, by - hh)
+        path2.lineTo(cx + lean * 0.35f, by - hh * 0.5f)
+        path2.lineTo(cx - wd * 0.1f, by)
+        path2.close()
+        fill(path2, p(AuraPalette.LIGHT, 0.85f))
+        stroke(pa, p(AuraPalette.OUTLINE, 0.85f), hair * 1.1f)
+        // fio de luz na aresta
+        path2.reset()
+        path2.moveTo(cx - wd * 0.85f + lean * 0.4f, by - hh * 0.62f); path2.lineTo(cx + lean, by - hh)
+        stroke(path2, s(AuraPalette.HOT, 0.85f), hair * 1.1f, plus = true)
+        val tw = sin(t * 2.4f + i * 2.9f)
+        if (tw > 0.55f) sparkle(cx + lean, by - hh, B * 0.035f * (tw - 0.3f) * 1.6f, s(AuraPalette.HOT, 0.9f))
+    }
+}
+
+/** Feixes de luz saindo do peito (God rays). */
+private fun AuraPen.rays(sim: AuraSim) {
+    val n = n(13, 8)
+    val cx = ox
+    val cy = Y(0.52f)
+    val pulse = min(1f, sim.pulse)
+    val rmax = 1.1f * B * min(sx, sy)
+    val c = s(AuraPalette.LIGHT, 0.5f + 0.2f * pulse)
+    val br = Brush.radialGradient(
+        0f to c.copy(alpha = c.alpha * 0.9f), 0.5f to c.copy(alpha = c.alpha * 0.45f), 1f to c.copy(alpha = 0f),
+        center = Offset(cx, cy), radius = rmax,
+    )
+    val cs = s(AuraPalette.LIGHT, 0.26f + 0.1f * pulse)
+    val brSoft = Brush.radialGradient(
+        0f to cs.copy(alpha = cs.alpha * 0.9f), 0.5f to cs.copy(alpha = cs.alpha * 0.4f), 1f to cs.copy(alpha = 0f),
+        center = Offset(cx, cy), radius = rmax,
+    )
+    val rot = t * 0.06f
+    for (i in 0 until n) {
+        val th = TAU * (i.toFloat() / n) + rot + 0.1f * sin(t * 0.7f + i)
+        // mais fortes para cima e para os lados
+        val up = 0.5f + 0.5f * (-sin(th))
+        val len = rmax * (0.55f + 0.45f * hash(i * 5 + 1)) * (0.75f + 0.25f * up) * (0.92f + 0.08f * sin(t * 1.9f + i * 2f))
+        val hw = (0.034f + 0.03f * hash(i * 3)) * (if (i % 2 == 0) 1f else 0.6f)
+        for (pass in 0 until 2) {
+            val hwp = if (pass == 0) hw * 2.4f else hw * 0.8f
+            path.reset()
+            path.moveTo(cx, cy)
+            path.lineTo(cx + len * cos(th - hwp), cy + len * sin(th - hwp) * (sy / sx).coerceAtMost(1f))
+            path.lineTo(cx + len * cos(th + hwp), cy + len * sin(th + hwp) * (sy / sx).coerceAtMost(1f))
+            path.close()
+            fillBrush(path, if (pass == 0) brSoft else br, plus = true)
+        }
+    }
+    // anel-halo fino
+    ringPx(path, cx, cy, 0.46f * B * sx, 0.46f * B * sy)
+    stroke(path, s(AuraPalette.HOT, 0.28f), hair * 1.5f, plus = true)
+}
+
+/** Fumaça sombria subindo + anel de vórtice. */
+private fun AuraPen.smoke(sim: AuraSim) {
+    val n = n(11, 7)
+    for (i in 0 until n) {
+        val u0 = t * 0.16f + i.toFloat() / n + hash(i) * 0.3f
+        val u = u0 - floor(u0)
+        val side = if (i % 2 == 0) 1f else -1f
+        val x = side * (0.12f + 0.32f * hash(i * 3 + 1)) * sin(u * 2.2f + i) * 1.4f + side * 0.05f
+        val y = 0.04f + u * 1.0f
+        val r = (0.1f + 0.14f * u + 0.04f * hash(i * 7)) * B
+        val a = sin(u * 3.1416f)
+        val px = X(x); val py = Y(y)
+        glow(px, py, r * sx, r * sy, p(AuraPalette.OUTLINE, 0.5f * a), plus = false)
+        glow(px - r * 0.12f, py - r * 0.1f, r * 0.7f * sx, r * 0.7f * sy, p(AuraPalette.MAIN, 0.14f * a))
+    }
+    val cy = Y(0.52f)
+    val pa = path
+    for (k in 0 until 2) {
+        pa.reset()
+        val rot = t * (0.22f + 0.1f * k) * (if (k == 0) 1f else -1f)
+        val rx = (0.62f - 0.12f * k) * B * sx
+        val ry = (0.17f - 0.03f * k) * B * sy
+        for (d in 0 until 7) {
+            val th0 = TAU * (rot + d / 7f)
+            for (q in 0..6) {
+                val th = th0 + 0.55f * q / 6f
+                val x = ox + rx * cos(th); val y = cy + ry * sin(th)
+                if (q == 0) pa.moveTo(x, y) else pa.lineTo(x, y)
             }
         }
-        val tw = 0.5f + 0.5f * sin(t * 2.6f + i * 1.9f + seedOff)
-        sparkle(x.roundToInt(), y.roundToInt(), if (tw > 0.6f) 2 else 1, light, hot, a * (0.6f + 0.4f * tw))
-        lx = x; ly = y
+        stroke(pa, p(AuraPalette.LIGHT, 0.5f), hair * 1.6f, plus = true)
     }
 }
 
-private fun AuraPen.cosmicoBack(sim: AuraSim) {
-    val pulse = min(1f, sim.pulse)
-    // nebulosa em duas cores
-    bloom(0, cx(0.45f * vs), B * 0.70f, B * 0.85f * vs, 0.045f + 0.03f * pulse, bands = n(4, 3))
-    fillEllipse(cx(-0.32f), cx(0.62f * vs), B * 0.34f, B * 0.28f, c(AuraPalette.LIGHT, 0.30f), 0.060f, BlendMode.Plus)
-    fillEllipse(cx(0.34f), cx(0.28f * vs), B * 0.30f, B * 0.30f, c(AuraPalette.MAIN, 0.62f), 0.070f, BlendMode.Plus)
-    // roda arcana vertical atrás do corpo
-    val wr = B * 0.64f
-    val wy = cx(0.50f * vs)
-    val outline = c(AuraPalette.OUTLINE)
-    val light = c(AuraPalette.LIGHT)
-    val hot = c(AuraPalette.HOT)
-    val mainC = c(AuraPalette.MAIN)
-    val rot = t * 0.035f
-    ring(0, wy, wr, wr, 40, 0.70f, rot, 3, outline, 0.7f)
-    ring(0, wy, wr, wr, 40, 0.70f, rot, 1, mainC, 0.95f)
-    ring(0, wy, wr * 0.82f, wr * 0.82f, 0, 1f, 0f, 1, light, 0.55f)
-    ring(0, wy, wr * 0.60f, wr * 0.60f, 18, 0.55f, -rot * 1.6f, 1, light, 0.8f)
-    val glyphs = n(10, 7)
-    for (i in 0 until glyphs) {
-        val th = TAU * (i.toFloat() / glyphs - rot * 1.3f)
-        val gx = (wr * 0.91f * cos(th)).roundToInt()
-        val gy = wy + (wr * 0.91f * sin(th)).roundToInt()
-        glyph(gx, gy, i * 5 + 3, hot, 0.8f)
+/** Fitas de vento em espiral em volta do corpo: metade de trás na traseira, metade da frente na frontal. */
+private fun AuraPen.ribbons(sim: AuraSim, front: Boolean) {
+    val arms = n(3, 2)
+    val segs = 26
+    for (arm in 0 until arms) {
+        val th0 = TAU * arm / arms + t * (0.9f + 0.15f * arm)
+        var px = 0f; var py = 0f; var pz = 0f
+        for (k in 0..segs) {
+            val f = k.toFloat() / segs
+            val th = th0 + f * 9.2f
+            val rad = (0.38f + 0.2f * sin(f * 3.14f) + 0.04f * sin(t * 1.7f + arm)) * B * sx
+            val x = ox + rad * cos(th)
+            val z = sin(th)
+            val y = oy - (0.02f + f * 1.0f * sy) * B + z * 0.03f * B
+            if (k > 0) {
+                val zz = (z + pz) * 0.5f
+                if ((zz < 0f) == front) {
+                    val taper = sin(f * 3.1416f).coerceAtLeast(0.05f)
+                    val a = taper * (0.55f + 0.35f * (if (front) -zz else zz)) * (0.8f + 0.2f * sim.intensity)
+                    val wdt = hair * (1f + 4.5f * taper) * (0.7f + 0.3f * abs(zz))
+                    line(px, py, x, y, s(AuraPalette.LIGHT, a * 0.35f), wdt * 2.6f, plus = true)
+                    line(px, py, x, y, s(AuraPalette.HOT, a), wdt * 0.8f, plus = true)
+                }
+            }
+            px = x; py = y; pz = z
+        }
     }
-    starPoly(0, wy, wr * 0.58f, wr * 0.58f, 7, 3, -rot * 2f, 1, light, 0.7f)
-    constellation(CONST_A, 0, 0.9f)
-    if (!compact) constellation(CONST_B, 3, 0.9f)
 }
 
-// =====================================================================================================
-// Partículas (todas as camadas)
-// =====================================================================================================
+/** Plasma do trovão: halo elétrico vibrante em volta do corpo. */
+private fun AuraPen.plasma(sim: AuraSim) {
+    val cy = Y(0.5f)
+    val j = 0.9f + 0.1f * sin(t * 53f)
+    ringPx(path, ox, cy, 0.52f * B * sx * j, 0.62f * B * sy * j)
+    stroke(path, s(AuraPalette.LIGHT, 0.2f + 0.2f * sim.flash), hair * 6f, plus = true)
+    stroke(path, s(AuraPalette.HOT, 0.3f + 0.3f * sim.flash), hair * 1.2f, plus = true)
+}
+
+/** Nebulosa + órbita (metade de trás). */
+private fun AuraPen.nebula(sim: AuraSim) {
+    val cy = Y(0.5f)
+    for (k in 0 until 3) {
+        val th = t * 0.18f + k * 2.1f
+        val cx = ox + cos(th) * 0.22f * B * sx
+        val cyy = cy + sin(th) * 0.2f * B * sy
+        val c = when (k) { 0 -> p(AuraPalette.MAIN, 0.24f); 1 -> p(AuraPalette.LIGHT, 0.16f, 0.33f); else -> p(AuraPalette.SHADE, 0.3f, 0.66f) }
+        glow(cx, cyy, 0.5f * B * sx, 0.55f * B * sy, c, plus = k != 2)
+    }
+    orbit(front = false)
+    // constelação: estrelas ligadas por fios acima da cabeça
+    path.reset()
+    var first = true
+    for (k in 0 until n(6, 4)) {
+        val x = X((hash(k * 5 + 1) - 0.5f) * 1.4f)
+        val y = Y(0.9f + 0.4f * hash(k * 5 + 2))
+        if (first) { path.moveTo(x, y); first = false } else path.lineTo(x, y)
+    }
+    stroke(path, s(AuraPalette.LIGHT, 0.2f), hair * 0.9f, plus = true)
+    for (k in 0 until n(6, 4)) {
+        val x = X((hash(k * 5 + 1) - 0.5f) * 1.4f)
+        val y = Y(0.9f + 0.4f * hash(k * 5 + 2))
+        val tw = 0.5f + 0.5f * sin(t * 3f + k * 1.9f)
+        sparkle(x, y, B * (0.02f + 0.02f * tw), s(AuraPalette.HOT, 0.5f + 0.5f * tw))
+    }
+}
+
+private fun AuraPen.orbitPoint(th: Float, out: FloatArray) {
+    out[0] = ox + 0.8f * B * sx * cos(th)
+    out[1] = Y(0.42f) - 0.2f * B * sy * sin(th) // z>0 (sin>0) = parte de trás = mais alta na tela
+}
+
+private val orbTmp = FloatArray(2)
+
+private fun AuraPen.orbit(front: Boolean) {
+    path.reset()
+    var pen = false
+    val steps = 40
+    for (i in 0..steps) {
+        val th = TAU * i / steps
+        val z = sin(th)
+        if ((z < 0f) != front) { pen = false; continue }
+        orbitPoint(th, orbTmp)
+        if (!pen) { path.moveTo(orbTmp[0], orbTmp[1]); pen = true } else path.lineTo(orbTmp[0], orbTmp[1])
+    }
+    stroke(path, s(AuraPalette.LIGHT, if (front) 0.5f else 0.28f), hair * (if (front) 1.4f else 1f), plus = true)
+    val th = t * 0.7f
+    if ((sin(th) < 0f) == front) {
+        orbitPoint(th, orbTmp)
+        dot(orbTmp[0], orbTmp[1], B * 0.018f * (if (front) 1.2f else 0.8f), s(AuraPalette.LIGHT, 0.6f), s(AuraPalette.HOT, 0.95f))
+    }
+}
+
+private fun AuraPen.orbitFront() = orbit(front = true)
+
+// ----------------------------------------------------------------------------------------------------- arcos
+
+/** Arcos elétricos ramificados que se refazem a cada ~0.1-0.2 s. Slots pares atrás, ímpares na frente. */
+private fun AuraPen.arcs(sim: AuraSim, front: Boolean) {
+    val ns = AuraArcs.slots(tipo, compact)
+    val pulseBoost = 1f + 0.4f * min(1f, sim.pulse)
+    for (slot in 0 until ns) {
+        if ((slot % 2 == 1) != front) continue
+        var a = AuraArcs.alpha(tipo, slot, t)
+        var st = AuraArcs.step(slot, t)
+        if (reduced) { a = if (slot < 2) 0.8f else 0f; st = slot * 5 + 2 }
+        if (a < 0.04f) continue
+        a = min(1f, a * pulseBoost)
+        AuraArcs.build(tipo, slot, st, trunk, branch)
+        val wdt = max(hair * 1.1f, B * 0.0065f) * (if (tipo == AuraTipo.TROVAO) 1.15f else if (tipo == AuraTipo.DRACONICA) 1.35f else 1f)
+        val pa = path
+        pa.reset()
+        for (k in 0 until AuraArcs.TRUNK_PTS) {
+            val x = X(trunk[k * 2]); val y = Y(trunk[k * 2 + 1])
+            if (k == 0) pa.moveTo(x, y) else pa.lineTo(x, y)
+        }
+        val path2b = path2
+        path2b.reset()
+        for (b in 0 until AuraArcs.BRANCHES) {
+            val o = b * AuraArcs.BRANCH_PTS * 2
+            for (q in 0 until AuraArcs.BRANCH_PTS) {
+                val x = X(branch[o + q * 2]); val y = Y(branch[o + q * 2 + 1])
+                if (q == 0) path2b.moveTo(x, y) else path2b.lineTo(x, y)
+            }
+        }
+        stroke(pa, s(AuraPalette.MAIN, 0.22f * a), wdt * 7f, plus = true)
+        stroke(path2b, s(AuraPalette.MAIN, 0.18f * a), wdt * 4.5f, plus = true)
+        stroke(pa, s(AuraPalette.LIGHT, 0.6f * a), wdt * 2.6f, plus = true)
+        stroke(path2b, s(AuraPalette.LIGHT, 0.5f * a), wdt * 1.6f, plus = true)
+        stroke(pa, s(AuraPalette.HOT, 1f * a), wdt * 1.1f)
+        stroke(path2b, s(AuraPalette.HOT, 0.85f * a), wdt * 0.7f)
+        // clarão no ponto de impacto (fim do tronco)
+        val ex = X(trunk[(AuraArcs.TRUNK_PTS - 1) * 2]); val ey = Y(trunk[(AuraArcs.TRUNK_PTS - 1) * 2 + 1])
+        glow(ex, ey, B * 0.05f, B * 0.05f, s(AuraPalette.HOT, 0.6f * a))
+    }
+}
+
+/** Descargas fortes do simulador (tronco + ramos), que também disparam o clarão do rim. */
+private fun AuraPen.bolts(sim: AuraSim, front: Boolean) {
+    if (!(tipo == AuraTipo.TROVAO || tipo == AuraTipo.TREVAS || tipo == AuraTipo.DRACONICA)) return
+    for (b in 0 until AURA_MAX_BOLTS) {
+        val life = sim.boltLife[b]
+        if (life <= 0f) continue
+        if ((sim.boltZ[b] > 0f) != front) continue
+        val fade = (life / max(sim.boltMax[b], 1e-3f)).coerceIn(0f, 1f)
+        val a = (0.35f + 0.65f * fade) * (if (life > 1e8f) 1f else 1f)
+        val base = b * AURA_BOLT_SEGMENTS
+        val cnt = sim.boltN[b]
+        path.reset(); path2.reset()
+        for (k in 0 until cnt) {
+            val i = (base + k) * 4
+            val tgt = if (sim.boltLvl[base + k] == 0) path else path2
+            tgt.moveTo(X(sim.boltSeg[i]), Y(sim.boltSeg[i + 1]))
+            tgt.lineTo(X(sim.boltSeg[i + 2]), Y(sim.boltSeg[i + 3]))
+        }
+        val wdt = max(hair * 1.3f, B * 0.008f)
+        stroke(path, s(AuraPalette.MAIN, 0.25f * a), wdt * 7f, plus = true)
+        stroke(path2, s(AuraPalette.MAIN, 0.2f * a), wdt * 4f, plus = true)
+        stroke(path, s(AuraPalette.LIGHT, 0.7f * a), wdt * 2.8f, plus = true)
+        stroke(path2, s(AuraPalette.LIGHT, 0.55f * a), wdt * 1.6f, plus = true)
+        stroke(path, s(AuraPalette.HOT, a), wdt * 1.2f)
+        stroke(path2, s(AuraPalette.HOT, 0.8f * a), wdt * 0.8f)
+    }
+}
+
+// ----------------------------------------------------------------------------------------------------- partículas
 
 private fun AuraPen.particles(sim: AuraSim, front: Boolean) {
     val pool = sim.pool
-    val tipo = sim.tipo
     for (i in 0 until pool.capacity) {
         if (!pool.alive[i]) continue
-        if ((pool.z[i] > 0f) != front) continue
-        val env = sim.envelope(i)
-        if (env < 0.04f) continue
-        val x = (pool.x[i] * B).roundToInt()
-        val y = (pool.y[i] * B).roundToInt()
-        val ph = pool.seed[i]
-        val lf = sim.lifeFrac(i)
+        val z = pool.z[i]
+        if ((z > 0f) != front) continue
+        // profundidade: as de trás são menores, mais fracas e andam mais devagar; as da frente, maiores e nítidas
+        val dk = 0.72f + 0.34f * (z + 1f)
+        val px = X(pool.x[i] * (1f + 0.1f * z))
+        val py = Y(pool.y[i])
+        val env = sim.envelope(i) * fadeAt(px, py) * (if (front) 1f else 0.82f)
+        if (env < 0.03f) continue
+        val u = B * 0.0125f * dk
+        val life = sim.lifeFrac(i)
+        val sd = pool.seed[i]
+        val big = pool.size[i] > 0.5f
+        val kind = pool.kind[i]
         when (tipo) {
-            AuraTipo.FOGO -> {
-                val tone = when {
-                    lf < 0.25f -> AuraPalette.HOT
-                    lf < 0.55f -> AuraPalette.LIGHT
-                    lf < 0.8f -> AuraPalette.MAIN
-                    else -> AuraPalette.SHADE
-                }
-                val big = pool.size[i] > 0.5f
-                val n1 = if (big) 2 else 1
-                rect(x - 1, y - 1, n1 + 2, n1 + 2, c(AuraPalette.OUTLINE), 0.45f * env)
-                rect(x, y, n1, n1, c(tone, ph), env)
-            }
-            AuraTipo.TROVAO -> {
-                val flick = if (((t * 30f).toInt() + i) % 3 == 0) 0.5f else 1f
-                cell(x, y, c(AuraPalette.HOT), env * flick)
-                if (pool.size[i] > 0.5f) {
-                    cell(x + 1, y, c(AuraPalette.LIGHT), env * flick); cell(x - 1, y, c(AuraPalette.LIGHT), env * flick)
-                    cell(x, y + 1, c(AuraPalette.LIGHT), env * flick); cell(x, y - 1, c(AuraPalette.LIGHT), env * flick)
-                }
-            }
-            AuraTipo.GELO -> if (pool.kind[i] == 0) {
-                val big = pool.size[i] > 0.5f
-                val shadeC = c(AuraPalette.OUTLINE)
-                if (big) {
-                    for (d in 1..2) { cell(x + d, y - 1, shadeC, 0.4f * env); }
-                    sparkle(x, y, 2, c(AuraPalette.LIGHT), c(AuraPalette.HOT), env)
-                    cell(x - 1, y - 1, c(AuraPalette.MAIN), env); cell(x + 1, y - 1, c(AuraPalette.MAIN), env)
-                    cell(x - 1, y + 1, c(AuraPalette.MAIN), env); cell(x + 1, y + 1, c(AuraPalette.MAIN), env)
-                } else {
-                    cell(x + 1, y - 1, shadeC, 0.4f * env)
-                    sparkle(x, y, 1, c(AuraPalette.LIGHT), c(AuraPalette.HOT), env)
-                }
+            AuraTipo.FOGO -> ember(px, py, u * (1.1f + (if (big) 0.9f else 0f)), life, env, dragon = false, cyan = false, sd = sd)
+            AuraTipo.DRACONICA -> if (kind == 0) ember(px, py, u * (1.1f + (if (big) 0.9f else 0f)), life, env, dragon = true, cyan = big, sd = sd)
+            else if (!big) streak(px, py, pool.vx[i], pool.vy[i], u, env, 0.05f) else shard(px, py, u * 1.7f, t * 2f + sd * 6f, env, cyanEdge = true)
+            AuraTipo.TROVAO -> streak(px, py, pool.vx[i], pool.vy[i], u * (if (big) 1.3f else 1f), env, 0.07f)
+            AuraTipo.GELO -> if (kind == 0) shard(px, py, u * (1.5f + pool.size[i] * 0.9f), t * 1.4f + sd * 6f, env, cyanEdge = false)
+            else dot(px, py, u * 0.9f, s(AuraPalette.LIGHT, 0.5f * env), s(AuraPalette.HOT, 0.9f * env))
+            AuraTipo.LUZ -> if (kind == 0) sparkle(px, py, u * (2.4f + 1.6f * pool.size[i]), s(AuraPalette.HOT, 0.85f * env), thin = 0.1f)
+            else { dot(px, py, u * 0.9f, s(AuraPalette.LIGHT, 0.5f * env), s(AuraPalette.HOT, 0.9f * env)); if (big) sparkle(px, py, u * 2.4f, s(AuraPalette.HOT, 0.8f * env)) }
+            AuraTipo.TREVAS -> if (kind == 0) {
+                val r = u * (4f + 4f * life)
+                glow(px, py, r, r, p(AuraPalette.OUTLINE, 0.5f * env), plus = false)
+                glow(px, py, r * 0.55f, r * 0.55f, p(AuraPalette.LIGHT, 0.12f * env))
+            } else dot(px, py, u * 0.9f, p(AuraPalette.LIGHT, 0.5f * env), s(AuraPalette.HOT, 0.8f * env))
+            AuraTipo.VENTO -> leaf(px, py, u * (2f + (if (big) 1.2f else 0f)), pool.a[i] + 1.57f, env)
+            AuraTipo.COSMICO -> if (kind == 0) {
+                val tw = 0.5f + 0.5f * sin(t * 3.4f + sd * 20f)
+                sparkle(px, py, u * (1.6f + 2.2f * pool.size[i]) * (0.7f + 0.5f * tw), s(AuraPalette.HOT, (0.5f + 0.5f * tw) * env, sd))
+                glow(px, py, u * 3f, u * 3f, s(AuraPalette.LIGHT, 0.2f * env, sd))
             } else {
-                val tw = 0.5f + 0.5f * sin(pool.age[i] * 9f + ph * TAU)
-                cell(x, y, c(AuraPalette.HOT), env * tw)
-            }
-            AuraTipo.LUZ -> if (pool.kind[i] == 0) {
-                val ang = (-60f + 40f * sin(pool.age[i] * 1.2f + ph * TAU)) * PI.toFloat() / 180f
-                val len = 7f + 3f * pool.size[i]
-                val tx = x + cos(ang) * len
-                val ty = y + sin(ang) * len
-                line(x.toFloat(), y.toFloat(), tx, ty, 4, c(AuraPalette.OUTLINE), 0.55f * env)
-                line(x.toFloat(), y.toFloat(), tx, ty, 2, c(AuraPalette.LIGHT), env)
-                line(x + (tx - x) * 0.5f, y + (ty - y) * 0.5f, tx, ty, 1, c(AuraPalette.HOT), env)
-            } else {
-                val tw = 0.5f + 0.5f * sin(pool.age[i] * 6f + ph * TAU)
-                sparkle(x, y, if (pool.size[i] > 0.5f && tw > 0.6f) 2 else 1, c(AuraPalette.LIGHT), c(AuraPalette.HOT), env * (0.4f + 0.6f * tw))
-            }
-            AuraTipo.TREVAS -> if (pool.kind[i] == 0) {
-                val r = 2 + (pool.size[i] * 2.4f).toInt() + (lf * 3f).toInt()
-                blob(x, y, r, 0.8f * env)
-            } else {
-                val flick = if (((t * 20f).toInt() + i) % 4 == 0) 0.5f else 1f
-                cell(x, y, c(AuraPalette.OUTLINE), 0.6f * env)
-                cell(x, y + 1, c(AuraPalette.HOT), env * flick)
-                if (pool.size[i] > 0.5f) cell(x + 1, y + 1, c(AuraPalette.LIGHT), env * flick)
-            }
-            AuraTipo.VENTO -> {
-                val v = ((pool.age[i] * 5f + ph * 4f).toInt()) and 3
-                val body = c(AuraPalette.MAIN, ph)
-                val tip = c(AuraPalette.HOT, ph)
-                val ol = c(AuraPalette.OUTLINE, ph)
-                val thick = if (pool.size[i] > 0.5f) 2 else 1
-                when (v) {
-                    0 -> { rect(x - 2, y - 1, 5, thick + 2, ol, 0.5f * env); rect(x - 1, y, 3, thick, body, env); cell(x + 2, y, tip, env) }
-                    1 -> { for (d in -1..1) cell(x + d, y + d, if (d == 1) tip else body, env); cell(x, y + 1, body, env) }
-                    2 -> { rect(x - 1, y - 2, 3, 5, ol, 0.5f * env); rect(x, y - 1, thick, 3, body, env); cell(x, y + 1, tip, env) }
-                    else -> { for (d in -1..1) cell(x + d, y - d, if (d == -1) tip else body, env); cell(x, y - 1, body, env) }
+                val dx = pool.vx[i]; val dy = pool.vy[i]
+                val l = sqrt(dx * dx + dy * dy).coerceAtLeast(0.01f)
+                for (q in 0 until 4) {
+                    val f = q * 0.07f
+                    line(px - dx / l * f * B * 1f, py + dy / l * f * B * 1f, px - dx / l * (f + 0.07f) * B, py + dy / l * (f + 0.07f) * B,
+                        s(AuraPalette.HOT, env * (1f - q * 0.25f)), u * (1.4f - q * 0.3f), plus = true)
                 }
-            }
-            AuraTipo.COSMICO -> if (pool.kind[i] == 0) {
-                val tw = 0.5f + 0.5f * sin(t * 3f + ph * TAU * 2f)
-                val r = if (pool.size[i] > 0.7f && tw > 0.5f) 3 else if (tw > 0.55f) 2 else 1
-                sparkle(x, y, r, c(AuraPalette.LIGHT, ph), c(AuraPalette.HOT, ph), (0.45f + 0.55f * tw))
-            } else {
-                // estrela cadente: cabeça quente e rastro que se apaga
-                val vx = pool.vx[i]
-                val vy = pool.vy[i]
-                val l = sqrt(vx * vx + vy * vy).coerceAtLeast(0.01f)
-                val ux = vx / l
-                val uy = vy / l
-                for (k in 0 until 16) {
-                    val f = k / 16f
-                    val tx = x - ux * k * 1.6f
-                    val ty = y - uy * k * 1.6f
-                    cell(tx.roundToInt(), ty.roundToInt(), if (k < 4) c(AuraPalette.HOT) else c(AuraPalette.LIGHT, ph), env * (1f - f))
-                }
-                rect(x, y, 2, 2, c(AuraPalette.HOT), env)
             }
             AuraTipo.NENHUMA -> {}
         }
     }
 }
+
+private fun AuraPen.ember(px: Float, py: Float, r: Float, life: Float, env: Float, dragon: Boolean, cyan: Boolean, sd: Float) {
+    val flick = 0.75f + 0.25f * sin(t * 17f + sd * 30f)
+    if (dragon) {
+        if (cyan) dot(px, py, r * 1.2f, s(AuraPalette.MAIN, 0.7f * env * flick), s(AuraPalette.LIGHT, 0.95f * env))
+        else dot(px, py, r * 1.3f, p(AuraPalette.MAIN, 0.75f * env * flick), p(AuraPalette.LIGHT, 0.95f * env))
+    } else {
+        val tone = if (life < 0.35f) AuraPalette.HOT else if (life < 0.7f) AuraPalette.LIGHT else AuraPalette.MAIN
+        dot(px, py, r, p(AuraPalette.MAIN, 0.6f * env * flick), p(tone, 0.95f * env))
+    }
+}
+
+private fun AuraPen.streak(px: Float, py: Float, vx: Float, vy: Float, u: Float, env: Float, tail: Float) {
+    val l = sqrt(vx * vx + vy * vy).coerceAtLeast(0.05f)
+    val len = B * tail * (0.6f + l)
+    val ex = px - vx / l * len
+    val ey = py + vy / l * len
+    line(px, py, ex, ey, s(AuraPalette.LIGHT, 0.4f * env), u * 2.4f, plus = true)
+    line(px, py, ex, ey, s(AuraPalette.HOT, 0.95f * env), u * 0.9f, plus = true)
+}
+
+private fun AuraPen.shard(px: Float, py: Float, r: Float, ang: Float, env: Float, cyanEdge: Boolean) {
+    val pa = path
+    pa.reset()
+    val c = cos(ang); val sn = sin(ang)
+    // losango alongado girando
+    pa.moveTo(px + c * r * 1.5f, py + sn * r * 1.5f)
+    pa.lineTo(px - sn * r * 0.55f, py + c * r * 0.55f)
+    pa.lineTo(px - c * r, py - sn * r)
+    pa.lineTo(px + sn * r * 0.55f, py - c * r * 0.55f)
+    pa.close()
+    fill(pa, if (cyanEdge) p(AuraPalette.OUTLINE, 0.92f * env) else p(AuraPalette.LIGHT, 0.85f * env))
+    stroke(pa, if (cyanEdge) s(AuraPalette.LIGHT, 0.9f * env) else s(AuraPalette.HOT, 0.9f * env), hair, plus = cyanEdge)
+}
+
+private fun AuraPen.leaf(px: Float, py: Float, r: Float, ang: Float, env: Float) {
+    val pa = path
+    pa.reset()
+    val c = cos(ang); val sn = sin(ang)
+    pa.moveTo(px - c * r * 1.4f, py - sn * r * 1.4f)
+    pa.quadraticBezierTo(px - sn * r * 0.8f, py + c * r * 0.8f, px + c * r * 1.4f, py + sn * r * 1.4f)
+    pa.quadraticBezierTo(px + sn * r * 0.8f, py - c * r * 0.8f, px - c * r * 1.4f, py - sn * r * 1.4f)
+    pa.close()
+    fill(pa, p(AuraPalette.LIGHT, 0.85f * env))
+    stroke(pa, p(AuraPalette.OUTLINE, 0.7f * env), hair)
+    line(px - c * r * 1.4f, py - sn * r * 1.4f, px - c * r * 3.4f, py - sn * r * 3.4f, s(AuraPalette.HOT, 0.3f * env), hair * 1.2f, plus = true)
+}
+
+@Suppress("unused")
+private fun angleOf(dx: Float, dy: Float) = atan2(dy, dx)

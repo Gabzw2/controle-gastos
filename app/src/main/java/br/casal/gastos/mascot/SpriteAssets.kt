@@ -70,6 +70,27 @@ class AssetSpriteFiles(private val assets: AssetManager) : SpriteFiles {
     }
 }
 
+/** Arquivos do puppet (assets/mascotes/sprites/...): PNGs decodificados em RGBA, sem reescalar. */
+class AssetPuppetFiles(private val assets: AssetManager) : PuppetFiles {
+    override fun readText(path: String): String? = try {
+        assets.open(path).bufferedReader(Charsets.UTF_8).use { it.readText() }
+    } catch (e: Exception) {
+        null
+    }
+
+    override fun loadImage(path: String): ImageBitmap? {
+        val opts = BitmapFactory.Options().apply {
+            inScaled = false
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return try {
+            assets.open(path).use { BitmapFactory.decodeStream(it, null, opts) }?.asImageBitmap()
+        } catch (e: Throwable) {
+            null
+        }
+    }
+}
+
 /** True quando o usuário desligou as animações do sistema (ANIMATOR_DURATION_SCALE == 0). */
 fun isSystemAnimationOff(context: Context): Boolean = runCatching {
     Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f

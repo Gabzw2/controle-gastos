@@ -21,10 +21,10 @@ import kotlin.math.roundToInt
 /*
  * Cache em bitmap das 3 camadas da aura (Compose puro, sem android.*).
  *
- * O desenho direto da aura são 1.000 a 4.000 drawRect por quadro, todos em quadradinhos de pp px. Aqui cada camada
- * (chão, traseira, frontal) é desenhada UMA vez por passo da aura numa ImageBitmap em resolução de ARTE (1 texel = 1
- * quadradinho = pp px de tela) e vai para a tela com UM drawImage (FilterQuality.None, nitidez de pixel art). Entre dois
- * passos nada é redesenhado: a traseira/frontal só se deslocam com a elevação; o chão é refeito se a elevação mudou.
+ * O desenho direto da aura são centenas de Paths com gradiente por quadro. Aqui cada camada (chão, traseira, frontal) é
+ * desenhada UMA vez por passo da aura numa ImageBitmap em RESOLUÇÃO REDUZIDA (1 texel = ds px de tela; ds = 1 ou 2 conforme o
+ * tamanho do corpo) e vai para a tela com UM drawImage (bilinear). Entre dois passos nada é redesenhado: a
+ * traseira/frontal só se deslocam com a elevação; o chão é refeito se a elevação mudou. Não aloca por quadro.
  */
 
 /** Uma camada em cache: bitmap em resolução de arte + o que foi usado para desenhá-lo. */
@@ -54,7 +54,7 @@ class AuraRaster {
     private var lastFeetX = Float.NaN
     private var lastFeetY = Float.NaN
     private var lastBody = Float.NaN
-    private var lastPp = -1f
+    private var lastDs = -1
     private var lastW = -1f
     private var lastH = -1f
     private var lastGroundLift = Int.MIN_VALUE
@@ -64,29 +64,30 @@ class AuraRaster {
         private set
 
     /**
-     * Garante que as camadas de [fx] estejam em dia para o enquadramento dado ([feet], [bodyPx], [pp] inteiro, área
-     * [w] x [h]); redesenha só o que mudou. Devolve true se redesenhou algo.
+     * Garante que as camadas de [fx] estejam em dia para o enquadramento dado ([feet], [bodyPx], área [w] x [h]);
+     * redesenha só o que mudou. [pp] é só uma dica (a resolução do bitmap é escolhida por [downscale]). Devolve true se
+     * redesenhou algo.
      */
     fun prepare(fx: AuraFx, feet: Offset, bodyPx: Float, pp: Float, w: Float, h: Float): Boolean {
         if (fx.aura.isNone || !(w > 8f && h > 8f && pp >= 1f && bodyPx > 4f && feet.x.isFinite() && feet.y.isFinite())) {
             lastFx = null
             return false
         }
-        val groundLift = (fx.liftPx / pp).roundToInt()
+        val ds = downscale(bodyPx)
+        val groundLift = (fx.liftPx / (2f * ds)).roundToInt()
         val allDirty = fx !== lastFx || fx.rev != lastRev || feet.x != lastFeetX || feet.y != lastFeetY ||
-            bodyPx != lastBody || pp != lastPp || w != lastW || h != lastH
+            bodyPx != lastBody || ds != lastDs || w != lastW || h != lastH
         // o chão encolhe com a elevação: refaz quando ela muda de um quadradinho; trás/frente só se deslocam
         val groundDirty = allDirty || groundLift != lastGroundLift
         if (!groundDirty) return false
-        val ppi = pp.roundToInt()
-        render(ground, fx, feet, bodyPx, ppi, w, h) { f, ft, b, p -> drawAuraGround(f, ft, b, p) }
+        render(ground, fx, feet, bodyPx, ds, w, h) { f, ft, b, hr -> drawAuraGroundH(f, ft, b, hr) }
         if (allDirty) {
-            render(back, fx, feet, bodyPx, ppi, w, h) { f, ft, b, p -> drawAuraBack(f, ft, b, p) }
-            render(front, fx, feet, bodyPx, ppi, w, h) { f, ft, b, p -> drawAuraFront(f, ft, b, p) }
+            render(back, fx, feet, bodyPx, ds, w, h) { f, ft, b, hr -> drawAuraBackH(f, ft, b, hr) }
+            render(front, fx, feet, bodyPx, ds, w, h) { f, ft, b, hr -> drawAuraFrontH(f, ft, b, hr) }
         }
         renders++
         lastFx = fx; lastRev = fx.rev; lastFeetX = feet.x; lastFeetY = feet.y; lastBody = bodyPx
-        lastPp = pp; lastW = w; lastH = h; lastGroundLift = groundLift
+        lastDs = ds; lastW = w; lastH = h; lastGroundLift = groundLift
         return true
     }
 
@@ -117,7 +118,7 @@ class AuraRaster {
             drawRect(Color.Transparent, blendMode = BlendMode.Clear)
             scale(inv, inv, pivot = Offset.Zero) {
                 translate(shX.toFloat(), shY.toFloat()) {
-                    this.draw(fx, feet, bodyPx, pp.toFloat())
+                    this.draw(fx, feet, bodyPx, pp.toFloat()) // pp = ds: espessura mínima de traço em px de tela
                 }
             }
         }
@@ -135,7 +136,7 @@ class AuraRaster {
     private fun blit(to: DrawScope, pl: AuraPlane, fx: AuraFx, feet: Offset) {
         val bm = pl.bmp ?: return
         if (fx !== lastFx || fx.aura.isNone) return
-        val pp = lastPp.roundToInt()
+        val pp = lastDs
         // elevação mudou desde o desenho: desloca em px inteiros de tela (o chão tem follow 0: não se mexe)
         val dy = auraOriginY(fx, feet.y, pl.follow) - pl.originY
         to.drawImage(
@@ -144,7 +145,12 @@ class AuraRaster {
             srcSize = IntSize(pl.cols, pl.rows),
             dstOffset = IntOffset(-pl.shiftX, -pl.shiftY + dy),
             dstSize = IntSize(pl.cols * pp, pl.rows * pp),
-            filterQuality = FilterQuality.None,
+            filterQuality = if (pp > 1) FilterQuality.Low else FilterQuality.None,
         )
+    }
+
+    companion object {
+        /** Fator de redução do bitmap (1 = resolução cheia, 2 = metade) conforme a altura do corpo na tela. */
+        fun downscale(bodyPx: Float): Int = if (bodyPx >= 390f) 2 else 1
     }
 }

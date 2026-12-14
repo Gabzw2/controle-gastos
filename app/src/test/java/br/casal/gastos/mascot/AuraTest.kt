@@ -53,7 +53,8 @@ class AuraTest {
         for (t in AuraTipo.entries) assertEquals(t, AuraTipo.fromName(t.name))
         assertEquals(null, AuraTipo.fromName("XYZ"))
         assertEquals(null, AuraTipo.fromName(null))
-        assertEquals(8, AuraTipo.entries.size)
+        assertEquals(9, AuraTipo.entries.size)
+        assertEquals(AuraTipo.DRACONICA, AuraTipo.fromName("draconica"))
         assertEquals(13, AuraCor.entries.size)
     }
 

@@ -103,6 +103,16 @@ object MascotCatalog {
     fun spritesFor(catalog: List<MascotSpecies>, file: String?): String? =
         findSkin(catalog, file)?.sprites ?: MascotPaths.spritesDirFromFile(file)
 
+    /** Aura padrão da skin [file] (dragao/negro = DRACONICA:CIANO; o resto, [MascotAura.DEFAULT]). */
+    fun defaultAuraFor(catalog: List<MascotSpecies>, file: String?): MascotAura {
+        val ps = PuppetPaths.speciesAndSkin(spritesFor(catalog, file)) ?: return MascotAura.DEFAULT
+        return MascotAura.padraoPara(ps.first, ps.second)
+    }
+
+    /** Aura a mostrar: a que o usuário salvou ([saved], "TIPO:COR") ou, se nunca escolheu, o padrão da skin [file]. */
+    fun auraFor(catalog: List<MascotSpecies>, file: String?, saved: String?): MascotAura =
+        if (saved.isNullOrBlank()) defaultAuraFor(catalog, file) else MascotAura.parse(saved)
+
     /** Emoji de reserva para quando os sprites não puderem ser exibidos. */
     fun emojiFor(speciesId: String?): String = when (speciesId?.lowercase()) {
         "pato" -> "🦆"

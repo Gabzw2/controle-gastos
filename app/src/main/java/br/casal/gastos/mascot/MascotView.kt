@@ -72,6 +72,8 @@ fun MascotView(
     controller: MascotController? = null,
     /** Pasta de sprites explícita (a do catálogo é usada quando null). */
     sprites: String? = null,
+    /** Posição do puppet dentro de um cenário (pés no chão dele); null = ocupa a área inteira. */
+    placement: PuppetPlacement? = null,
 ) {
     val context = LocalContext.current
     val reduced = rememberReducedMotion()
@@ -97,14 +99,48 @@ fun MascotView(
         else MascotCatalog.spritesFor(MascotCatalog.load(context), current)
     }
     val files = remember(context) { AssetSpriteFiles(context.applicationContext.assets) }
+    // 1) puppet 2.5D (assets/mascotes/sprites/<esp>/<skin>.json), se existir; 2) player antigo de quadros; 3) emoji
+    val puppetState = produceState<PuppetLoad>(PuppetLoad.Loading, dir) {
+        value = PuppetLoad.Loading
+        val ps = PuppetPaths.speciesAndSkin(dir)
+        value = if (ps == null) PuppetLoad.None else withContext(Dispatchers.IO) {
+            runCatching { PuppetSprite.load(AssetPuppetFiles(context.applicationContext.assets), ps.first, ps.second) }
+                .getOrNull()?.let { PuppetLoad.Ready(it) } ?: PuppetLoad.None
+        }
+    }
+    val puppetNone = puppetState.value === PuppetLoad.None
     // sprite.json em segundo plano: null = ainda abrindo; Failed = pasta ausente/inválida (emoji)
-    val sheetState = produceState<SheetState>(SheetState.Loading, dir) {
+    val sheetState = produceState<SheetState>(SheetState.Loading, dir, puppetNone) {
         value = SheetState.Loading
-        value = if (dir == null) SheetState.Failed else withContext(Dispatchers.IO) {
+        value = if (!puppetNone) SheetState.Loading
+        else if (dir == null) SheetState.Failed else withContext(Dispatchers.IO) {
             runCatching { SpriteSheet.open(dir, files) }.getOrNull()?.let { SheetState.Ready(it) } ?: SheetState.Failed
         }
     }
 
+    val pst = puppetState.value
+    if (pst is PuppetLoad.Ready) {
+        key(pst.sprite) {
+            MascotPuppetScene(
+                sprite = pst.sprite,
+                modifier = modifier,
+                mood = mood,
+                interactive = interactive,
+                exiting = exiting,
+                reducedMotion = reduced,
+                onTap = onTap,
+                aura = aura,
+                compactAura = compactAura,
+                controller = controller,
+                placement = placement,
+            )
+        }
+        return
+    }
+    if (!puppetNone) {
+        Box(modifier)
+        return
+    }
     when (val st = sheetState.value) {
         SheetState.Failed -> MascotFallback(fallbackEmoji, reduced, modifier)
         SheetState.Loading -> Box(modifier)
@@ -124,6 +160,12 @@ fun MascotView(
             )
         }
     }
+}
+
+private sealed interface PuppetLoad {
+    data object Loading : PuppetLoad
+    data object None : PuppetLoad
+    class Ready(val sprite: PuppetSprite) : PuppetLoad
 }
 
 private sealed interface SheetState {
@@ -407,3 +449,199 @@ private const val AURA_STEP_SEC = 1f / 20f
 
 /** Intervalo de vigia do laço com "remover animações" quando tudo assentou. */
 private const val IDLE_POLL_MS = 100L
+
+/**
+ * Cena do puppet 2.5D: uma ilustração única deformada por malha ([drawPuppet]). Mantém tudo o que a cena de quadros faz:
+ * toque (squash + pulso da aura + clipe feliz), arrastar para espelhar, controller (eventos, teste, fala), pausa fora da
+ * tela / segundo plano, "remover animações" (pose parada, sem partículas). O [MascotClipPlayer] escolhe o estado.
+ */
+@Composable
+private fun MascotPuppetScene(
+    sprite: PuppetSprite,
+    modifier: Modifier,
+    mood: MascotMood,
+    interactive: Boolean,
+    exiting: Boolean,
+    reducedMotion: Boolean,
+    onTap: (() -> Unit)?,
+    aura: MascotAura?,
+    compactAura: Boolean,
+    controller: MascotController?,
+    placement: PuppetPlacement?,
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val meta = sprite.meta
+    val clips = remember(sprite) { PuppetStates.playerClips() }
+
+    val animator = remember(sprite) { MascotAnimator() }
+    val player = remember(sprite) { MascotClipPlayer(clips) }
+    val puppet = remember(sprite) { PuppetAnimator(meta) }
+    val painter = remember(sprite) { PuppetPainter(sprite) }
+    val fx = remember(aura != null, compactAura, reducedMotion) {
+        aura?.let { AuraFx(it, compactAura, reducedMotion) }
+    }
+    val pose = remember { MascotPose() }
+    val onTapState = rememberUpdatedState(onTap)
+    val tick = remember { mutableIntStateOf(0) }
+    val draw = remember(sprite) { PuppetDrawState() }
+
+    var visible by remember { mutableStateOf(true) }
+    var resumed by remember { mutableStateOf(true) }
+    val area = remember { floatArrayOf(0f, 0f) }
+    val screenHeightPx = context.resources.displayMetrics.heightPixels
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { resumed = false }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { resumed = true }
+
+    SideEffect {
+        player.mood = mood
+        player.reducedMotion = reducedMotion
+        puppet.reducedMotion = reducedMotion
+        animator.reducedMotion = reducedMotion
+        animator.flipThreshold = with(density) { 22.dp.toPx() }
+        draw.compact = compactAura
+        draw.reduced = reducedMotion
+        if (fx != null) {
+            fx.mood = mood
+            if (aura != null) fx.aura = aura
+        }
+    }
+
+    DisposableEffect(controller, sprite) {
+        controller?.let {
+            it.clipNames = clips.keys
+            it.loaded = true
+            it.owner = sprite
+        }
+        onDispose {
+            if (controller != null && controller.owner === sprite) {
+                controller.owner = null
+                controller.talk.cancel()
+                controller.loaded = false
+                controller.clipNames = emptySet()
+            }
+        }
+    }
+
+    LaunchedEffect(exiting) { if (exiting) animator.startExit() }
+
+    LaunchedEffect(sprite, fx, painter, visible, resumed, reducedMotion, exiting) {
+        if (!visible || !resumed) return@LaunchedEffect
+        var last = 0L
+        var auraAcc = 0f
+        var lastLift = 0f
+        while (true) {
+            val dt: Float
+            if (reducedMotion && !exiting && animator.isSettled) {
+                delay(IDLE_POLL_MS)
+                last = 0L
+                dt = 0f
+            } else {
+                val frameNanos = withFrameNanos { it }
+                dt = if (last == 0L) 0f else (frameNanos - last) / 1_000_000_000f
+                last = frameNanos
+            }
+            var dirty = !reducedMotion
+            val p = animator.update(dt)
+            if (pose.offsetY != p.offsetY || pose.scaleX != p.scaleX || pose.scaleY != p.scaleY ||
+                pose.flipX != p.flipX || pose.alpha != p.alpha || pose.glow != p.glow
+            ) {
+                pose.offsetY = p.offsetY; pose.scaleX = p.scaleX; pose.scaleY = p.scaleY
+                pose.flipX = p.flipX; pose.alpha = p.alpha; pose.glow = p.glow
+                dirty = true
+            }
+            var talk = -1f
+            if (controller != null) {
+                player.talking = !reducedMotion && controller.talk.isTalking
+                controller.talk.update(dt)
+                if (player.talking) talk = controller.talk.opening
+                controller.drain(player)
+            }
+            val fr = player.update(dt)
+            puppet.input.talk = talk
+            puppet.update(dt, fr.curName, fr.curTime)
+            draw.talk = talk
+            if (reducedMotion && !draw.drawnOnce) { draw.drawnOnce = true; dirty = true }
+
+            if (fx != null) {
+                val g = PuppetLayout.fit(area[0], area[1], meta, placement)
+                val liftPx = puppetLiftPx(puppet.pose, pose, g.scale, meta.tam)
+                if (reducedMotion) {
+                    if (kotlin.math.abs(liftPx - fx.liftPx) >= 1f) fx.update(0f, liftPx)
+                } else {
+                    fx.setLift(liftPx)
+                    auraAcc += dt
+                    if (auraAcc >= AURA_STEP_SEC) {
+                        fx.update(auraAcc, liftPx)
+                        auraAcc = 0f
+                    }
+                }
+                if (fx.rev != draw.auraRev) { draw.auraRev = fx.rev; dirty = true }
+                val landing = meta.altura * JUMP_LIFT_BODY * g.scale
+                if (lastLift > landing && liftPx <= landing) fx.pulse(0.6f)
+                lastLift = liftPx
+            }
+            if (dirty) tick.intValue++
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .onGloballyPositioned { c ->
+                val b = c.boundsInWindow()
+                area[0] = c.size.width.toFloat()
+                area[1] = c.size.height.toFloat()
+                visible = c.isAttached && b.bottom > 0f && b.top < screenHeightPx && b.width > 0f
+                draw.drawnOnce = false
+            }
+            .then(
+                if (interactive) {
+                    Modifier
+                        .pointerInput(animator, fx, player) {
+                            detectTapGestures(onTap = {
+                                animator.tap()
+                                fx?.pulse(1f)
+                                player.tap()
+                                onTapState.value?.invoke()
+                            })
+                        }
+                        .pointerInput(animator) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { animator.dragBegin() },
+                                onDragEnd = { animator.dragEnd() },
+                                onDragCancel = { animator.dragEnd() },
+                                onHorizontalDrag = { change, dx ->
+                                    change.consume()
+                                    animator.dragMove(dx)
+                                },
+                            )
+                        }
+                } else Modifier,
+            ),
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            tick.intValue
+            drawPuppet(
+                painter = painter,
+                pose = puppet.pose,
+                state = puppet.state,
+                stateTime = puppet.stateTime,
+                clock = puppet.clock,
+                talk = draw.talk,
+                mascotPose = pose,
+                aura = fx,
+                reducedMotion = draw.reduced,
+                compact = draw.compact,
+                placement = placement,
+            )
+        }
+    }
+}
+
+private class PuppetDrawState {
+    var talk = -1f
+    var compact = false
+    var reduced = false
+    var auraRev = -1
+    var drawnOnce = false
+}

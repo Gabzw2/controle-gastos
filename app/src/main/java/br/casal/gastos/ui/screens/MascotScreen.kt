@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -48,6 +50,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
+import br.casal.gastos.cenario.CenarioGeom
+import br.casal.gastos.cenario.CenarioParallax
+import br.casal.gastos.cenario.MascotBackgroundView
+import br.casal.gastos.cenario.cenarioArrasto
+import br.casal.gastos.core.cenario.Ambiente
+import br.casal.gastos.core.cenario.RotinaCenario
+import java.time.LocalDateTime
 import br.casal.gastos.mascot.AuraCor
 import br.casal.gastos.mascot.AuraTipo
 import br.casal.gastos.mascot.MascotAura
@@ -83,8 +92,18 @@ fun MascotScreen(onBack: () -> Unit) {
     var speech by remember { mutableStateOf<String?>(null) }
     var speechCount by remember { mutableIntStateOf(0) }
 
-    var savedAura by remember { mutableStateOf(prefs.mascotAuraValue) }
-    var previewAura by remember { mutableStateOf(savedAura) }
+    // aura: sem escolha salva, vale o padrão da skin (Dragão Negro = dracônica ciano); mexer no seletor fixa a escolha
+    var auraTouched by remember { mutableStateOf(prefs.mascotAura != null) }
+    var savedAura by remember { mutableStateOf(MascotCatalog.auraFor(catalog, savedFile, prefs.mascotAura)) }
+    var touchedAura by remember { mutableStateOf(savedAura) }
+    val previewAura = if (auraTouched) touchedAura else MascotCatalog.defaultAuraFor(catalog, previewFile)
+
+    // cenário: null = Automático (rotina por horário); preferência salva em UserPrefs
+    var ambienteManual by remember { mutableStateOf(RotinaCenario.decodificar(prefs.mascotAmbiente)) }
+    val parallax = remember { CenarioParallax() }
+    val agora = LocalDateTime.now()
+    val ambiente = RotinaCenario.efetivo(ambienteManual, agora)
+    val periodoDia = RotinaCenario.periodo(agora)
 
     val species = catalog.firstOrNull { it.id == speciesId }
     val previewSkin = MascotCatalog.findSkin(catalog, previewFile)
@@ -119,14 +138,36 @@ fun MascotScreen(onBack: () -> Unit) {
                     Modifier.fillMaxWidth().padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    MascotView(
-                        file = previewFile,
-                        fallbackEmoji = MascotCatalog.emojiFor(species?.id),
-                        modifier = Modifier.fillMaxWidth().height(260.dp),
-                        mood = MascotMood.HAPPY,
-                        aura = previewAura,
-                        controller = controller,
-                    )
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium).cenarioArrasto(parallax)) {
+                        MascotBackgroundView(ambiente, periodoDia, Modifier.matchParentSize(), parallax = parallax)
+                        MascotView(
+                            file = previewFile,
+                            fallbackEmoji = MascotCatalog.emojiFor(species?.id),
+                            modifier = Modifier.fillMaxSize(),
+                            mood = MascotMood.HAPPY,
+                            aura = previewAura,
+                            controller = controller,
+                            placement = CenarioGeom.PUPPET,
+                        )
+                        MascotBackgroundView(ambiente, periodoDia, Modifier.matchParentSize(), frente = true, parallax = parallax)
+                    }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = ambienteManual == null,
+                            onClick = { ambienteManual = null; prefs.mascotAmbiente = RotinaCenario.codificar(null) },
+                            label = { Text("Automático") },
+                        )
+                        Ambiente.entries.forEach { amb ->
+                            FilterChip(
+                                selected = ambienteManual == amb,
+                                onClick = { ambienteManual = amb; prefs.mascotAmbiente = RotinaCenario.codificar(amb) },
+                                label = { Text(amb.rotulo) },
+                            )
+                        }
+                    }
                     Text(
                         "Toque para animar · arraste para o lado para ele virar",
                         style = MaterialTheme.typography.labelSmall,
@@ -201,7 +242,7 @@ fun MascotScreen(onBack: () -> Unit) {
             AuraSection(
                 aura = previewAura,
                 savedAura = savedAura,
-                onChange = { previewAura = it },
+                onChange = { touchedAura = it; auraTouched = true },
             )
 
             val fileChanged = previewFile != null && previewFile != savedFile

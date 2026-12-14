@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Piloto Dragão Negro: puppet 2.5D + aura + cenário</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#14141c;color:#eee}
+h1{font-size:20px;margin:14px 20px 2px}
+p.sub{margin:0 20px 10px;font-size:12px;opacity:.65}
+section{padding:6px 20px 14px}
+h2{font-size:14px;margin:6px 0 8px;letter-spacing:.04em;text-transform:uppercase;opacity:.8}
+.grade{display:grid;gap:10px}
+#estados .grade{grid-template-columns:repeat(4,1fr)}
+#cenarios .grade{grid-template-columns:repeat(5,1fr)}
+#aura .grade{grid-template-columns:1fr}
+.cel{text-align:center;font-size:12px}
+.cel canvas,.cel img{width:100%;aspect-ratio:1;display:block;background:#0e0e12;border-radius:6px}
+.cel .r{margin-top:4px;opacity:.85}
+</style></head><body>
+<h1>Piloto Dragão Negro</h1>
+<p class="sub">Código real (puppet de malha + aura dracônica ciano + cenários HD-2D) renderizado a 20 fps, quadros 640x640.</p>
+<section id="estados"><h2>Estados (aura DRACONICA:CIANO)</h2><div class="grade"></div></section>
+<section id="aura"><h2>Aura em 3 camadas (chão, traseira, frente) e luz de contorno em close (dragão 2x)</h2><div class="grade"><div class="cel"><img id="folha" alt="folha da aura"></div></div></section>
+<section id="cenarios"><h2>Cenários (idle, aura dracônica)</h2><div class="grade"></div></section>
+<script>
+const FPS=20;
+const ESTADOS=[["idle","Idle",60],["feliz","Feliz",32],["bravo","Bravo",40],["dormir","Dormir",60]];
+const CENARIOS=[["trabalho","Trabalho · tarde",40],["lazer","Lazer · tarde",40],["casa","Casa · tarde",40],["comer","Comer · tarde",40],["lazer_noite","Lazer · noite",40]];
+const itens=[];let faltam=0;
+function pad(n){return String(n).padStart(3,"0")}
+function montar(sec,lista,pasta){
+  const g=document.querySelector(`#${sec} .grade`);
+  for(const [id,rotulo,n] of lista){
+    const d=document.createElement("div");d.className="cel";
+    const cv=document.createElement("canvas");cv.width=cv.height=640;d.appendChild(cv);
+    const r=document.createElement("div");r.className="r";r.textContent=rotulo;d.appendChild(r);g.appendChild(d);
+    const it={cv,n,imgs:[]};itens.push(it);
+    for(let i=0;i<n;i++){faltam++;const im=new Image();im.onload=im.onerror=()=>{faltam--;if(faltam===0)pronto()};im.src=`piloto/${pasta}/${id}/${pad(i)}.webp`;it.imgs.push(im)}
+  }
+}
+montar("estados",ESTADOS,"estados");montar("cenarios",CENARIOS,"cenarios");
+faltam++;const f=document.getElementById("folha");f.onload=f.onerror=()=>{faltam--;if(faltam===0)pronto()};f.src="piloto/folha_aura.webp";
+function quadro(t){
+  const i=Math.floor(t*FPS);
+  for(const it of itens){const im=it.imgs[i%it.n];if(!im||!im.complete)continue;it.cv.getContext("2d").drawImage(im,0,0)}
+}
+window.quadro=quadro;
+function pronto(){
+  window.pronto=true;quadro(0);
+  if(!location.search.includes("captura")){const t0=performance.now();const loop=()=>{quadro((performance.now()-t0)/1000);requestAnimationFrame(loop)};loop()}
+}
+</script></body></html>

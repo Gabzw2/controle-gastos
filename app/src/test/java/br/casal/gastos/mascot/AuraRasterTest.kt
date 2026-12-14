@@ -40,7 +40,7 @@ class AuraRasterTest {
                 drawAuraGround(fx, feet, body, pp); drawAuraBack(fx, feet, body, pp); drawAuraFront(fx, feet, body, pp)
             }
             val direct = fx.pen.drawCalls
-            assertTrue("$tipo direto desenha muito: $direct", direct > 200)
+            assertTrue("$tipo direto desenha muito: $direct", direct > 30)
 
             val raster = AuraRaster()
             assertTrue(raster.prepare(fx, feet, body, pp, w, h))

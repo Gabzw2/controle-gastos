@@ -36,6 +36,9 @@ enum class AuraTipo(val rotulo: String, val emoji: String) {
 
     /** Constelações, estrelas cadentes, círculo arcano. */
     COSMICO("Cósmico", "🌌"),
+
+    /** Energia sombria roxa, arcos elétricos ciano, chamas escuras e runas dracônicas no chão (padrão dos dragões). */
+    DRACONICA("Dracônica", "🐉"),
     ;
 
     companion object {
@@ -225,6 +228,15 @@ object AuraPalette {
     }
 }
 
+/**
+ * Rampa sombria (roxo) da DRACONICA: contorno, sombra, corpo, luz, brilho. Os arcos e realces usam a [AuraCor]
+ * escolhida (padrão CIANO); a energia/chamas escuras usam esta rampa.
+ */
+object AuraViolet {
+    val RAMP: IntArray = intArrayOf(0xFF12041F.toInt(), 0xFF3A1166.toInt(), 0xFF6B2BB8.toInt(), 0xFFA466FF.toInt(), 0xFFE0C4FF.toInt())
+    fun argb(tone: Int): Int = RAMP[tone.coerceIn(0, RAMP.size - 1)]
+}
+
 /** Aura escolhida: tipo + cor. Vale para qualquer mascote. */
 data class MascotAura(val tipo: AuraTipo, val cor: AuraCor) {
     /** "TIPO:COR" (nomes dos enums), ex.: "LUZ:DOURADO". */
@@ -234,6 +246,19 @@ data class MascotAura(val tipo: AuraTipo, val cor: AuraCor) {
 
     companion object {
         val DEFAULT = MascotAura(AuraTipo.LUZ, AuraCor.DOURADO)
+
+        /** Aura dracônica padrão do Dragão Negro. */
+        val DRACONICA_CIANO = MascotAura(AuraTipo.DRACONICA, AuraCor.CIANO)
+
+        /**
+         * Aura padrão de cada skin: dragao/negro (também "dragão") ganha DRACONICA:CIANO; o resto, o [DEFAULT].
+         * Sem diferenciar maiúsculas/espaços; null -> [DEFAULT].
+         */
+        fun padraoPara(especie: String?, skin: String?): MascotAura {
+            val e = especie?.trim()?.lowercase()?.replace('ã', 'a')
+            val k = skin?.trim()?.lowercase()
+            return if (e == "dragao" && k == "negro") DRACONICA_CIANO else DEFAULT
+        }
 
         /**
          * Lê "TIPO:COR" (sem diferenciar maiúsculas). Aceita os nomes antigos de tipo (CHAMA, RAIOS, BOLHAS, BRILHO,

@@ -81,13 +81,15 @@ fun MascotAgentCard(
     val catalog = remember { MascotCatalog.load(context) }
 
     var file by remember { mutableStateOf(prefs.mascotFile) }
-    var aura by remember { mutableStateOf(prefs.mascotAuraValue) }
+    var auraSaved by remember { mutableStateOf(prefs.mascotAura) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         file = prefs.mascotFile
-        aura = prefs.mascotAuraValue
+        auraSaved = prefs.mascotAura
     }
 
     val skin = MascotCatalog.resolve(catalog, file)
+    // sem escolha do usuário, cada skin usa a aura padrão dela (Dragão Negro = dracônica ciano)
+    val aura = MascotCatalog.auraFor(catalog, skin?.arquivo, auraSaved)
     var tipSeed by remember { mutableIntStateOf(Random.nextInt(1000)) }
     val month = MascotMonth(incomeCents, expenseCents, topCategory, topCategoryCents, pending)
     val mood = MascotMood.of(month)
