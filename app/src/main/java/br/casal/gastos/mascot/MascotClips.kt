@@ -26,11 +26,17 @@ object MascotClipNames {
     const val ANGRY = "bravo"
     const val SHY = "timido"
 
+    /** Voar: só existe no puppet (2.5D); o player antigo de quadros não tem esta tira, por isso não está em [ALL]. */
+    const val FLY = "voar"
+
     /** Todos, na ordem do pipeline (a tela do mascote cria um chip "Testar animação" para cada). */
     val ALL = listOf(IDLE, HAPPY, WAVE, SAD, ATTENTION, WALK, TALK, THINK, SURPRISED, CELEBRATE, SLEEP, ANGRY, SHY)
 
+    /** Os 13 + Voar: os estados do puppet 2.5D. */
+    val ALL_PUPPET = ALL + FLY
+
     /** Clipes em loop (sprite.json "loop"); os outros tocam uma vez. */
-    private val LOOPING = setOf(IDLE, SAD, WALK, TALK, THINK, SLEEP)
+    private val LOOPING = setOf(IDLE, SAD, WALK, TALK, THINK, SLEEP, FLY)
 
     fun isLoop(name: String) = name in LOOPING
 
@@ -49,6 +55,7 @@ object MascotClipNames {
         SLEEP -> "Dormir"
         ANGRY -> "Bravo"
         SHY -> "Tímido"
+        FLY -> "Voar"
         else -> name
     }
 }

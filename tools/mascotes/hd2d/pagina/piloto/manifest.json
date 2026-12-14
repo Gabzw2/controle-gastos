@@ -1,7 +1,6 @@
 {
  "estados": {
   "acenar": 54,
-  "andar": 80,
   "atencao": 46,
   "bravo": 50,
   "comemorar": 62,
@@ -24,5 +23,39 @@
   "lazer_noite_idle": 80,
   "trabalho_feliz": 80,
   "trabalho_idle": 80
+ },
+ "gait": {
+  "andar_d_lazer": 72,
+  "andar_d_sem": 36,
+  "andar_e_lazer": 72,
+  "andar_e_sem": 36,
+  "voar_d_lazer": 108,
+  "voar_d_sem": 108,
+  "voar_e_lazer": 108,
+  "voar_e_sem": 108
+ },
+ "virada": {
+  "andar_d_lazer_v0": 10,
+  "andar_d_lazer_v36": 10,
+  "andar_d_sem_v0": 10,
+  "andar_e_lazer_v0": 10,
+  "andar_e_lazer_v36": 10,
+  "andar_e_sem_v0": 10,
+  "voar_d_lazer_v0": 10,
+  "voar_d_lazer_v36": 10,
+  "voar_d_lazer_v72": 10,
+  "voar_d_sem_v0": 10,
+  "voar_d_sem_v36": 10,
+  "voar_d_sem_v72": 10,
+  "voar_e_lazer_v0": 10,
+  "voar_e_lazer_v36": 10,
+  "voar_e_lazer_v72": 10,
+  "voar_e_sem_v0": 10,
+  "voar_e_sem_v36": 10,
+  "voar_e_sem_v72": 10
+ },
+ "fps": {
+  "padrao": 20,
+  "gait": 30
  }
 }

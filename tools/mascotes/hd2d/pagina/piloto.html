@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>Piloto Dragão Negro: puppet 2.5D + aura + cenário vivo</title>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Piloto Dragão Negro: puppet 2.5D + aura + cenário vivo + andar e voar</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,sans-serif;background:#14141c;color:#eee}
@@ -13,10 +13,16 @@ button:hover{background:#2e2e4c}
 button.on{background:#2b6fa8;border-color:#7fd3ff;color:#fff;font-weight:600}
 button.modo.on{background:#6a3fb0;border-color:#c9a6ff}
 button.nao{opacity:.55}
+button.vel.on{background:#a8702b;border-color:#ffd37f}
+button.dir.on{background:#2b8a5a;border-color:#7fffc0}
+button:disabled{opacity:.35;cursor:default}
 #palco{display:grid;grid-template-columns:minmax(0,740px) 1fr;gap:22px;padding:0 20px 16px;align-items:start}
 .tela{position:relative;background:#0e0e12;border-radius:10px;overflow:hidden;border:1px solid #2a2a40}
 .tela canvas{width:100%;aspect-ratio:1;display:block}
 #rotulo{position:absolute;left:12px;top:10px;font-size:13px;background:#000a;padding:4px 10px;border-radius:6px}
+#legenda{position:absolute;left:12px;right:12px;bottom:12px;text-align:center;font-size:20px;font-weight:600;color:#fff;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .15s;pointer-events:none}
+#legenda.vis{opacity:1}
+#estado{position:absolute;right:12px;top:10px;font-size:12px;background:#000a;padding:4px 10px;border-radius:6px;font-variant-numeric:tabular-nums}
 #aviso{min-height:20px;margin-top:10px;font-size:13px;color:#ffcf7a}
 #conjunto{padding:0 20px 18px}
 .grade{display:grid;gap:10px}
@@ -26,17 +32,23 @@ button.nao{opacity:.55}
 .cel canvas{width:100%;aspect-ratio:1;display:block;background:#0e0e12;border-radius:6px}
 .cel .r{margin-top:4px;opacity:.85}
 .oculto{display:none!important}
+.linha{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+kbd{background:#2a2a40;border-radius:4px;padding:0 5px;font-size:11px}
 </style></head><body>
-<header><h1>Piloto Dragão Negro · r2</h1>
+<header><h1>Piloto Dragão Negro · r3 · andar e voar</h1>
 <div class="bts"><button class="modo on" data-m="palco">Palco</button><button class="modo" data-m="conjunto">Conjunto</button></div></header>
-<p class="sub">Código real do app (puppet de 13 ossos + aura dracônica + cenário vivo + luz/sombra do cenário no dragão), quadros 640x640 a 20 fps.</p>
+<p class="sub">Código real do app (puppet de 21 ossos com IK nas patas + aura dracônica + cenário vivo), quadros 640x640. Andar e Voar a 30 fps com loop fechado; os outros estados a 20 fps.</p>
 
 <section id="palco">
-  <div class="tela"><canvas id="cv" width="640" height="640"></canvas><div id="rotulo"></div></div>
+  <div class="tela"><canvas id="cv" width="640" height="640"></canvas><div id="rotulo"></div><div id="estado"></div><div id="legenda"></div></div>
   <div>
     <h2>Cenário</h2><div class="bts" id="b-cen"></div>
     <h2>Estado</h2><div class="bts" id="b-est"></div>
+    <h2>Direção</h2><div class="bts" id="b-dir"></div>
+    <h2>Velocidade</h2><div class="bts" id="b-vel"></div>
+    <h2>Reprodução</h2><div class="linha" id="b-rep"></div>
     <div id="aviso"></div>
+    <p class="sub" style="margin:10px 0 0">Atalhos: <kbd>espaço</kbd> pausa · <kbd>←</kbd> <kbd>→</kbd> quadro a quadro · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> velocidade · <kbd>D</kbd> <kbd>E</kbd> direção. A virada de direção espera o próximo ponto de emenda do ciclo (até 1,2 s) e toca o flip com o pulinho.</p>
   </div>
 </section>
 
@@ -46,106 +58,273 @@ button.nao{opacity:.55}
 </section>
 
 <script>
-const FPS=20;
-const ESTADOS=[["idle","Parado"],["feliz","Feliz"],["acenar","Acenar"],["triste","Triste"],["atencao","Atenção"],["andar","Andar"],["falar","Falar"],["pensar","Pensar"],["surpreso","Surpreso"],["comemorar","Comemorar"],["dormir","Dormir"],["bravo","Bravo"],["timido","Tímido"]];
+const FPS_PADRAO=20, FPS_GAIT=30;
+const ESTADOS=[["idle","Parado"],["feliz","Feliz"],["acenar","Acenar"],["triste","Triste"],["atencao","Atenção"],["andar","Andar"],["voar","Voar"],["falar","Falar"],["pensar","Pensar"],["surpreso","Surpreso"],["comemorar","Comemorar"],["dormir","Dormir"],["bravo","Bravo"],["timido","Tímido"]];
 const CENARIOS=[["sem","Sem cenário"],["trabalho","Trabalho"],["lazer","Lazer"],["casa","Casa"],["comer","Comer"],["lazer_noite","Lazer noite"]];
+const GAIT=new Set(["andar","voar"]);
 const NOME=Object.fromEntries([...ESTADOS,...CENARIOS]);
-let M={estados:{},cenarios:{}};   // manifest: quantos quadros existem por pasta
+let M={estados:{},cenarios:{},gait:{},virada:{}};   // manifest: quantos quadros existem por pasta
 const pad=n=>String(n).padStart(3,"0");
 
 // ---- uma célula = um canvas que toca uma pasta de quadros, com janela de pré-carga (pouca memória) ----
 class Cel{
-  constructor(cv,look){this.cv=cv;this.look=look;this.pasta=null;this.n=0;this.m=new Map();this.ult=-1}
-  set(pasta,n){if(pasta===this.pasta)return;this.pasta=pasta;this.n=n;this.m.clear();this.ult=-1}
+  constructor(cv,look){this.cv=cv;this.look=look;this.pasta=null;this.n=0;this.fps=FPS_PADRAO;this.m=new Map()}
+  set(pasta,n,fps){if(pasta===this.pasta)return;this.pasta=pasta;this.n=n;this.fps=fps||FPS_PADRAO;this.m.clear()}
   carrega(i){
     if(this.m.has(i))return this.m.get(i);
     const im=new Image(),pasta=this.pasta;im.src=`piloto/${pasta}/${pad(i)}.webp`;
     const p=im.decode().then(()=>im,()=>null);this.m.set(i,p);return p;
   }
-  async mostra(t){
+  // t: segundos desde o início da pasta; loop=false trava no último quadro. mistura quadros vizinhos em câmera lenta.
+  async mostra(t,{loop=true,mistura=false}={}){
     if(!this.pasta||!this.n)return;
-    const i=Math.max(0,Math.floor(t*FPS))%this.n;
-    const im=await this.carrega(i);
-    for(let k=1;k<=this.look;k++)this.carrega((i+k)%this.n);
-    if(im&&this.pasta){this.cv.getContext("2d").drawImage(im,0,0);this.ult=i}
-    // descarta o que ficou para trás (não está na janela i..i+look, circular)
-    for(const k of [...this.m.keys()]){const d=((k-i)%this.n+this.n)%this.n;if(d>this.look)this.m.delete(k)}
+    const f=Math.max(0,t*this.fps);
+    let i=Math.floor(f),fr=f-i;
+    if(loop)i%=this.n;else if(i>=this.n-1){i=this.n-1;fr=0}
+    const j=loop?(i+1)%this.n:Math.min(this.n-1,i+1);
+    const a=await this.carrega(i);
+    for(let k=1;k<=this.look;k++)this.carrega(loop?(i+k)%this.n:Math.min(this.n-1,i+k));
+    if(!this.pasta)return;
+    const c=this.cv.getContext("2d");
+    if(a){c.globalAlpha=1;c.drawImage(a,0,0)}
+    if(mistura&&fr>0.02&&j!==i){const b=await this.carrega(j);if(b){c.globalAlpha=fr;c.drawImage(b,0,0);c.globalAlpha=1}}
+    for(const k of [...this.m.keys()]){const d=loop?((k-i)%this.n+this.n)%this.n:k-i;if((loop&&d>this.look+1)||(!loop&&(d<0||d>this.look+1)))this.m.delete(k)}
   }
 }
 
 // ---- estado da página ----
-let modoAtual="palco",cenAtual="sem",estAtual="idle",inicio=0,tFixo=0,ocupado=false;
-const palco=new Cel(document.getElementById("cv"),12);
-const grade=[];  // células do conjunto
+let modoAtual="palco",cenAtual="sem",estAtual="idle",dirAtual="d",velAtual=1,pausado=false;
+let pos=0;            // tempo do relógio da prévia (s, já com a velocidade)
+let inicio=0;         // pos em que o clipe atual começou (os loops são relativos a ele)
+let ocupado=false;
+let virada=null;      // {pasta,n,t0,dirDestino,start,loopPasta,loopN} enquanto toca o clipe de virada
+let pendente=null;    // direção pedida, esperando o ponto de emenda
+let flipCanvas=null;  // virada "de canvas" dos estados que não andam nem voam: {t0}
+let ultFrame=0;
+const palco=new Cel(document.getElementById("cv"),8);
+const grade=[];       // células do conjunto
 
+function gaitNome(est,dir,cen){return `${est}_${dir}_${cen==="lazer"?"lazer":"sem"}`}
 function resolve(cen,est){
-  // devolve {pasta,n,aviso}: combinação inexistente cai no estado sem cenário
+  // devolve {pasta,n,fps,aviso}: combinação inexistente cai no estado sem cenário
+  if(GAIT.has(est)){
+    const real=cen==="lazer"?"lazer":"sem";
+    const id=gaitNome(est,dirAtual,real);
+    const aviso=(cen!=="sem"&&cen!=="lazer")?`Andar e Voar foram gerados só sem cenário e no Lazer: mostrando ${NOME[est]} sem cenário.`:"";
+    return{pasta:`gait/${id}`,n:M.gait[id]||0,fps:FPS_GAIT,aviso,gait:true,real};
+  }
   if(cen!=="sem"){
     const id=`${cen}_${est}`;
-    if(M.cenarios[id])return{pasta:`cenarios/${id}`,n:M.cenarios[id],aviso:""};
-    const base=M.estados[est]?{pasta:`estados/${est}`,n:M.estados[est]}:null;
-    return{...(base||{pasta:null,n:0}),aviso:`A combinação ${NOME[cen]} + ${NOME[est]} não foi gerada (só Parado e Feliz têm cenário): mostrando ${NOME[est]} sem cenário.`};
+    if(M.cenarios[id])return{pasta:`cenarios/${id}`,n:M.cenarios[id],fps:FPS_PADRAO,aviso:""};
+    const base=M.estados[est]?{pasta:`estados/${est}`,n:M.estados[est],fps:FPS_PADRAO}:{pasta:null,n:0};
+    return{...base,aviso:`A combinação ${NOME[cen]} + ${NOME[est]} não foi gerada (só Parado e Feliz têm cenário): mostrando ${NOME[est]} sem cenário.`};
   }
-  return{pasta:`estados/${est}`,n:M.estados[est]||0,aviso:""};
+  return{pasta:`estados/${est}`,n:M.estados[est]||0,fps:FPS_PADRAO,aviso:""};
 }
 function atualizaBotoes(){
   document.querySelectorAll("#b-cen button").forEach(b=>b.classList.toggle("on",b.dataset.v===cenAtual));
   document.querySelectorAll("#b-est button").forEach(b=>{
     b.classList.toggle("on",b.dataset.v===estAtual);
-    b.classList.toggle("nao",cenAtual!=="sem"&&!M.cenarios[`${cenAtual}_${b.dataset.v}`]);
+    const v=b.dataset.v;
+    const falta=cenAtual!=="sem"&&(GAIT.has(v)?cenAtual!=="lazer":!M.cenarios[`${cenAtual}_${v}`]);
+    b.classList.toggle("nao",falta);
   });
+  document.querySelectorAll("#b-dir button").forEach(b=>b.classList.toggle("on",b.dataset.v===(pendente||dirAtual)));
+  document.querySelectorAll("#b-vel button").forEach(b=>b.classList.toggle("on",Number(b.dataset.v)===velAtual));
   document.querySelectorAll("button.modo").forEach(b=>b.classList.toggle("on",b.dataset.m===modoAtual));
+  const p=document.getElementById("bt-pausa");if(p)p.textContent=pausado?"▶ Continuar":"⏸ Pausar";
+}
+function textoEstado(){
+  const r=resolve(cenAtual,estAtual);
+  const fps=r.fps||FPS_PADRAO;
+  const n=r.n||0;
+  const f=virada?Math.floor((pos-virada.t0)*FPS_GAIT):ultFrame;
+  const sp=velAtual===1?"1x":`${velAtual}x`;
+  return `${virada?"virada":"quadro"} ${virada?f+1:ultFrame+1}/${virada?virada.n:n} · ${fps} fps · ${sp}${pausado?" · pausado":""}${pendente?" · vira para "+(pendente==="e"?"a esquerda":"a direita")+"...":""}`;
 }
 async function escolher(cen,est){
-  cenAtual=cen;estAtual=est;
+  cenAtual=cen;estAtual=est;virada=null;pendente=null;flipCanvas=null;
   const r=resolve(cen,est);
-  palco.set(r.pasta,r.n);inicio=tFixo;  // recomeça o clipe: feliz/acenar etc. tocam do início
+  palco.set(r.pasta,r.n,r.fps);inicio=pos;  // recomeça o clipe: feliz/acenar etc. tocam do início
   document.getElementById("aviso").textContent=r.aviso;
-  document.getElementById("rotulo").textContent=`${NOME[cen]} · ${NOME[est]}`;
+  document.getElementById("rotulo").textContent=`${NOME[cen]} · ${NOME[est]}${GAIT.has(est)?" · "+(dirAtual==="d"?"direita":"esquerda"):""}`;
   atualizaBotoes();
-  await palco.mostra(0);
+  await desenha();
 }
 async function modo(m){
   modoAtual=m;
   document.getElementById("palco").classList.toggle("oculto",m!=="palco");
   document.getElementById("conjunto").classList.toggle("oculto",m!=="conjunto");
   atualizaBotoes();
-  await quadro(tFixo);
+  await desenha();
 }
-async function quadro(t){
-  tFixo=t;
-  if(modoAtual==="palco")await palco.mostra(t-inicio);
-  else await Promise.all(grade.map(c=>c.mostra(t)));
+
+// ---- direção ----
+// andar/voar: a virada é um clipe pré-renderizado (flip com o pulinho) que começa num ponto de emenda do ciclo;
+// nos outros estados a página espelha o quadro (achata, espelha e volta, 0,26 s).
+function direcao(d,imediato){
+  if(d!=="d"&&d!=="e")return;
+  if(imediato){dirAtual=d;pendente=null;virada=null;flipCanvas=null;atualizaBotoes();return}
+  if(GAIT.has(estAtual)&&modoAtual==="palco"){
+    if(d===dirAtual&&!pendente&&!virada)return;
+    if(virada){pendente=d===virada.dirDestino?null:d;atualizaBotoes();return}
+    pendente=d===dirAtual?null:d;
+  }else{
+    if(d===dirAtual)return;
+    dirAtual=d;flipCanvas={t0:pos};
+    document.getElementById("rotulo").textContent=`${NOME[cenAtual]} · ${NOME[estAtual]}`;
+  }
+  atualizaBotoes();
 }
+function velocidade(x){velAtual=Number(x)||1;atualizaBotoes()}
+function pausar(p){pausado=(p===undefined)?!pausado:!!p;atualizaBotoes()}
+async function passo(n){
+  pausado=true;
+  const r=resolve(cenAtual,estAtual);const fps=r.fps||FPS_PADRAO;
+  pos+=n/fps;if(pos<inicio)pos=inicio;
+  atualizaBotoes();await desenha();
+}
+async function quadro(t){pos=t;await desenha()}
+
+// ---- desenho ----
+function pontosDeVirada(est,cen){  // inícios (em quadros do loop) dos clipes de virada disponíveis
+  const base=gaitNome(est,"d",cen);
+  const out=[];
+  for(const k of Object.keys(M.virada||{}))if(k.startsWith(base+"_v"))out.push(Number(k.slice(base.length+2)));
+  return out.sort((a,b)=>a-b);
+}
+async function desenha(){
+  if(modoAtual==="conjunto"){await Promise.all(grade.map(c=>c.mostra(pos-inicio,{loop:true,mistura:false})));return}
+  const r=resolve(cenAtual,estAtual);
+  const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+  const lento=velAtual<1;
+  if(virada){
+    const tt=pos-virada.t0;
+    if(tt>=virada.n/FPS_GAIT-1e-6){
+      // terminou: volta ao loop do destino, no quadro start+n (o ciclo continua sem emenda)
+      dirAtual=virada.dirDestino;
+      const lp=resolve(cenAtual,estAtual);
+      palco.set(lp.pasta,lp.n,lp.fps);
+      inicio=pos-(virada.start+virada.n)/FPS_GAIT;
+      virada=null;
+      document.getElementById("rotulo").textContent=`${NOME[cenAtual]} · ${NOME[estAtual]} · ${dirAtual==="d"?"direita":"esquerda"}`;
+      if(pendente&&pendente!==dirAtual){/* pedido contrário durante a virada: vira de novo */}
+      else pendente=null;
+      atualizaBotoes();
+    }else{
+      await vCel.mostra(tt,{loop:false,mistura:lento});
+      document.getElementById("estado").textContent=textoEstado();
+      return;
+    }
+  }
+  const t=pos-inicio;
+  const fps=r.fps||FPS_PADRAO;
+  const f=Math.floor(Math.max(0,t)*fps);
+  ultFrame=r.n?f%r.n:0;
+  if(r.gait&&pendente&&!virada&&r.n){
+    // chegou a um ponto de emenda? (o quadro cruzou um dos inícios de virada desde o último desenho)
+    const starts=pontosDeVirada(estAtual,r.real);
+    const prev=desenha.prevF===undefined?f:desenha.prevF;
+    desenha.prevF=f;
+    for(const s of starts){
+      // cruzou s (módulo n) entre prev e f?
+      let cruzou=false;
+      for(let k=prev;k<=f;k++){if(((k%r.n)+r.n)%r.n===s){cruzou=true;break}}
+      if(cruzou&&(f-prev)<=r.n){
+        const nome=`${estAtual}_${dirAtual}_${r.real}_v${s}`;
+        if(M.virada[nome]){
+          const n=M.virada[nome];
+          vCel.set(`virada/${nome}`,n,FPS_GAIT);
+          virada={t0:pos,n,start:s,dirDestino:pendente};
+          // alinha: o quadro cruzado vale s; o relógio da virada começa agora
+          await vCel.mostra(0,{loop:false});
+          document.getElementById("estado").textContent=textoEstado();
+          return;
+        }
+      }
+    }
+  }else desenha.prevF=f;
+  // virada "de canvas" (estados sem clipe de virada)
+  if(flipCanvas){
+    const u=(pos-flipCanvas.t0)/0.26;
+    if(u>=1)flipCanvas=null;
+  }
+  await palco.mostra(t,{loop:true,mistura:lento&&!!r.gait});
+  if(!r.gait){
+    // espelho dos estados comuns: a esquerda é o quadro espelhado
+    if(dirAtual==="e"||flipCanvas){
+      const tmp=desenha.tmp||(desenha.tmp=document.createElement("canvas"));
+      tmp.width=cv.width;tmp.height=cv.height;
+      tmp.getContext("2d").drawImage(cv,0,0);
+      ctx.fillStyle="#0e0e12";ctx.fillRect(0,0,cv.width,cv.height);
+      let sx=dirAtual==="e"?-1:1,dy=0;
+      if(flipCanvas){
+        const u=Math.min(1,(pos-flipCanvas.t0)/0.26),s=Math.sin(Math.PI*u);
+        const mostrada=u<0.5?(dirAtual==="e"?1:-1):(dirAtual==="e"?-1:1); // antes do meio ainda mostra o lado antigo
+        sx=mostrada*(1-0.62*s);dy=-14*s;
+      }
+      ctx.save();ctx.translate(cv.width/2,0);ctx.scale(sx,1);ctx.translate(-cv.width/2,dy);ctx.drawImage(tmp,0,0);ctx.restore();
+    }
+  }
+  document.getElementById("estado").textContent=textoEstado();
+}
+const vCel=new Cel(document.getElementById("cv"),6);
 window.quadro=quadro;window.escolher=escolher;window.modo=modo;
+window.direcao=direcao;window.velocidade=velocidade;window.pausar=pausar;window.passo=passo;
+window.legenda=(t)=>{const e=document.getElementById("legenda");e.textContent=t||"";e.classList.toggle("vis",!!t)};
+window.estadoPagina=()=>({cen:cenAtual,est:estAtual,dir:dirAtual,vel:velAtual,pausado,pos,virada:!!virada,pendente});
 
 function monta(){
   const bc=document.getElementById("b-cen"),be=document.getElementById("b-est");
   for(const [v,r] of CENARIOS){const b=document.createElement("button");b.textContent=r;b.dataset.v=v;b.onclick=()=>escolher(v,estAtual);bc.appendChild(b)}
   for(const [v,r] of ESTADOS){const b=document.createElement("button");b.textContent=r;b.dataset.v=v;b.onclick=()=>escolher(cenAtual,v);be.appendChild(b)}
+  const bd=document.getElementById("b-dir");
+  for(const [v,r] of [["d","→ Direita"],["e","← Esquerda"]]){const b=document.createElement("button");b.className="dir";b.textContent=r;b.dataset.v=v;b.onclick=()=>direcao(v);bd.appendChild(b)}
+  const bv=document.getElementById("b-vel");
+  for(const [v,r] of [[1,"1x"],[0.5,"0.5x"],[0.25,"0.25x câmera lenta"]]){const b=document.createElement("button");b.className="vel";b.textContent=r;b.dataset.v=v;b.onclick=()=>velocidade(v);bv.appendChild(b)}
+  const br=document.getElementById("b-rep");
+  const mk=(id,txt,fn)=>{const b=document.createElement("button");b.id=id;b.textContent=txt;b.onclick=fn;br.appendChild(b)};
+  mk("bt-ant","◀ quadro",()=>passo(-1));mk("bt-pausa","⏸ Pausar",()=>pausar());mk("bt-prox","quadro ▶",()=>passo(1));
   document.querySelectorAll("button.modo").forEach(b=>b.onclick=()=>modo(b.dataset.m));
-  const mk=(sec,pasta,rotulo)=>{
+  const mc=(sec,pasta,rotulo,fps)=>{
     const g=document.getElementById(sec),d=document.createElement("div");d.className="cel";d.dataset.p=pasta;
     const cv=document.createElement("canvas");cv.width=cv.height=640;d.appendChild(cv);
     const r=document.createElement("div");r.className="r";r.textContent=rotulo;d.appendChild(r);g.appendChild(d);
-    const c=new Cel(cv,4);const n=(pasta.startsWith("estados/")?M.estados:M.cenarios)[pasta.split("/")[1]]||0;c.set(pasta,n);grade.push(c);
+    const c=new Cel(cv,4);
+    const [tipo,id]=pasta.split("/");
+    const n=(tipo==="estados"?M.estados:tipo==="gait"?M.gait:M.cenarios)[id]||0;c.set(pasta,n,fps);grade.push(c);
   };
-  for(const [v,r] of ESTADOS)mk("g-estados",`estados/${v}`,r);
-  for(const [c,r] of CENARIOS.slice(1))for(const e of ["idle","feliz"]){
-    if(M.cenarios[`${c}_${e}`])mk("g-cen",`cenarios/${c}_${e}`,`${r} · ${NOME[e]}`);
+  for(const [v,r] of ESTADOS){
+    if(GAIT.has(v))mc("g-estados",`gait/${v}_d_sem`,r,FPS_GAIT);else mc("g-estados",`estados/${v}`,r,FPS_PADRAO);
   }
+  for(const [c,r] of CENARIOS.slice(1))for(const e of ["idle","feliz"]){
+    if(M.cenarios[`${c}_${e}`])mc("g-cen",`cenarios/${c}_${e}`,`${r} · ${NOME[e]}`,FPS_PADRAO);
+  }
+  for(const e of ["andar","voar"])mc("g-cen",`gait/${e}_d_lazer`,`Lazer · ${NOME[e]}`,FPS_GAIT);
+  document.addEventListener("keydown",ev=>{
+    if(ev.target&&["INPUT","TEXTAREA"].includes(ev.target.tagName))return;
+    if(ev.code==="Space"){ev.preventDefault();pausar()}
+    else if(ev.key==="ArrowLeft")passo(-1);else if(ev.key==="ArrowRight")passo(1);
+    else if(ev.key==="1")velocidade(1);else if(ev.key==="2")velocidade(0.5);else if(ev.key==="3")velocidade(0.25);
+    else if(ev.key==="d"||ev.key==="D")direcao("d");else if(ev.key==="e"||ev.key==="E")direcao("e");
+  });
 }
 
 (async()=>{
   M=await (await fetch("piloto/manifest.json")).json();
+  M.gait=M.gait||{};M.virada=M.virada||{};
   monta();
   await escolher("sem","idle");
   window.pronto=true;
   if(!location.search.includes("captura")){
-    // reprodução ao vivo (relógio real); no conjunto só os quadros próximos são carregados
-    const t0=performance.now();
+    // reprodução ao vivo (relógio real × velocidade); pausa congela
+    let ult=performance.now();
     const laco=async()=>{
-      if(!ocupado){ocupado=true;try{await quadro((performance.now()-t0)/1000)}finally{ocupado=false}}
+      const agora=performance.now(),dt=(agora-ult)/1000;ult=agora;
+      if(!ocupado){
+        ocupado=true;
+        try{if(!pausado)pos+=Math.min(dt,0.1)*velAtual;await desenha()}finally{ocupado=false}
+      }
       requestAnimationFrame(laco);
     };
     laco();

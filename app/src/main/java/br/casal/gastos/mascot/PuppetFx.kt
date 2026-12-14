@@ -102,6 +102,7 @@ internal object PuppetFx {
             }
             MascotClipNames.ANGRY -> { smoke(c); flames(c) } // a fumaça fica ATRÁS: na frente escurecia o rosto
             MascotClipNames.WALK -> dust(c)
+            MascotClipNames.FLY -> windStreaks(c)
             else -> {}
         }
         if (c.name == MascotClipNames.IDLE || c.name == MascotClipNames.WAVE || c.name == MascotClipNames.TALK) motes(c)
@@ -562,19 +563,44 @@ internal object PuppetFx {
         star(c, sp, 0.03f * c.h * c.u * (0.6f + 0.6f * tw), c.t * 2f, Color(0xFFFFF3B0), WARM_DARK, env * tw)
     }
 
+    /**
+     * Poeira dos passos: uma nuvenzinha a cada pouso de diagonal (2 por ciclo), PERIODICA no ciclo do passo (usa o tempo do
+     * estado, não o relógio livre). Fica parada no mundo, então anda para trás em relação ao corpo na velocidade do chão.
+     */
     private fun DrawScope.dust(c: PuppetFxCtx) {
-        val step = 0.45f
-        val k0 = floor(c.clock / step).toInt()
-        for (k in k0 - 2..k0) {
-            val tau = c.clock - k * step
-            if (tau < 0f || tau > 0.55f) continue
-            val s = tau / 0.55f
-            val side = if (k % 2 == 0) -1f else 1f
-            val ax = c.cx + side * (0.11f + 0.04f * s) * c.w
-            val p = c.free(ax, c.peY - 0.012f * c.h - 0.04f * c.h * s)
-            val r = (0.018f + 0.030f * s) * c.h * c.u
-            drawCircle(Color(0xFFD9CFC6).copy(alpha = 0.5f * (1f - s)), r, p)
-            drawCircle(Color(0xFFD9CFC6).copy(alpha = 0.35f * (1f - s)), r * 0.7f, Offset(p.x - side * r * 0.9f, p.y - r * 0.2f))
+        val half = PuppetGait.WALK_T / 2f
+        val k = floor(c.t / half).toInt()
+        val tau = c.t - k * half
+        val s = tau / 0.55f
+        if (s !in 0f..1f) return
+        val rest = if (k % 2 == 0) c.rig.skin?.footRest(0) else c.rig.skin?.footRest(2)
+        val fx0 = (rest?.first ?: (c.cx + 0.1f * c.w)) + PuppetGait.STRIDE * 0.5f - PuppetGait.walkSpeed() * tau
+        val p = c.free(fx0, c.peY - 0.012f * c.h - 0.04f * c.h * s)
+        val r = (0.018f + 0.030f * s) * c.h * c.u
+        drawCircle(Color(0xFFD9CFC6).copy(alpha = 0.5f * (1f - s)), r, p)
+        drawCircle(Color(0xFFD9CFC6).copy(alpha = 0.35f * (1f - s)), r * 0.7f, Offset(p.x - c.front * r * 0.9f, p.y - r * 0.2f))
+    }
+
+    /**
+     * Rastros de vento do voo, ATRÁS do corpo (nunca cruzam o rosto): fios finos que passam para trás na velocidade do
+     * cenário, em alturas e comprimentos variados; periódicos no ciclo do voo (a distância do ciclo é múltipla do período).
+     */
+    private fun DrawScope.windStreaks(c: PuppetFxCtx) {
+        val period = PuppetGait.flyTravel()
+        val n = if (c.compact) 4 else 7
+        for (i in 0 until n) {
+            val y = c.peY - (0.10f + 0.80f * hs(i, 41)) * c.h
+            val len = (0.16f + 0.20f * hs(i, 42)) * c.w
+            val x0 = hs(i, 43) * period
+            val pos = ((x0 - PuppetGait.FLY_SPEED * c.t) % period + period) % period   // 0..period, anda para trás
+            val ax = c.cx + c.w * 0.75f - pos                                           // 1:1 com o cenário, da frente para trás
+            val a = 0.16f * sin(PI.toFloat() * (pos / period))
+            val p0 = c.free(ax, y)
+            val p1 = c.free(ax + len, y)
+            drawLine(
+                Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFBFD6FF).copy(alpha = a), Color.Transparent), startX = min(p0.x, p1.x), endX = max(p0.x, p1.x)),
+                p0, p1, strokeWidth = max(1f, 0.006f * c.h * c.u), cap = StrokeCap.Round,
+            )
         }
     }
 }

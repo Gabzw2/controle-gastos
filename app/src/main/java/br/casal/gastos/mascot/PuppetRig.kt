@@ -77,11 +77,27 @@ class PuppetPose {
     var flipDisp = 1f
     var flipDriven = false
 
+    // --- andar e voar (patas com IK, asas com escala) ---
+    /** Agachar do tronco (px de arte, + = desce): dobra os joelhos ao andar sem tirar os pés do chão. */
+    var crouch = 0f
+    /** Arfagem do tronco (rad, + = sentido horário na tela: focinho desce). */
+    var pitch = 0f
+    /** Patas recolhidas para trás (voo), 0..1. */
+    var tuck = 0f
+    /** Comprimento relativo da asa de trás e da da frente (1 = normal; < 1 encurta na subida). */
+    var wingLen = 1f
+    var wingFLen = 1f
+    /** Alvo de cada pé em relação ao pé de repouso (px de arte): footX + para a frente, footY + para cima. Ordem: TP, TL, DP, DL. */
+    val footX = FloatArray(4)
+    val footY = FloatArray(4)
+
     fun reset() {
         lift = 0f; stretch = 0f; lean = 0f; sway = 0f; headDx = 0f; headDy = 0f; headLean = 0f; headStretch = 0f
         belly = 0f; wing = 0f; wingPhase = 0f; eyeClosed = 0f; eyeWide = 0f; eyeGlow = 0f
         breath = 0f; neck = 0f; headAng = 0f; mane = 0f; wingA = 0f; wingTip = 0f; wingF = 0f; wingFold = 0f
         tail1 = 0f; tail2 = 0f; tail3 = 0f; tail4 = 0f; turn = 1f
+        crouch = 0f; pitch = 0f; tuck = 0f; wingLen = 1f; wingFLen = 1f
+        for (i in 0 until 4) { footX[i] = 0f; footY[i] = 0f }
     }
 
     fun set(o: PuppetPose) {
@@ -91,6 +107,8 @@ class PuppetPose {
         breath = o.breath; neck = o.neck; headAng = o.headAng; mane = o.mane; wingA = o.wingA; wingTip = o.wingTip
         wingF = o.wingF; wingFold = o.wingFold; tail1 = o.tail1; tail2 = o.tail2; tail3 = o.tail3; tail4 = o.tail4
         turn = o.turn; flipDisp = o.flipDisp; flipDriven = o.flipDriven
+        crouch = o.crouch; pitch = o.pitch; tuck = o.tuck; wingLen = o.wingLen; wingFLen = o.wingFLen
+        for (i in 0 until 4) { footX[i] = o.footX[i]; footY[i] = o.footY[i] }
     }
 
     /** this = a + (b - a) * t. */
@@ -101,6 +119,12 @@ class PuppetPose {
         belly = m(a.belly, b.belly, t); wing = m(a.wing, b.wing, t); wingPhase = m(a.wingPhase, b.wingPhase, t)
         eyeClosed = m(a.eyeClosed, b.eyeClosed, t); eyeWide = m(a.eyeWide, b.eyeWide, t)
         eyeGlow = m(a.eyeGlow, b.eyeGlow, t)
+        breath = m(a.breath, b.breath, t); neck = m(a.neck, b.neck, t); headAng = m(a.headAng, b.headAng, t); mane = m(a.mane, b.mane, t)
+        wingA = m(a.wingA, b.wingA, t); wingTip = m(a.wingTip, b.wingTip, t); wingF = m(a.wingF, b.wingF, t); wingFold = m(a.wingFold, b.wingFold, t)
+        tail1 = m(a.tail1, b.tail1, t); tail2 = m(a.tail2, b.tail2, t); tail3 = m(a.tail3, b.tail3, t); tail4 = m(a.tail4, b.tail4, t)
+        crouch = m(a.crouch, b.crouch, t); pitch = m(a.pitch, b.pitch, t); tuck = m(a.tuck, b.tuck, t)
+        wingLen = m(a.wingLen, b.wingLen, t); wingFLen = m(a.wingFLen, b.wingFLen, t)
+        for (i in 0 until 4) { footX[i] = m(a.footX[i], b.footX[i], t); footY[i] = m(a.footY[i], b.footY[i], t) }
     }
 
     private fun m(a: Float, b: Float, t: Float) = a + (b - a) * t

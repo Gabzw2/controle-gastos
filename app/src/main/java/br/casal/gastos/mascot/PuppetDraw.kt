@@ -127,7 +127,11 @@ fun DrawScope.drawPuppet(
         if (raster != null) raster.drawGround(this, aura, feet) else drawAuraGround(aura, feet, g.bodyPx, auraPp)
     }
     if (showShadow && a > 0f) drawPuppetShadow(g, pose.lift, mascotPose.scaleX, a)
-    if (luz != null && a > 0f) drawSombraProjetada(feet, g.bodyPx * 0.85f, luz.comAlfa(a))
+    if (luz != null && a > 0f) {
+        // a sombra no piso encolhe e clareia com a altura (voo/pulo), como a de contato
+        val k = 1f / (1f + max(0f, pose.lift) / max(1f, meta.altura.toFloat()) * 2.4f)
+        drawSombraProjetada(feet, g.bodyPx * 0.85f * (0.65f + 0.35f * k), luz.comAlfa(a * k * k))
+    }
     if (aura != null) {
         if (raster != null) raster.drawBack(this, aura, feet) else drawAuraBack(aura, feet, g.bodyPx, auraPp)
     }

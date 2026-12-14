@@ -11,7 +11,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /*
- * Os 13 estados do puppet como CURVAS DE POSE (função do tempo dentro do estado), mais o [PuppetAnimator], que mistura
+ * Os 14 estados do puppet (13 + Voar) como CURVAS DE POSE (função do tempo dentro do estado), mais o [PuppetAnimator], que mistura
  * a troca de estado (~0,2 s), acrescenta o follow-through da cabeça (mola amortecida) e o piscar. Lógica PURA (sem
  * Android / Compose), testada em PuppetStatesTest. Os nomes são os de [MascotClipNames]: o [MascotClipPlayer] continua
  * escolhendo o estado; aqui só se diz COMO cada um se move.
@@ -31,7 +31,8 @@ object PuppetStates {
         MascotClipNames.IDLE -> 3.2f
         MascotClipNames.HAPPY -> 1.6f
         MascotClipNames.CELEBRATE -> 2.6f
-        MascotClipNames.WALK -> 0.9f
+        MascotClipNames.WALK -> PuppetGait.WALK_T
+        MascotClipNames.FLY -> PuppetGait.FLY_T
         MascotClipNames.WAVE -> 2.2f
         MascotClipNames.TALK -> 1.2f
         MascotClipNames.THINK -> 3.0f
@@ -48,12 +49,15 @@ object PuppetStates {
     fun playerClips(): Map<String, MascotClip> {
         val out = LinkedHashMap<String, MascotClip>()
         var i = 0
-        for (n in MascotClipNames.ALL) out[n] = MascotClip(i++, duration(n))
+        for (n in MascotClipNames.ALL_PUPPET) out[n] = MascotClip(i++, duration(n))
         return out
     }
 
-    /** O estado [name] existe? (os 13 nomes de [MascotClipNames]). */
-    fun isKnown(name: String) = name in MascotClipNames.ALL
+    /** O estado [name] existe? (os 13 nomes de [MascotClipNames] + Voar). */
+    fun isKnown(name: String) = name in MascotClipNames.ALL_PUPPET
+
+    /** Estados de ciclo fechado (andar e voar): todos os osciladores seguem a fase do ciclo, sem mola nem relógio livre. */
+    fun isGait(name: String) = name == MascotClipNames.WALK || name == MascotClipNames.FLY
 
     /** Pose-alvo do estado [name] no instante [t] (s desde o início do estado); preenche [out] por completo. */
     fun sample(name: String, t: Float, input: PuppetInput, out: PuppetPose) {
@@ -61,7 +65,8 @@ object PuppetStates {
         when (name) {
             MascotClipNames.HAPPY -> happy(t, out)
             MascotClipNames.CELEBRATE -> celebrate(t, out)
-            MascotClipNames.WALK -> walk(t, out)
+            MascotClipNames.WALK -> PuppetGait.walk(t, out)
+            MascotClipNames.FLY -> PuppetGait.fly(t, out)
             MascotClipNames.WAVE -> wave(t, out)
             MascotClipNames.TALK -> talk(t, input.talk, out)
             MascotClipNames.THINK -> think(t, out)
@@ -95,6 +100,7 @@ object PuppetStates {
     private val SHYM = Mood(0.40f, 0.024f, 0.08f, 0.60f, 0.030f, 0.40f, 0.35f, 0.06f, -0.04f, 0.2f)
     private val ANGRYM = Mood(1.15f, 0.034f, 0.26f, 3.20f, 0.060f, 3.00f, 0f, 0.04f, 0f, 1f)
     private val WALKM = Mood(0.55f, 0.020f, 0.16f, 1.10f, 0.070f, 1.10f, 0f, 0f, 0f, 0.1f)
+    private val FLYM = Mood(0.55f, 0.030f, 0.12f, 1.00f, 0.060f, 1.00f, 0f, 0f, 0f, 0.1f)
 
     fun mood(name: String): Mood = when (name) {
         MascotClipNames.HAPPY, MascotClipNames.CELEBRATE, MascotClipNames.WAVE -> HAPPYM
@@ -104,6 +110,7 @@ object PuppetStates {
         MascotClipNames.SAD -> SADM
         MascotClipNames.SHY -> SHYM
         MascotClipNames.WALK -> WALKM
+        MascotClipNames.FLY -> FLYM
         else -> CALM
     }
 
@@ -181,19 +188,6 @@ object PuppetStates {
         o.eyeClosed = 0.5f * plateau(t, 0.1f, 0.25f, 2.0f, 2.4f)
         o.eyeGlow = 0.8f * plateau(t, 0.05f, 0.3f, 2.1f, 2.6f)
         o.belly = 0.04f * plateau(t, 0.1f, 0.3f, 2.2f, 2.6f)
-    }
-
-    private fun walk(t: Float, o: PuppetPose) {
-        val ph = TAU * t / 0.9f
-        o.lift = 7f * abs(sin(ph))                 // dois passos por ciclo: bob vertical
-        o.stretch = -0.032f * cos(2f * ph)           // comprime ao pisar
-        o.lean = 0.065f + 0.03f * sin(ph)            // inclinado para a frente, balançando de um pé para o outro
-        o.sway = 4.6f * sin(ph)                      // peso de um pé para o outro (pés plantados)
-        o.headLean = -0.012f * sin(ph)
-        o.wing = 2.6f
-        o.wingPhase = ph * 1.5f
-        o.belly = 0.012f * cos(2f * ph)
-        o.eyeGlow = 0.3f
     }
 
     private fun wave(t: Float, o: PuppetPose) {
@@ -362,7 +356,11 @@ class PuppetAnimator(private val meta: PuppetMeta, private val seed: Int = 7) {
     private val target = PuppetPose()
     private val prev = PuppetPose()
     private var blendT = BLEND_SEC
+    private var blendDur = BLEND_SEC
     private var started = false
+
+    /** 0 = movimento livre (osciladores por humor + molas); 1 = estado de ciclo fechado (andar/voar), sem osciladores livres. */
+    private var gaitW = 0f
 
     // mola da cabeça
     private var px = 0f
@@ -415,16 +413,21 @@ class PuppetAnimator(private val meta: PuppetMeta, private val seed: Int = 7) {
         } else if (nm != state) {
             prev.set(raw)
             blendT = 0f
+            // decolar/pousar é mais lento que as trocas comuns
+            blendDur = if (nm == MascotClipNames.FLY || state == MascotClipNames.FLY) BLEND_FLY_SEC else BLEND_SEC
             state = nm
         }
         stateTime = ts
         if (!reducedMotion) clock += dt
 
         PuppetStates.sample(state, ts, input, target)
-        if (blendT < BLEND_SEC) {
+        if (blendT < blendDur) {
             blendT += dt
-            raw.lerp(prev, target, PuppetRig.smooth01(blendT / BLEND_SEC))
+            raw.lerp(prev, target, PuppetRig.smooth01(blendT / blendDur))
         } else raw.set(target)
+        // peso do ciclo fechado: rampa linear (chega a exatamente 1 e a exatamente 0)
+        val gStep = dt / GAIT_RAMP_SEC
+        gaitW = if (PuppetStates.isGait(state)) min(1f, gaitW + gStep) else max(0f, gaitW - gStep)
         pose.set(raw)
 
         if (flipInit) {
@@ -461,8 +464,9 @@ class PuppetAnimator(private val meta: PuppetMeta, private val seed: Int = 7) {
             }
         }
         val lim = LAG_LIMIT * meta.altura
-        pose.headDx += ((px - qx) * LAG_GAIN).coerceIn(-lim, lim)
-        pose.headDy += ((py - qy) * LAG_GAIN).coerceIn(-lim, lim)
+        val free = 1f - PuppetRig.smooth01(gaitW)
+        pose.headDx += ((px - qx) * LAG_GAIN).coerceIn(-lim, lim) * free
+        pose.headDy += ((py - qy) * LAG_GAIN).coerceIn(-lim, lim) * free
     }
 
     private fun spring(i: Int, target: Float, hz: Float, zeta: Float, h: Float) {
@@ -494,46 +498,50 @@ class PuppetAnimator(private val meta: PuppetMeta, private val seed: Int = 7) {
         val bvy = ((qy - lastQy) * inv).coerceIn(-400f, 400f) // negativo = subindo
         lastQx = qx; lastQy = qy
 
+        // peso dos osciladores livres: 0 em andar/voar (tudo vem da fase do ciclo, que fecha em loop)
+        val free = 1f - PuppetRig.smooth01(gaitW)
+
         // --- respiração: inspira um pouco mais rápido que expira; o peito escala, o tronco sobe de leve ---
         val b = sin(phBreath) + 0.18f * sin(2f * phBreath + 0.6f)
-        pose.breath = m[1] * b
-        pose.stretch += 0.30f * m[1] * b
+        pose.breath = raw.breath + free * m[1] * b
+        pose.stretch += free * 0.30f * m[1] * b
 
         // --- molas (substeps) ---
         val steps = ceil(dt / SUBSTEP).toInt().coerceIn(1, 12)
         val h = dt / steps
-        val headTarget = raw.headLean * 1.0f + m[7] + 0.018f * sin(phHead) + 0.020f * sin(phBreath - 0.7f) * (m[1] / 0.03f) - bvx * 0.0006f
+        val headTarget = free * (raw.headLean * 1.0f + m[7] + 0.018f * sin(phHead) + 0.020f * sin(phBreath - 0.7f) * (m[1] / 0.03f) - bvx * 0.0006f)
         val upv = -bvy // positivo = subindo
         repeat(steps) {
             spring(SP_HEAD, headTarget, 2.3f, 0.30f, h)
-            spring(SP_MANE, -sp[SP_HEAD] * 1.1f - bvx * 0.0006f + 0.04f * m[9] * sin(phTail * 2.3f), 1.8f, 0.22f, h)
-            spring(SP_WING, (-upv * 0.0006f).coerceIn(-0.22f, 0.22f), 2.2f, 0.28f, h)
-            spring(SP_T1, (-bvx * 0.0004f - upv * 0.0005f).coerceIn(-0.22f, 0.22f), 2.0f, 0.30f, h)
+            spring(SP_MANE, free * (-sp[SP_HEAD] * 1.1f - bvx * 0.0006f + 0.04f * m[9] * sin(phTail * 2.3f)), 1.8f, 0.22f, h)
+            spring(SP_WING, free * (-upv * 0.0006f).coerceIn(-0.22f, 0.22f), 2.2f, 0.28f, h)
+            spring(SP_T1, free * (-bvx * 0.0004f - upv * 0.0005f).coerceIn(-0.22f, 0.22f), 2.0f, 0.30f, h)
             spring(SP_T2, sp[SP_T1] * 0.7f, 2.0f, 0.30f, h)
             spring(SP_T3, sp[SP_T2] * 0.7f, 2.0f, 0.30f, h)
             spring(SP_T4, sp[SP_T3] * 0.7f, 2.0f, 0.30f, h)
         }
-        pose.headAng = sp[SP_HEAD]
-        pose.neck = 0.35f * sp[SP_HEAD] - 0.02f * sin(phBreath - 0.3f)
+        pose.headAng = raw.headAng + sp[SP_HEAD]
+        pose.neck = raw.neck + 0.35f * sp[SP_HEAD] - free * 0.02f * sin(phBreath - 0.3f)
         pose.headAng -= raw.headStretch * 0.5f
-        pose.mane = sp[SP_MANE]
+        pose.mane = raw.mane + sp[SP_MANE]
 
         // --- asas: bater/ondular com a ponta e a asa da frente atrasadas; recolhimento pelo humor ---
         val boost = max(0f, raw.wing - 1.5f) * 0.012f
         val amp = m[4] + boost
         val ww = phWing
-        pose.wingA = amp * (sin(ww) + 0.35f * sin(2f * ww + 1f)) + sp[SP_WING] + 0.012f
-        pose.wingTip = amp * 1.15f * sin(ww - 1.05f) + sp[SP_WING] * 0.7f
-        pose.wingF = amp * 1.25f * sin(ww - 0.55f) - sp[SP_WING] * 0.9f
-        pose.wingFold = m[6]
+        pose.wingA = raw.wingA + free * (amp * (sin(ww) + 0.35f * sin(2f * ww + 1f)) + 0.012f) + sp[SP_WING]
+        pose.wingTip = raw.wingTip + free * amp * 1.15f * sin(ww - 1.05f) + sp[SP_WING] * 0.7f
+        pose.wingF = raw.wingF + free * amp * 1.25f * sin(ww - 0.55f) - sp[SP_WING] * 0.9f
+        pose.wingFold = m[6] * free
 
         // --- cauda: onda com defasagem por segmento (mais amplitude na ponta) + inércia + postura do humor ---
         val ta = m[2]
         val lag = 0.85f
-        pose.tail1 = 0.30f * ta * sin(phTail) + sp[SP_T1] + m[8] * 0.2f
-        pose.tail2 = 0.60f * ta * sin(phTail - lag) + sp[SP_T2] * 0.6f + m[8] * 0.3f
-        pose.tail3 = 0.95f * ta * sin(phTail - 2f * lag) + sp[SP_T3] * 0.6f + m[8] * 0.5f
-        pose.tail4 = 1.25f * ta * sin(phTail - 3f * lag) + sp[SP_T4] * 0.6f + m[8] * 0.6f
+        val dr = free * m[8]
+        pose.tail1 = raw.tail1 + free * 0.30f * ta * sin(phTail) + sp[SP_T1] + dr * 0.2f
+        pose.tail2 = raw.tail2 + free * 0.60f * ta * sin(phTail - lag) + sp[SP_T2] * 0.6f + dr * 0.3f
+        pose.tail3 = raw.tail3 + free * 0.95f * ta * sin(phTail - 2f * lag) + sp[SP_T3] * 0.6f + dr * 0.5f
+        pose.tail4 = raw.tail4 + free * 1.25f * ta * sin(phTail - 3f * lag) + sp[SP_T4] * 0.6f + dr * 0.6f
     }
 
     /** Virada limpa: achata a largura, espelha no meio e volta, com um pequeno pulo e bank. */
@@ -583,6 +591,8 @@ class PuppetAnimator(private val meta: PuppetMeta, private val seed: Int = 7) {
 
     companion object {
         const val BLEND_SEC = 0.2f
+        const val BLEND_FLY_SEC = 0.55f
+        private const val GAIT_RAMP_SEC = 0.45f
         private const val MAX_DT = 0.05f
         private const val SUBSTEP = 1f / 120f
         private const val TAU = (2.0 * PI).toFloat()

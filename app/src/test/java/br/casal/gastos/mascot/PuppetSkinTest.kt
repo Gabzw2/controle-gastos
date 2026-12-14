@@ -25,7 +25,7 @@ class PuppetSkinTest {
     private fun at(x: Float, y: Float, p: PuppetPose): Pair<Float, Float> { rig.deform(x, y, p, out); return out[0] to out[1] }
 
     @Test fun parsesBonesAndRejectsGarbage() {
-        assertEquals(13, skin.boneCount)
+        assertEquals(21, skin.boneCount) // 13 do corpo + 4 patas x 2 segmentos
         assertTrue(skin.index("cabeca") > skin.index("pescoco"))
         assertNull(PuppetSkin.parse("lixo"))
         assertNull(PuppetSkin.parse("""{"tam":320,"ossos":[],"regioes":[]}"""))
@@ -46,12 +46,15 @@ class PuppetSkinTest {
     }
 
     @Test fun regionsOwnTheirParts() {
-        assertTrue(skin.weightAt(skin.index("raiz"), 115f, 292f) > 0.9f)             // pata de trás
+        assertTrue(skin.weightAt(skin.index("canelaTL"), 115f, 292f) > 0.9f)         // pata de trás, longe
+        assertTrue(skin.weightAt(skin.index("canelaTP"), 208f, 292f) > 0.9f)         // pata de trás, perto
+        assertTrue(skin.weightAt(skin.index("antebracoDP"), 285f, 285f) > 0.9f)      // pata da frente, perto
+        assertTrue(skin.weightAt(skin.index("antebracoDL"), 252f, 288f) > 0.9f)      // pata da frente, longe (o que aparece)
         assertTrue(skin.weightAt(skin.index("cabeca"), 247f, 114f) > 0.95f)          // olho
         assertTrue(skin.weightAt(skin.index("asaT2"), 30f, 118f) > 0.9f)             // ponta da asa de trás
         assertTrue(skin.weightAt(skin.index("cauda4"), 62f, 198f) > 0.9f)            // cristal
         assertTrue(skin.weightAt(skin.index("asaF"), 295f, 215f) > 0.9f)             // asa da frente
-        assertTrue(skin.weightAt(skin.index("peito"), 240f, 232f) > 0.6f)            // barriga clara
+        assertTrue(skin.weightAt(skin.index("peito"), 232f, 228f) > 0.6f)            // barriga clara
     }
 
     @Test fun restPoseIsIdentity() {
@@ -67,26 +70,29 @@ class PuppetSkinTest {
             stretch = -0.15f; lean = 0.08f; sway = 6f; breath = 0.05f; belly = 0.06f; headAng = 0.2f
             wingA = 0.3f; tail1 = 0.2f; tail2 = 0.2f; tail3 = 0.2f; tail4 = 0.2f
         }
-        for ((x, y) in listOf(115f to 295f, 195f to 296f, 270f to 292f)) {
-            val (nx, ny) = at(x, y, p)
-            assertEquals(x, nx, 1.0f); assertEquals(y, ny, 1.0f)
+        // pés (IK): o ponto de apoio de cada pata continua no chão, a rotação do tronco e o balanço não o arrastam
+        for (leg in 0 until 4) {
+            val (fx, fy) = skin.footRest(leg)
+            val (nx, ny) = at(fx, fy, p)
+            assertEquals("pé $leg x", fx, nx, 1.0f); assertEquals("pé $leg y", fy, ny, 1.0f)
         }
     }
 
     @Test fun liftRaisesFeetToo() {
-        val (_, ny) = at(115f, 295f, PuppetPose().apply { lift = 20f })
-        assertEquals(275f, ny, 0.5f)
+        val (fx, fy) = skin.footRest(1)
+        val (_, ny) = at(fx, fy, PuppetPose().apply { lift = 20f })
+        assertEquals(fy - 20f, ny, 0.8f)
     }
 
     @Test fun breathingDoesNotMoveHeadOrFeet() {
         val p = PuppetPose().apply { breath = 0.05f }
-        for ((x, y) in listOf(247f to 114f, 262f to 40f, 115f to 295f)) {
+        for ((x, y) in listOf(247f to 114f, 262f to 40f, 117f to 293f)) {
             val (nx, ny) = at(x, y, p)
             assertEquals(x, nx, 0.6f); assertEquals(y, ny, 0.6f)
         }
         // mas o peito muda de tamanho
-        val (cx, _) = at(280f, 238f, p)
-        assertTrue("peito alarga ${cx - 280f}", cx - 280f > 1f)
+        val (cx, _) = at(252f, 230f, p)
+        assertTrue("peito alarga ${cx - 252f}", cx - 252f > 1f)
     }
 
     @Test fun faceAndHornsAreRigidUnderSquashAndStretch() {

@@ -296,7 +296,7 @@ private fun AnimationTestSection(controller: MascotController, onSpeak: () -> Un
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            MascotClipNames.ALL.forEach { name ->
+            MascotClipNames.ALL_PUPPET.forEach { name ->
                 FilterChip(
                     selected = false,
                     enabled = controller.loaded && name in controller.clipNames,

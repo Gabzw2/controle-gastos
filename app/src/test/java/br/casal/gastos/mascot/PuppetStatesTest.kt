@@ -8,21 +8,22 @@ class PuppetStatesTest {
     private val meta = PuppetMeta.parse("""{"tam":320,"peY":300,"caixa":[10,30,310,300],"olhos":[205,87,233,109],"cabecaY":114}""")!!
     private val input = PuppetInput()
 
-    @Test fun thirteenStatesWithDurations() {
+    @Test fun fourteenStatesWithDurations() {
         val clips = PuppetStates.playerClips()
-        assertEquals(13, clips.size)
-        assertEquals(MascotClipNames.ALL.toSet(), clips.keys)
+        assertEquals(14, clips.size) // os 13 + Voar
+        assertEquals(MascotClipNames.ALL_PUPPET.toSet(), clips.keys)
+        assertTrue(MascotClipNames.FLY in clips && MascotClipNames.FLY !in MascotClipNames.ALL)
         assertTrue(clips.values.all { it.durationSec > 0.5f })
     }
 
     @Test fun allPosesAreFiniteAndBounded() {
         val p = PuppetPose()
-        for (n in MascotClipNames.ALL) {
+        for (n in MascotClipNames.ALL_PUPPET) {
             var t = 0f
             while (t <= PuppetStates.duration(n)) {
                 PuppetStates.sample(n, t, input, p)
-                for (v in listOf(p.lift, p.stretch, p.lean, p.sway, p.headDx, p.headDy, p.headLean, p.headStretch, p.belly, p.wing, p.eyeClosed, p.eyeWide, p.eyeGlow)) assertTrue("$n $t", v.isFinite())
-                assertTrue("$n lift", p.lift in -0.1f..70f)
+                for (v in listOf(p.lift, p.stretch, p.lean, p.sway, p.headDx, p.headDy, p.headLean, p.headStretch, p.belly, p.wing, p.eyeClosed, p.eyeWide, p.eyeGlow, p.crouch, p.pitch, p.tuck, p.wingLen, p.wingFLen, p.wingA, p.wingTip, p.tail4, p.footX[0], p.footY[3])) assertTrue("$n $t", v.isFinite())
+                assertTrue("$n lift", p.lift in -0.1f..(if (n == MascotClipNames.FLY) 115f else 70f))
                 assertTrue("$n stretch", p.stretch in -0.3f..0.3f)
                 assertTrue("$n eye", p.eyeClosed in 0f..1f && p.eyeWide in 0f..1f)
                 t += 0.02f

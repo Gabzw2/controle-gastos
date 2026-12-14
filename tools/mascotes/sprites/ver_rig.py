@@ -2,7 +2,7 @@
 """Confere o rig: desenha regioes, pivos, ossos e o mapa de pesos por cima da imagem.
 
 uso: python3 tools/mascotes/sprites/ver_rig.py [--rig negro_rig.json] [--png negro.png] [--saida /tmp/partes]
-Gera: rig_regioes.png (poligonos + pivos), rig_pesos.png (osso dominante colorido), rig_folha.png (peso de cada osso).
+Gera: rig_regioes.png (poligonos + pivos + pes do IK), rig_patas.png (recorte ampliado das patas), rig_pesos.png (osso dominante colorido), rig_folha.png (peso de cada osso).
 """
 import argparse
 import colorsys
@@ -36,7 +36,9 @@ def main():
     ap.add_argument("--rig", default=os.path.join(DIR, "negro_rig.json"))
     ap.add_argument("--png", default=os.path.join(DIR, "negro.png"))
     ap.add_argument("--saida", default="/tmp/partes")
+    ap.add_argument("--patas", default="80,200,310,310", help="recorte x0,y0,x1,y1 (px de arte) de rig_patas.png")
     a = ap.parse_args()
+    a.patas = [int(v) for v in a.patas.split(",")]
     os.makedirs(a.saida, exist_ok=True)
     rig = rp.carregar(a.rig)
     ossos = rig["ossos"]
@@ -69,7 +71,26 @@ def main():
         if o["pai"]:
             px, py = ossos[idx[o["pai"]]]["pivo"]
             d.line([(x * S, y * S), (px * S, py * S)], fill=(0, 0, 0), width=1)
+        if "ponta" in o:  # pe (efetuador do IK): cruz + segmento joelho -> pe
+            qx, qy = o["ponta"]
+            d.line([(x * S, y * S), (qx * S, qy * S)], fill=c, width=2)
+            d.line([(qx * S - 7, qy * S), (qx * S + 7, qy * S)], fill=(255, 0, 0), width=2)
+            d.line([(qx * S, qy * S - 7), (qx * S, qy * S + 7)], fill=(255, 0, 0), width=2)
     img.save(os.path.join(a.saida, "rig_regioes.png"))
+    # recorte ampliado das patas (conferir pivos, joelhos e pes): grade a cada 10 px de arte
+    x0, y0, x1, y1 = a.patas
+    z = 6
+    crop = img.crop((x0 * S, y0 * S, x1 * S, y1 * S)).resize(((x1 - x0) * z, (y1 - y0) * z), Image.LANCZOS)
+    dz = ImageDraw.Draw(crop)
+    for v in range((x0 // 10) * 10, x1, 10):
+        if v >= x0:
+            dz.line([((v - x0) * z, 0), ((v - x0) * z, crop.height)], fill=(255, 255, 0), width=1)
+            dz.text(((v - x0) * z + 2, 2), str(v), fill=(0, 0, 0))
+    for v in range((y0 // 10) * 10, y1, 10):
+        if v >= y0:
+            dz.line([(0, (v - y0) * z), (crop.width, (v - y0) * z)], fill=(255, 255, 0), width=1)
+            dz.text((2, (v - y0) * z + 2), str(v), fill=(0, 0, 0))
+    crop.save(os.path.join(a.saida, "rig_patas.png"))
 
     # 2) osso dominante colorido (so onde ha alfa), mistura com a arte
     img2, im = fundo(a.png, S)

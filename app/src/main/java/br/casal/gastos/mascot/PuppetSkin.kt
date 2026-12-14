@@ -1,5 +1,7 @@
 package br.casal.gastos.mascot
 
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -25,6 +27,11 @@ class PuppetSkin private constructor(
     private val parent: IntArray,
     private val pivX: FloatArray,
     private val pivY: FloatArray,
+    /** Pé (efetuador do IK) dos ossos de canela/antebraço; NaN nos demais. */
+    private val endX: FloatArray,
+    private val endY: FloatArray,
+    /** Lado do joelho (+1 / -1) por osso de canela; 0 nos demais. */
+    private val bendSide: IntArray,
     private val grid: Int,
     private val n: Int,
     /** pesos[osso][celula], celula = r * n + c, centro da célula em ((c+.5)*grid, (r+.5)*grid). */
@@ -37,6 +44,48 @@ class PuppetSkin private constructor(
 
     private val role = IntArray(names.size) { ROLES.indexOf(names[it]) }
     private val ang = FloatArray(names.size)
+
+    /** Ossos de cada pata (0 traseira perto, 1 traseira longe, 2 dianteira perto, 3 dianteira longe): coxa/braço e canela/antebraço, ou -1. */
+    private val legUp = IntArray(LEGS) { k -> names.indexOf(LEG_BONES[k * 2]) }
+    private val legLow = IntArray(LEGS) { k -> names.indexOf(LEG_BONES[k * 2 + 1]) }
+    private val legLen1 = FloatArray(LEGS)
+    private val legLen2 = FloatArray(LEGS)
+    private val legRest1 = FloatArray(LEGS) // ângulo de repouso da coxa (hip -> joelho)
+    private val legRest2 = FloatArray(LEGS) // ângulo de repouso da canela (joelho -> pé)
+    private val footX0 = FloatArray(LEGS)
+    private val footY0 = FloatArray(LEGS)
+    private val tuckX = FloatArray(LEGS)
+    private val tuckY = FloatArray(LEGS)
+    private val legA2 = FloatArray(LEGS)
+    private val legSide = IntArray(LEGS)
+
+    init {
+        for (k in 0 until LEGS) {
+            val u = legUp[k]; val l = legLow[k]
+            if (u < 0 || l < 0 || endX[l].isNaN()) { legUp[k] = -1; legLow[k] = -1; continue }
+            legLen1[k] = hypot(pivX[l] - pivX[u], pivY[l] - pivY[u])
+            legLen2[k] = hypot(endX[l] - pivX[l], endY[l] - pivY[l])
+            legRest1[k] = atan2(pivY[l] - pivY[u], pivX[l] - pivX[u])
+            legRest2[k] = atan2(endY[l] - pivY[l], endX[l] - pivX[l])
+            // lado do joelho no repouso (a perna do IK tem de reproduzir a arte): do próprio desenho; o "dobra" do json só desempata
+            val rest = sin(legRest1[k] - atan2(endY[l] - pivY[u], endX[l] - pivX[u]))
+            legSide[k] = if (abs(rest) > 0.02f) (if (rest > 0f) 1 else -1) else (if (bendSide[l] != 0) bendSide[l] else 1)
+            footX0[k] = endX[l]; footY0[k] = endY[l]
+            // pata recolhida (voo): o vetor quadril->pé de repouso girado para trás (sentido horário na tela) e encurtado
+            val vx = endX[l] - pivX[u]; val vy = endY[l] - pivY[u]
+            val th = if (k < 2) TUCK_REAR else TUCK_FRONT
+            val sc = if (k < 2) 0.86f else 0.72f
+            tuckX[k] = (vx * cos(th) - vy * sin(th)) * sc
+            tuckY[k] = (vx * sin(th) + vy * cos(th)) * sc
+        }
+    }
+
+    /** A skin tem as 4 patas (ossos de coxa/canela com pé definido)? */
+    val hasLegs: Boolean get() = legUp[0] >= 0 && legUp[1] >= 0 && legUp[2] >= 0 && legUp[3] >= 0
+
+    /** Pé de repouso (px de arte) da pata [leg] (0 TP, 1 TL, 2 DP, 3 DL) e comprimentos dos 2 segmentos. */
+    fun footRest(leg: Int): Pair<Float, Float> = footX0[leg] to footY0[leg]
+    fun legReach(leg: Int): Float = legLen1[leg] + legLen2[leg]
 
     /** Matrizes por osso (a,b,c,d,tx,ty): x' = a x + b y + tx; y' = c x + d y + ty. */
     fun newTransforms() = FloatArray(boneCount * 6)
@@ -90,9 +139,9 @@ class PuppetSkin private constructor(
             val wy = pc * px + pd * py + pty
             var a = 0f; var sx = 1f; var sy = 1f; var tx = 0f; var ty = 0f
             when (role[i]) {
-                R_RAIZ -> ty = -p.lift
+                R_RAIZ -> ty = -p.lift + p.crouch
                 R_TORSO -> {
-                    a = kotlin.math.atan(p.lean)
+                    a = kotlin.math.atan(p.lean) + p.pitch
                     sy = 1f + p.stretch
                     sx = 1f / (1f + p.stretch)
                     tx = p.sway
@@ -107,18 +156,27 @@ class PuppetSkin private constructor(
                 R_ASA_T -> {
                     a = p.wingA - 0.55f * p.wingFold
                     val k = 1f - 0.2f * p.wingFold
-                    sx = k; sy = k
+                    // comprimento da asa (encurta na subida): a escala é ao longo do eixo da asa; a largura acompanha um pouco
+                    sx = k * p.wingLen; sy = k * (1f + (p.wingLen - 1f) * 0.35f)
                 }
                 R_ASA_T2 -> a = p.wingTip - 0.25f * p.wingFold
                 R_ASA_F -> {
                     a = -p.wingF + 0.45f * p.wingFold
                     val k = 1f - 0.15f * p.wingFold
-                    sx = k; sy = k
+                    sx = k * p.wingFLen; sy = k * (1f + (p.wingFLen - 1f) * 0.35f)
                 }
                 R_CAUDA1 -> a = p.tail1
                 R_CAUDA2 -> a = p.tail2
                 R_CAUDA3 -> a = p.tail3
                 R_CAUDA4 -> a = p.tail4
+                else -> if (role[i] >= R_LEG0) {
+                    val k = (role[i] - R_LEG0) / 2
+                    if (legUp[k] < 0) { /* sem as patas no rig: nada */ }
+                    else if ((role[i] - R_LEG0) % 2 == 0) {
+                        // coxa: IK de 2 ossos com o pé no alvo do mundo; devolve o ângulo da coxa e guarda o da canela
+                        a = solveLeg(k, wx, wy, pang, p)
+                    } else a = legA2[k]
+                }
             }
             val wa = pang + a
             val cs = cos(wa); val sn = sin(wa)
@@ -131,7 +189,45 @@ class PuppetSkin private constructor(
         }
     }
 
+    /**
+     * IK analítico de 2 ossos da pata [k]: o quadril está em ([hx],[hy]) (mundo, já com o movimento do tronco). O alvo do pé
+     * é o pé de repouso + (footX, -footY - lift): o pé FICA NO CHÃO enquanto o corpo balança, e sai do chão com o pulo/voo;
+     * com tuck > 0 vai para a posição recolhida (patas dobradas para trás). Fora de alcance a pata estica (o pé não chega).
+     * Devolve o ângulo LOCAL da coxa e guarda o da canela em [legA2].
+     */
+    private fun solveLeg(k: Int, hx: Float, hy: Float, parentAng: Float, p: PuppetPose): Float {
+        var tx = footX0[k] + p.footX[k]
+        var ty = footY0[k] - p.footY[k] - p.lift
+        val tk = p.tuck
+        if (tk > 0f) {
+            tx += (hx + tuckX[k] - tx) * tk
+            ty += (hy + tuckY[k] - ty) * tk
+        }
+        val l1 = legLen1[k]; val l2 = legLen2[k]
+        var dx = tx - hx; var dy = ty - hy
+        var d = hypot(dx, dy)
+        val dMax = (l1 + l2) * 0.9995f
+        val dMin = abs(l1 - l2) + 0.5f
+        if (d < 1e-3f) { dx = 0f; dy = 1f; d = 1e-3f }
+        val dc = d.coerceIn(dMin, dMax)
+        val base = atan2(dy, dx)
+        val cosA = ((l1 * l1 + dc * dc - l2 * l2) / (2f * l1 * dc)).coerceIn(-1f, 1f)
+        val al = kotlin.math.acos(cosA)
+        val side = legSide[k]
+        val th1 = base + side * al
+        val kx = hx + l1 * cos(th1); val ky = hy + l1 * sin(th1)
+        val fx = hx + dc * cos(base); val fy = hy + dc * sin(base)
+        val th2 = atan2(fy - ky, fx - kx)
+        legA2[k] = (th2 - legRest2[k]) - (th1 - legRest1[k])
+        return (th1 - legRest1[k]) - parentAng
+    }
+
     companion object {
+        const val LEGS = 4
+        private const val TUCK_REAR = 1.05f
+        private const val TUCK_FRONT = 0.55f
+        private val LEG_BONES = listOf("coxaTP", "canelaTP", "coxaTL", "canelaTL", "bracoDP", "antebracoDP", "bracoDL", "antebracoDL")
+        private const val R_LEG0 = 13
         private const val R_RAIZ = 0
         private const val R_TORSO = 1
         private const val R_PEITO = 2
@@ -145,7 +241,7 @@ class PuppetSkin private constructor(
         private const val R_CAUDA2 = 10
         private const val R_CAUDA3 = 11
         private const val R_CAUDA4 = 12
-        private val ROLES = listOf("raiz", "torso", "peito", "pescoco", "cabeca", "crina", "asaT", "asaT2", "asaF", "cauda1", "cauda2", "cauda3", "cauda4")
+        private val ROLES = listOf("raiz", "torso", "peito", "pescoco", "cabeca", "crina", "asaT", "asaT2", "asaF", "cauda1", "cauda2", "cauda3", "cauda4") + LEG_BONES
 
         /** Lê o <skin>_rig.json e calcula os pesos. Null se o json é inválido. */
         fun parse(json: String): PuppetSkin? = try {
@@ -169,6 +265,9 @@ class PuppetSkin private constructor(
             val parent = IntArray(names.size)
             val pivX = FloatArray(names.size)
             val pivY = FloatArray(names.size)
+            val endX = FloatArray(names.size) { Float.NaN }
+            val endY = FloatArray(names.size) { Float.NaN }
+            val bend = IntArray(names.size)
             for ((i, b) in bones.withIndex()) {
                 b as Map<*, *>
                 val pn = b["pai"] as? String
@@ -176,6 +275,8 @@ class PuppetSkin private constructor(
                 if (parent[i] >= i) return null // pais antes dos filhos
                 val (x, y) = pt(b["pivo"])
                 pivX[i] = x; pivY[i] = y
+                if (b["ponta"] != null) { val (ex, ey) = pt(b["ponta"]); endX[i] = ex; endY[i] = ey }
+                bend[i] = (b["dobra"] as? Number)?.toInt()?.coerceIn(-1, 1) ?: 0
             }
             val base = names.indexOf((root["base"] as? String) ?: "torso").let { if (it < 0) 0 else it }
             val regs = root["regioes"] as? List<*> ?: return null
@@ -228,7 +329,7 @@ class PuppetSkin private constructor(
                 if (s < 1e-9f) { w[base][i] = 1f; continue }
                 for (b in names.indices) w[b][i] /= s
             }
-            return PuppetSkin(tam, names, parent, pivX, pivY, grid, n, w)
+            return PuppetSkin(tam, names, parent, pivX, pivY, endX, endY, bend, grid, n, w)
         }
 
         private fun smooth01(x: Float): Float { val k = x.coerceIn(0f, 1f); return k * k * (3f - 2f * k) }
