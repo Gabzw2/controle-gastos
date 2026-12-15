@@ -40,7 +40,10 @@ object PrintParser {
         val t = ls.joinToString("\n") { it.f }
         fun tem(vararg p: String) = p.any { t.contains(it) }
         val linhaDePessoa = ls.any { val x = it.f.trimStart(); x.startsWith("de ") || x.startsWith("para ") }
-        if (tem("comprovante") || (pixDirecao.containsMatchIn(t) && (rotulosDePessoa.any { t.contains(it) } || linhaDePessoa))) {
+        // comprovante tem um valor (às vezes mais um, de tarifa); lista com "Ver comprovante" ou "Para Fulano" não é
+        val linhasComValor = ls.count { !ignoravel(it) && PrintTexto.valores(it).isNotEmpty() }
+        val umValor = linhasComValor <= 2
+        if (umValor && (tem("comprovante") || (pixDirecao.containsMatchIn(t) && (rotulosDePessoa.any { t.contains(it) } || linhaDePessoa)))) {
             return TipoPrint.COMPROVANTE
         }
         if (tem("taxa de entrega", "entregador") || (tem("pedido") && tem("itens"))) return TipoPrint.PEDIDO_DELIVERY
@@ -163,15 +166,16 @@ object PrintParser {
 
             // descrição: a própria linha; senão a última solta que não seja operação; senão 1 linha à frente
             var origem = Origem.PROPRIA
-            var desc = propria.takeUnless { generica(it) }
+            var desc = semPrefixoDePessoa(propria).takeUnless { generica(it) }
             if (desc == null) {
-                desc = soltas.asReversed().map { PrintTexto.descricao(it, PrintTexto.datas(it, hoje).map { d -> d.range }) }
-                    .firstOrNull { !generica(it) }
+                desc = soltas.asReversed()
+                    .map { semPrefixoDePessoa(PrintTexto.descricao(it, PrintTexto.datas(it, hoje).map { d -> d.range })) }
+                    .firstOrNull { !generica(it) && !ignoravelTexto(it) }
             }
             if (desc == null) {
                 val prox = ls.getOrNull(i)
                 if (prox != null && podeSerSubtitulo(prox, hoje)) {
-                    val t = PrintTexto.descricao(prox, emptyList())
+                    val t = semPrefixoDePessoa(PrintTexto.descricao(prox, emptyList()))
                     if (!generica(t)) {
                         desc = t
                         origem = Origem.ADIANTE
@@ -218,10 +222,18 @@ object PrintParser {
         return ResultadoPrint(tipo, candidatos, ignoradas)
     }
 
+    private val prefixoDePessoa = Regex("""^(?i)(para|de|pix para|pix de|enviado para|recebido de)\s+(?=\p{L})""")
+    private val linkDeComprovante = Regex("""(?<![a-z])(ver comprovante|ver detalhes|comprovante)(?![a-z])""")
+
+    /** "Para Fulano" / "De Ciclano" (listas de Pix) => "Fulano" / "Ciclano". */
+    private fun semPrefixoDePessoa(s: String): String = s.replace(prefixoDePessoa, "")
+
+    private fun ignoravelTexto(s: String): Boolean = linkDeComprovante.containsMatchIn(PrintTexto.dobrar(s))
+
     private fun podeSerSubtitulo(l: Linha, hoje: LocalDate): Boolean {
         if (ignoravel(l) || PrintTexto.valores(l).isNotEmpty()) return false
         val d = PrintTexto.datas(l, hoje)
-        return d.isEmpty()
+        return d.isEmpty() && !ignoravelTexto(l.n)
     }
 
     /** Categoria pela descrição; se cair no "Outros", tenta pelas linhas de operação ("Pix enviado" => Transferências). */

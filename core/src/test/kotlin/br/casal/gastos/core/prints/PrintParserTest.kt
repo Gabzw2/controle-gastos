@@ -342,3 +342,31 @@ class PrintParserTest {
         assertEquals("Padaria Sol", c.descricao)
     }
 }
+
+class PrintParserListasDePixTest {
+    private val hoje = LocalDate.of(2026, 12, 15)
+
+    @Test fun listaDeAtividadesComParaEDeNaoViraComprovante() {
+        val r = PrintParser.parse(
+            listOf(
+                "Atividade", "Hoje", "Pix enviado", "Para Fulano de Tal", "- R$ 50,00",
+                "Pix recebido", "De Ciclano Souza", "R$ 20,00", "Ontem", "Pix enviado", "Para Beltrano", "- R$ 7,00",
+            ),
+            hoje,
+        )
+        assertEquals(TipoPrint.EXTRATO, r.tipoPrint)
+        assertEquals(listOf("Fulano de Tal", "Ciclano Souza", "Beltrano"), r.candidatos.map { it.descricao })
+        assertEquals(listOf(EXPENSE, INCOME, EXPENSE), r.candidatos.map { it.tipo })
+        assertEquals(listOf(hoje, hoje, hoje.minusDays(1)), r.candidatos.map { it.data })
+    }
+
+    @Test fun verComprovanteNaListaNaoViraDescricaoNemComprovante() {
+        val r = PrintParser.parse(
+            listOf("Histórico", "14 DEZ", "Transferência enviada", "Maria Lima", "R$ 30,00", "Ver comprovante",
+                "Compra no débito", "Padaria Sol", "R$ 9,90", "Ver comprovante", "Compra no débito", "R$ 4,00"),
+            hoje,
+        )
+        assertEquals(TipoPrint.EXTRATO, r.tipoPrint)
+        assertEquals(listOf("Maria Lima", "Padaria Sol", "Compra no débito"), r.candidatos.map { it.descricao })
+    }
+}
