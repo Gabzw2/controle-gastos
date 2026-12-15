@@ -14,10 +14,31 @@ class MascotEventsTest {
         assertEquals("surpreso", MascotEvents.clipFor(MascotEvent.BIG_EXPENSE))
         assertEquals("comemorar", MascotEvents.clipFor(MascotEvent.GOAL_REACHED))
         assertEquals("comemorar", MascotEvents.clipFor(MascotEvent.INCOME))
-        assertEquals("bravo", MascotEvents.clipFor(MascotEvent.BUDGET_EXCEEDED))
+        assertEquals("pensar", MascotEvents.clipFor(MascotEvent.BUDGET_EXCEEDED))
         assertEquals("pensar", MascotEvents.clipFor(MascotEvent.NAME_REVIEW))
         assertEquals("dormir", MascotEvents.clipFor(MascotEvent.INACTIVITY))
         assertEquals("timido", MascotEvents.clipFor(MascotEvent.REPEATED_TAPS))
+    }
+
+    @Test
+    fun nenhumEventoDeFinancasTocaBravo() {
+        for (e in MascotEvent.entries) {
+            assertTrue("$e", MascotEvents.clipFor(e) != MascotClipNames.ANGRY && MascotEvents.clipFor(e) != MascotClipNames.SAD)
+        }
+    }
+
+    @Test
+    fun eventosDoTreinadorComemoram() {
+        val novos = listOf(
+            MascotEvent.DEBT_PAID, MascotEvent.DEBT_CLEARED, MascotEvent.GOAL_STEP,
+            MascotEvent.STREAK, MascotEvent.ACHIEVEMENT, MascotEvent.PRINT_READ,
+        )
+        val old = setOf("idle", "feliz", "acenar", "triste", "atencao", "andar")
+        for (e in novos) {
+            assertEquals("$e", MascotClipNames.CELEBRATE, MascotEvents.clipFor(e))
+            assertEquals("$e", MascotClipNames.HAPPY, MascotEvents.fallbackFor(e))
+            assertEquals("$e", "feliz", MascotEvents.resolveClip(e) { it in old })
+        }
     }
 
     @Test

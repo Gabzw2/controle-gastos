@@ -86,6 +86,24 @@ class MascotClipPlayerTest {
     }
 
     @Test
+    fun calmoAcenaUsaIdleEPensaDeVezEmQuando() {
+        val p = player(clips + (MascotClipNames.THINK to MascotClip(6, 2.0f)))
+        p.mood = MascotMood.CALMO
+        val seen = mutableListOf<String>()
+        var pensou = 0
+        var prev = ""
+        run(p, 50f) {
+            if (seen.lastOrNull() != p.currentName) seen += p.currentName
+            if (p.currentName == MascotClipNames.THINK && prev != MascotClipNames.THINK) pensou++
+            prev = p.currentName
+        }
+        assertEquals(MascotClipNames.IDLE, seen.first())
+        assertEquals(MascotClipNames.WAVE, seen[1]) // acena ao abrir
+        assertTrue("pensou=$pensou", pensou in 2..4) // a cada 14 a 22 s
+        assertTrue(MascotClipNames.SAD !in seen)
+    }
+
+    @Test
     fun attentionMoodCallsAttentionPeriodically() {
         val p = player()
         p.mood = MascotMood.ATTENTION

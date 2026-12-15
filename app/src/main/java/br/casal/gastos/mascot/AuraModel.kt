@@ -325,6 +325,7 @@ data class AuraDynamics(val intensity: Float, val speed: Float) {
             MascotMood.NEUTRAL -> AuraDynamics(0.9f, 1.0f)
             MascotMood.ATTENTION -> AuraDynamics(1.0f, 1.15f)
             MascotMood.SAD -> AuraDynamics(0.5f, 0.6f)
+            MascotMood.CALMO -> AuraDynamics(0.8f, 0.9f)
         }
     }
 }
