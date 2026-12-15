@@ -110,7 +110,8 @@ data class RotinaUsuario(val blocos: List<BlocoRotina>) {
             for (d in b.dias) {
                 val ini = d.ordinal * MIN_DIA + b.inicio
                 val fimAbs = ini + b.duracao
-                for (semana in 0..2) {
+                // -1: um bloco de domingo que atravessa a meia-noite termina na segunda "desta" semana (fimAbs > 10080)
+                for (semana in -1..2) {
                     for (ponto in intArrayOf(ini, fimAbs)) {
                         val delta = ponto + semana * MIN_SEMANA - minAgora
                         if (delta in 1..8 * MIN_DIA) candidatos += delta

@@ -33,6 +33,8 @@ data class FalasEntrada(
     val agoraMillis: Long,
     val zona: ZoneId = ZoneId.systemDefault(),
     val personalidade: String? = null,
+    /** Total REAL da fila "A revisar" ([pendentes] pode vir cortada, ex.: só os 10 primeiros). */
+    val pendentesTotal: Int = pendentes.size,
 )
 
 enum class FalaTipo { ALERTA, GASTO, GANHO, CATEGORIA, SALDO, PERSONALIDADE, DICA, VAZIO }
@@ -56,12 +58,15 @@ object MascotFalas {
 
     /** Nome curto para caber no balão (descrição do banco costuma ser longa). */
     fun nomeCurto(texto: String, max: Int = 24): String {
-        val t = texto.trim().replace(Regex("\\s+"), " ")
+        val t = texto.trim().replace(ESPACOS, " ")
         return if (t.length <= max) t else t.take(max - 1).trimEnd() + "…"
     }
 
+    private val MARCAS = Regex("\\p{M}+")
+    private val ESPACOS = Regex("\\s+")
+
     private fun semAcento(s: String): String =
-        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(MARCAS, "")
 
     /** Emoji da categoria (vazio quando não há um bom). */
     fun emoji(categoria: String): String = when (semAcento(categoria)) {
@@ -82,6 +87,25 @@ object MascotFalas {
     }
 
     private fun comEmoji(texto: String, emoji: String) = if (emoji.isEmpty()) texto else "$texto $emoji"
+
+    /** Espaço não separável: o emoji não pode ficar sozinho na última linha do balão. */
+    const val NBSP = '\u00A0'
+
+    /** Troca o espaço comum antes de cada emoji por [NBSP], colando-o à palavra anterior. */
+    fun colarEmoji(texto: String): String {
+        if (texto.isEmpty()) return texto
+        val sb = StringBuilder(texto.length)
+        var i = 0
+        while (i < texto.length) {
+            val c = texto[i]
+            if (c == ' ' && i + 1 < texto.length && ehEmoji(texto.codePointAt(i + 1))) sb.append(NBSP) else sb.append(c)
+            i++
+        }
+        return sb.toString()
+    }
+
+    private fun ehEmoji(cp: Int): Boolean =
+        cp >= 0x1F000 || cp in 0x2600..0x27BF || cp in 0x2B00..0x2BFF || cp in 0x2190..0x21FF || cp in 0x2300..0x23FF
 
     /** "hoje", "ontem", "há 3 dias" ou "dia 12". */
     fun quando(txMillis: Long, agoraMillis: Long, zona: ZoneId): String {
@@ -106,13 +130,17 @@ object MascotFalas {
             if (ia < alertas.size) out += alertas[ia++]
             if (inn < normais.size) out += normais[inn++]
         }
-        return out.distinctBy { it.texto }.ifEmpty { listOf(Fala("Estou por aqui se precisar!", FalaTipo.DICA)) }
+        return out
+            .filter { it.texto.isNotBlank() }
+            .map { if (it.texto.indexOf(' ') >= 0) it.copy(texto = colarEmoji(it.texto.trim())) else it }
+            .distinctBy { it.texto }
+            .ifEmpty { listOf(Fala("Estou por aqui se precisar!", FalaTipo.DICA)) }
     }
 
     // ---- alertas ----
 
     private fun alertas(e: FalasEntrada, seed: Int): List<Fala> {
-        if (e.pendentes.isEmpty()) return emptyList()
+        if (e.pendentes.isEmpty() && e.pendentesTotal <= 0) return emptyList()
         val out = ArrayList<Fala>()
         e.pendentes.take(MAX_ALERTAS).forEachIndexed { i, tx ->
             val v = valor(tx.centavos)
@@ -129,8 +157,9 @@ object MascotFalas {
             }
             out += Fala(texto, FalaTipo.ALERTA, tx.id)
         }
-        if (e.pendentes.size > MAX_ALERTAS) {
-            out += Fala("Tem ${e.pendentes.size} lançamentos esperando na fila \"A revisar\" ⚠️", FalaTipo.ALERTA)
+        val total = maxOf(e.pendentesTotal, e.pendentes.size)
+        if (total > MAX_ALERTAS) {
+            out += Fala("Tem $total lançamentos esperando na fila \"A revisar\" ⚠️", FalaTipo.ALERTA)
         }
         return out
     }
@@ -190,7 +219,7 @@ object MascotFalas {
         porTipo += saldo
 
         val persona = ArrayList<Fala>()
-        if (temMovimento || e.pendentes.isEmpty()) {
+        if (temMovimento || (e.pendentes.isEmpty() && e.pendentesTotal <= 0)) {
             val base = m.copy(pendingCount = 0) // a pergunta da fila já é o alerta
             persona += Fala(MascotTips.tip(e.personalidade, base, seed), FalaTipo.PERSONALIDADE)
             persona += Fala(MascotTips.tip(e.personalidade, base, seed + 1), FalaTipo.PERSONALIDADE)
@@ -198,7 +227,7 @@ object MascotFalas {
         porTipo += persona
 
         if (!temMovimento && e.recentes.isEmpty()) {
-            porTipo += listOf(Fala("Toque no + para lançar seu primeiro gasto ou ganho 👆", FalaTipo.VAZIO))
+            porTipo += listOf(Fala("Toque em Lançar para anotar seu primeiro gasto ou ganho 👆", FalaTipo.VAZIO))
         }
 
         porTipo += DICAS.map { Fala(it, FalaTipo.DICA) }

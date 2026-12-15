@@ -10,18 +10,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Badge
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.ViewModel
@@ -63,7 +67,7 @@ private data class TabItem(val route: String, val label: String, val icon: Image
 private val tabs = listOf(
     TabItem(Routes.SUMMARY, "Resumo", Icons.Filled.Home),
     TabItem(Routes.TRANSACTIONS, "Lançamentos", Icons.AutoMirrored.Filled.List),
-    TabItem(Routes.REVIEW, "A revisar", Icons.Filled.Notifications),
+    TabItem(Routes.REVIEW, "A revisar", Icons.AutoMirrored.Filled.FactCheck),
     TabItem(Routes.SETTINGS, "Ajustes", Icons.Filled.Settings),
 )
 
@@ -82,6 +86,14 @@ fun AppNav() {
     val destination = backStackEntry?.destination
     val showTabs = tabs.any { tab -> destination?.hierarchy?.any { it.route == tab.route } == true }
     val showFab = destination?.route == Routes.SUMMARY || destination?.route == Routes.TRANSACTIONS
+
+    // lista do Resumo guardada aqui para o FAB saber se ela está rolando
+    val resumoLista = rememberLazyListState()
+
+    /** Abre [route] sem empilhar a mesma tela duas vezes (toque duplo). */
+    fun navegar(route: String) {
+        navController.navigate(route) { launchSingleTop = true }
+    }
 
     fun irParaAba(route: String) {
         navController.navigate(route) {
@@ -106,15 +118,16 @@ fun AppNav() {
                                 selectedTextColor = MaterialTheme.colorScheme.onSurface,
                             ),
                             icon = {
+                                // o rótulo já diz o nome da aba: o ícone não repete para o leitor de tela
                                 if (tab.route == Routes.REVIEW && pendingCount > 0) {
                                     BadgedBox(badge = { Badge { Text(pendingCount.toString()) } }) {
-                                        Icon(tab.icon, contentDescription = tab.label)
+                                        Icon(tab.icon, contentDescription = null)
                                     }
                                 } else {
-                                    Icon(tab.icon, contentDescription = tab.label)
+                                    Icon(tab.icon, contentDescription = null)
                                 }
                             },
-                            label = { Text(tab.label) },
+                            label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         )
                     }
                 }
@@ -122,14 +135,19 @@ fun AppNav() {
         },
         floatingActionButton = {
             if (showFab) {
-                FloatingActionButton(
-                    onClick = { navController.navigate(Routes.edit(null)) },
+                // no Resumo, "Lançar" recolhe para só o ícone quando a lista rola (não cobre o conteúdo)
+                val expandido by remember {
+                    derivedStateOf { resumoLista.firstVisibleItemIndex == 0 && !resumoLista.isScrollInProgress }
+                }
+                ExtendedFloatingActionButton(
+                    onClick = { navegar(Routes.edit(null)) },
+                    expanded = if (destination?.route == Routes.SUMMARY) expandido else true,
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text("Lançar") },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     shape = RoundedCornerShape(20.dp),
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = "Novo lançamento")
-                }
+                )
             }
         },
     ) { padding ->
@@ -147,28 +165,30 @@ fun AppNav() {
         ) {
             composable(Routes.SUMMARY) {
                 SummaryScreen(
-                    onOpenMascot = { navController.navigate(Routes.MASCOT) },
+                    onOpenMascot = { navegar(Routes.MASCOT) },
                     onOpenReview = { irParaAba(Routes.REVIEW) },
-                    onOpenTransaction = { id -> navController.navigate(Routes.edit(id)) },
+                    onOpenTransaction = { id -> navegar(Routes.edit(id)) },
                     onOpenTransactions = { irParaAba(Routes.TRANSACTIONS) },
-                    onAdd = { navController.navigate(Routes.edit(null)) },
+                    onAdd = { navegar(Routes.edit(null)) },
+                    onOpenRotina = { navegar(Routes.ROTINA) },
+                    estado = resumoLista,
                 )
             }
             composable(Routes.TRANSACTIONS) {
-                TransactionsScreen(onEdit = { id -> navController.navigate(Routes.edit(id)) })
+                TransactionsScreen(onEdit = { id -> navegar(Routes.edit(id)) })
             }
             composable(Routes.REVIEW) {
-                ReviewScreen(onEdit = { id -> navController.navigate(Routes.edit(id)) })
+                ReviewScreen(onEdit = { id -> navegar(Routes.edit(id)) })
             }
             composable(Routes.SETTINGS) { SettingsScreen(
-                    onOpenMascot = { navController.navigate(Routes.MASCOT) },
-                    onOpenRotina = { navController.navigate(Routes.ROTINA) },
+                    onOpenMascot = { navegar(Routes.MASCOT) },
+                    onOpenRotina = { navegar(Routes.ROTINA) },
                 )
             }
             composable(Routes.MASCOT) {
                 MascotScreen(
                     onBack = { navController.popBackStack() },
-                    onOpenRotina = { navController.navigate(Routes.ROTINA) },
+                    onOpenRotina = { navegar(Routes.ROTINA) },
                 )
             }
             composable(Routes.ROTINA) { RotinaScreen(onBack = { navController.popBackStack() }) }

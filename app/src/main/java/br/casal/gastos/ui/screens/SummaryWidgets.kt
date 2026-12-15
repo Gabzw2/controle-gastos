@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -35,7 +36,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -192,7 +197,18 @@ private fun TotalMini(titulo: String, centavos: Long, cor: Color, fundo: Color, 
     }
 }
 
-/** Rosca de gastos por categoria + legenda (as 5 maiores; o resto vira "Outras"). */
+/**
+ * Fatias da rosca: as 5 maiores categorias (fora "Outros") e uma única fatia "Outras" com o resto MAIS a categoria
+ * "Outros" (antes eram duas fatias cinza iguais). [categorias] já vem em ordem decrescente; a última cor é a de "Outras".
+ */
+fun fatiasCategorias(categorias: List<Pair<String, Long>>, cores: List<Color>, max: Int = 5): List<CatFatia> {
+    val (outros, nomeadas) = categorias.partition { it.first.equals("Outros", ignoreCase = true) }
+    val top = nomeadas.take(max).mapIndexed { i, (nome, c) -> CatFatia(nome, c, cores[i % (cores.size - 1)]) }
+    val resto = nomeadas.drop(max).sumOf { it.second } + outros.sumOf { it.second }
+    return if (resto > 0) top + CatFatia("Outras", resto, cores.last()) else top
+}
+
+/** Rosca de gastos por categoria + legenda ([fatias] já agrupadas por [fatiasCategorias]). */
 @Composable
 fun CategoriasCard(fatias: List<CatFatia>, total: Long, reduzirMovimento: Boolean, modifier: Modifier = Modifier) {
     AppCard(modifier) {
@@ -205,9 +221,7 @@ fun CategoriasCard(fatias: List<CatFatia>, total: Long, reduzirMovimento: Boolea
                     texto = "Assim que você lançar um gasto, ele aparece aqui dividido por categoria.",
                 )
             } else {
-                val top = fatias.take(5)
-                val resto = fatias.drop(5).sumOf { it.centavos }
-                val linhas = if (resto > 0) top + CatFatia("Outras", resto, MaterialTheme.gastos.chart.last()) else top
+                val linhas = fatias
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Espaco.l)) {
                     Rosca(linhas, total, reduzirMovimento, Modifier.size(132.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Espaco.s)) {
@@ -241,8 +255,13 @@ private fun LegendaLinha(f: CatFatia, total: Long) {
 
 @Composable
 private fun Rosca(fatias: List<CatFatia>, total: Long, reduzirMovimento: Boolean, modifier: Modifier) {
-    val progresso = remember { Animatable(if (reduzirMovimento) 1f else 0f) }
-    LaunchedEffect(Unit) { if (!reduzirMovimento) progresso.animateTo(1f, tween(700)) }
+    // anima só na 1ª vez: ao voltar de outra tela (ou girar) a rosca já aparece cheia
+    var jaAnimou by rememberSaveable { mutableStateOf(false) }
+    val progresso = remember { Animatable(if (reduzirMovimento || jaAnimou) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!reduzirMovimento && !jaAnimou) progresso.animateTo(1f, tween(700))
+        jaAnimou = true
+    }
     val trilho = MaterialTheme.colorScheme.surfaceVariant
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -305,6 +324,28 @@ fun PessoasCard(pessoas: List<PessoaFatia>, total: Long, modifier: Modifier = Mo
                         drawRoundRect(trilho, size = size, cornerRadius = r)
                         if (frac > 0f) drawRoundRect(cor, size = Size((size.width * frac).coerceAtLeast(size.height), size.height), cornerRadius = r)
                     }
+                }
+            }
+        }
+    }
+}
+
+/** Mês sem nenhum lançamento: um único convite no lugar de Categorias e Últimos. */
+@Composable
+fun ComeceSeuMesCard(onAdd: () -> Unit, onAtivarNotificacoes: (() -> Unit)?, modifier: Modifier = Modifier) {
+    AppCard(modifier) {
+        Column(Modifier.padding(Espaco.l), verticalArrangement = Arrangement.spacedBy(Espaco.m)) {
+            EstadoVazio(
+                icone = Icons.Filled.Info,
+                titulo = "Comece seu mês",
+                texto = "Anote um gasto ou ative as notificações do banco",
+            )
+            Button(onClick = onAdd, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+                Text("Lançar agora")
+            }
+            if (onAtivarNotificacoes != null) {
+                OutlinedButton(onClick = onAtivarNotificacoes, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+                    Text("Ativar notificações")
                 }
             }
         }

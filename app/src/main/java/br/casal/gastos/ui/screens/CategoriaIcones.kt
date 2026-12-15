@@ -19,9 +19,12 @@ import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.ui.graphics.vector.ImageVector
 import java.text.Normalizer
 
+/** Marcas de acento (compilado uma vez: a função roda em cada linha da lista). */
+private val MARCAS = Regex("\\p{M}+")
+
 /** Ícone de cada categoria (CategoryGuesser). Fica separado para o harness de prévia trocar por ícones do core. */
 fun categoriaIcone(categoria: String): ImageVector {
-    val n = Normalizer.normalize(categoria.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+    val n = Normalizer.normalize(categoria.lowercase(), Normalizer.Form.NFD).replace(MARCAS, "")
     return when (n) {
         "mercado" -> Icons.Filled.ShoppingCart
         "alimentacao" -> Icons.Filled.Restaurant

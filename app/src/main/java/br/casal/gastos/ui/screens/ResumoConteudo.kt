@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.casal.gastos.ui.theme.Espaco
 import br.casal.gastos.ui.theme.gastos
@@ -82,6 +83,10 @@ fun ResumoConteudo(
     onOpenTransactions: () -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Mês carregado e sem nenhum lançamento: só o convite "Comece seu mês". */
+    mesVazio: Boolean = false,
+    /** Abre o acesso às notificações do banco; null = já ativo (o botão some). */
+    onAtivarNotificacoes: (() -> Unit)? = null,
 ) {
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -89,29 +94,35 @@ fun ResumoConteudo(
         contentPadding = PaddingValues(start = Espaco.l, end = Espaco.l, top = Espaco.l, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(Espaco.l),
     ) {
-        if (pendentes > 0) item { AvisoRevisao(pendentes, onOpenReview) }
-        item {
+        if (pendentes > 0) item(key = "aviso") { AvisoRevisao(pendentes, onOpenReview) }
+        if (mesVazio) {
+            item(key = "vazio") { ComeceSeuMesCard(onAdd, onAtivarNotificacoes) }
+            return@LazyColumn
+        }
+        item(key = "saldo") {
             SaldoCard(ui.saldo, ui.ganhos, ui.gastos, mes.month.getDisplayName(TextStyle.FULL, PtBrLocale))
         }
-        item { CategoriasCard(fatias, ui.gastos, reduzirMovimento) }
-        item {
+        item(key = "categorias") { CategoriasCard(fatias, ui.gastos, reduzirMovimento) }
+        item(key = "ultimos") {
             Column(verticalArrangement = Arrangement.spacedBy(Espaco.s)) {
                 SectionHeader("Últimos lançamentos", acao = if (linhas.isNotEmpty()) "Ver todos" else null, onAcao = onOpenTransactions)
                 UltimosCard(linhas, onAbrir = onOpenTransaction, onAdicionar = onAdd)
             }
         }
-        if (ui.pessoas.size > 1) item { PessoasCard(ui.pessoas, ui.gastos) }
+        if (ui.pessoas.size > 1) item(key = "pessoas") { PessoasCard(ui.pessoas, ui.gastos) }
     }
 }
 
 @Composable
 private fun AvisoRevisao(qtd: Int, onClick: () -> Unit) {
     val g = MaterialTheme.gastos
+    val fundo = MaterialTheme.colorScheme.tertiaryContainer
+    val tinta = MaterialTheme.colorScheme.onTertiaryContainer
     Row(
         Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
-            .background(Color(0xFFFFF1C2))
+            .background(fundo)
             .clickable(onClick = onClick)
             .padding(horizontal = Espaco.l, vertical = Espaco.m),
         verticalAlignment = Alignment.CenterVertically,
@@ -124,15 +135,17 @@ private fun AvisoRevisao(qtd: Int, onClick: () -> Unit) {
             Text(
                 if (qtd == 1) "1 lançamento para revisar" else "$qtd lançamentos para revisar",
                 style = MaterialTheme.typography.titleSmall,
-                color = Color(0xFF2A2000),
+                color = tinta,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "Confirme a categoria para o resumo ficar certo.",
+                "Toque para confirmar a categoria",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF5C4A00),
+                color = tinta.copy(alpha = 0.82f),
             )
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color(0xFF5C4A00))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = tinta)
     }
 }
 
@@ -140,19 +153,19 @@ private fun AvisoRevisao(qtd: Int, onClick: () -> Unit) {
 @Composable
 fun SeletorMesFlutuante(month: YearMonth, onShift: (Long) -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.clip(CircleShape).background(Color(0x8C0B1514)),
+        modifier.clip(CircleShape).background(Color(0xB30B1514)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = { onShift(-1) }, Modifier.size(40.dp)) {
+        IconButton(onClick = { onShift(-1) }, Modifier.size(48.dp)) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Mês anterior", tint = Color.White)
         }
         Text(
             month.titlePt(),
             style = MaterialTheme.typography.titleSmall,
             color = Color.White,
-            modifier = Modifier.padding(horizontal = 6.dp),
+            modifier = Modifier.padding(horizontal = 2.dp),
         )
-        IconButton(onClick = { onShift(1) }, Modifier.size(40.dp)) {
+        IconButton(onClick = { onShift(1) }, Modifier.size(48.dp)) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Próximo mês", tint = Color.White)
         }
     }

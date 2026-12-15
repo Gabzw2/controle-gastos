@@ -17,7 +17,10 @@ import androidx.compose.material.icons.filled.Face
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -48,7 +51,13 @@ import br.casal.gastos.cenario.MundoCena
 import br.casal.gastos.cenario.rememberAmbienteAtual
 import br.casal.gastos.core.cenario.Estacao
 import br.casal.gastos.core.cenario.RotinaCenario
+import android.content.Context
+import android.view.accessibility.AccessibilityManager
+import br.casal.gastos.cenario.rotinaUsuario
+import br.casal.gastos.core.cenario.PeriodoDia
+import br.casal.gastos.core.cenario.RotinaUsuario
 import br.casal.gastos.mascot.Fala
+import br.casal.gastos.mascot.FalaTipo
 import br.casal.gastos.mascot.FalaTx
 import br.casal.gastos.mascot.FalasEntrada
 import br.casal.gastos.mascot.MascotCatalog
@@ -63,7 +72,10 @@ import br.casal.gastos.mascot.MascotPasseio
 import br.casal.gastos.mascot.MascotView
 import br.casal.gastos.mascot.rememberReducedMotion
 import br.casal.gastos.ui.rememberContainer
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.time.temporal.ChronoUnit
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.math.PI
@@ -91,20 +103,36 @@ fun MascotStage(
     onAbrirTx: (String) -> Unit,
     onTrocarMascote: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Total real da fila "A revisar" ([pendentes] pode vir cortada). */
+    pendentesTotal: Int = pendentes.size,
+    /** false enquanto os dados do mês ainda não chegaram: nenhuma fala sai de listas vazias "de mentira". */
+    carregado: Boolean = true,
+    onAdd: () -> Unit = {},
+    onAbrirRotina: () -> Unit = {},
+    /** Altura do palco inteiro em px (0 = usar a largura). Limita o palco em paisagem/tablet. */
+    alturaBase: () -> Float = { 0f },
     /** 1 = palco inteiro; menor = recolhido pela rolagem (o mascote continua visível). */
     fracaoAltura: () -> Float = { 1f },
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val context = LocalContext.current
     val prefs = rememberContainer().prefs
-    val catalog = remember { MascotCatalog.load(context) }
+    // o catálogo (JSON dos assets) é lido fora da thread principal; até lá, o que já estiver em cache (ou vazio)
+    val catalog by produceState(MascotCatalog.emCache() ?: emptyList()) {
+        if (value.isEmpty()) {
+            value = withContext(Dispatchers.IO) { runCatching { MascotCatalog.load(context) }.getOrDefault(emptyList()) }
+        }
+    }
     val reduzido = rememberReducedMotion()
+    val talkBack = rememberTalkBackAtivo()
 
     var file by remember { mutableStateOf(prefs.mascotFile) }
     var auraSalva by remember { mutableStateOf(prefs.mascotAura) }
+    var prefsVersao by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         file = prefs.mascotFile
         auraSalva = prefs.mascotAura
+        prefsVersao++
     }
     val skin = MascotCatalog.resolve(catalog, file)
     val aura = MascotCatalog.auraFor(catalog, skin?.arquivo, auraSalva)
@@ -114,8 +142,25 @@ fun MascotStage(
     val agora by produceState(LocalDateTime.now()) {
         while (true) { delay(60_000); value = LocalDateTime.now() }
     }
+    val hoje = agora.toLocalDate()
     val periodo = RotinaCenario.periodo(agora)
-    val estacao = Estacao.efetiva(Estacao.decodificar(prefs.mascotEstacao), agora.toLocalDate())
+    val estacao = Estacao.efetiva(Estacao.decodificar(prefs.mascotEstacao), hoje)
+
+    // atalho "Trabalho · até 12:00": ambiente atual e a próxima troca da rotina (ou "fixado")
+    val atalho = remember(ambiente, agora, prefsVersao) {
+        val manual = RotinaCenario.decodificar(prefs.mascotAmbiente)
+        val texto = if (manual != null) "${ambiente.rotulo} · fixado" else {
+            val troca = prefs.rotinaUsuario().proximaTroca(agora)
+            val dias = troca?.let { ChronoUnit.DAYS.between(hoje, it.toLocalDate()) }
+            val hm = troca?.let { RotinaUsuario.formatar(it.hour * 60 + it.minute) }
+            when (dias) {
+                0L -> "${ambiente.rotulo} · até $hm"
+                1L -> "${ambiente.rotulo} · até amanhã $hm"
+                else -> ambiente.rotulo
+            }
+        }
+        ambiente.iconeRotina(noite = periodo == PeriodoDia.NOITE) to texto
+    }
 
     val mundo = remember { MundoCena() }
     val controller = remember { MascotController() }
@@ -125,33 +170,42 @@ fun MascotStage(
     val mood = MascotMood.of(mes)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { controller.post(MascotEventBus.consume()) }
     val baseline = remember(monthKey) { arrayOfNulls<MascotMonth>(1) }
-    LaunchedEffect(monthKey, mes) {
+    LaunchedEffect(monthKey, mes, carregado) {
+        if (!carregado) return@LaunchedEffect
         delay(400) // espera os números assentarem (o Room emite em etapas ao trocar de mês)
         controller.post(MascotEvents.forMonth(baseline[0], mes))
         baseline[0] = mes
     }
 
-    // falas: recalculadas quando os dados mudam; a semente varia a ordem a cada abertura do app
+    // falas: recalculadas quando os dados mudam (e na virada do dia: "hoje/ontem"); a semente varia a ordem a cada abertura
     val semente = remember { Random.nextInt(1000) }
-    val falas = remember(mes, recentes, pendentes, skin?.personalidade) {
-        MascotFalas.gerar(
-            FalasEntrada(mes, recentes, pendentes, System.currentTimeMillis(), personalidade = skin?.personalidade),
+    val falas = remember(carregado, mes, recentes, pendentes, pendentesTotal, skin?.personalidade, hoje) {
+        if (!carregado) emptyList()
+        else MascotFalas.gerar(
+            FalasEntrada(
+                mes, recentes, pendentes, System.currentTimeMillis(),
+                personalidade = skin?.personalidade, pendentesTotal = pendentesTotal,
+            ),
             semente,
         )
     }
     val falasAtuais = rememberUpdatedState(falas)
-    visual.alerta = pendentes.isNotEmpty()
+    val autoAvancar = rememberUpdatedState(!talkBack)
+    val temAlerta = pendentesTotal > 0 || pendentes.isNotEmpty()
+    SideEffect { visual.alerta = temAlerta }
 
     val diretor = remember(controller, mundo, visual) { PalcoDiretor(controller, mundo, visual) }
-    // fila de revisão mudou: recomeça pela pergunta (o alerta tem prioridade)
-    LaunchedEffect(pendentes.map { it.id }) { diretor.recomecarFalas() }
+    // fila de revisão ou mês mudou: recomeça pela primeira fala (o alerta tem prioridade)
+    val idsPendentes = remember(pendentes) { pendentes.map { it.id } }
+    LaunchedEffect(idsPendentes) { diretor.recomecarFalas() }
+    LaunchedEffect(monthKey) { diretor.recomecarFalas() }
     LaunchedEffect(reduzido) {
         var ultimo = 0L
         while (true) {
             val ns = withFrameNanos { it }
             val dt = if (ultimo == 0L) 0f else ((ns - ultimo) / 1_000_000_000f).coerceIn(0f, 0.1f)
             ultimo = ns
-            diretor.quadro(dt, reduzido, falasAtuais.value)
+            diretor.quadro(dt, reduzido, falasAtuais.value, autoAvancar.value)
         }
     }
 
@@ -159,6 +213,7 @@ fun MascotStage(
         when {
             f.alerta -> onAlerta()
             f.txId != null -> onAbrirTx(f.txId)
+            f.tipo == FalaTipo.VAZIO -> onAdd()
             else -> diretor.proximaFala()
         }
     }
@@ -168,7 +223,8 @@ fun MascotStage(
             .fillMaxWidth()
             .layout { m, c ->
                 val w = c.maxWidth
-                val h = (w * fracaoAltura()).toInt()
+                val base = alturaBase().takeIf { it > 0f } ?: w.toFloat()
+                val h = (base * fracaoAltura()).toInt().coerceIn(0, if (c.hasBoundedHeight) c.maxHeight else Int.MAX_VALUE)
                 val p = m.measure(Constraints.fixed(w, h))
                 layout(w, h) { p.place(0, 0) }
             }
@@ -178,9 +234,9 @@ fun MascotStage(
     ) {
         MascotBackgroundView(ambiente, periodo, tema, Modifier.fillMaxSize(), mundo = mundo, estacao = estacao)
         MascotView(
-            file = skin?.arquivo,
+            file = skin?.arquivo ?: file,
             fallbackEmoji = MascotCatalog.emojiFor(
-                MascotCatalog.findSpecies(catalog, skin?.arquivo)?.id ?: MascotCatalog.speciesIdFromFile(skin?.arquivo),
+                MascotCatalog.findSpecies(catalog, skin?.arquivo)?.id ?: MascotCatalog.speciesIdFromFile(skin?.arquivo ?: file),
             ),
             modifier = Modifier.fillMaxSize(),
             mood = mood,
@@ -195,9 +251,26 @@ fun MascotStage(
         )
         MascotBackgroundView(ambiente, periodo, tema, Modifier.fillMaxSize(), frente = true, mundo = mundo, estacao = estacao)
 
-        PalcoSobreposicoes(visual, onAbrir = abrir, onAlerta = onAlerta, onTrocarMascote = onTrocarMascote)
+        PalcoSobreposicoes(
+            visual, onAbrir = abrir, onAlerta = onAlerta, onTrocarMascote = onTrocarMascote,
+            pendentes = pendentesTotal, atalho = atalho, onAtalho = onAbrirRotina,
+        )
         overlay()
     }
+}
+
+/** TalkBack (exploração por toque) ligado? Com ele, a fala não troca sozinha: o usuário avança tocando no balão. */
+@Composable
+private fun rememberTalkBackAtivo(): Boolean {
+    val context = LocalContext.current
+    val am = remember(context) { context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager }
+    var ativo by remember(am) { mutableStateOf(am?.isTouchExplorationEnabled == true) }
+    DisposableEffect(am) {
+        val ouvinte = AccessibilityManager.TouchExplorationStateChangeListener { ativo = it }
+        am?.addTouchExplorationStateChangeListener(ouvinte)
+        onDispose { am?.removeTouchExplorationStateChangeListener(ouvinte) }
+    }
+    return ativo
 }
 
 /**
@@ -226,24 +299,55 @@ class PalcoDiretor(
     private var hx = Float.NaN
     private var hy = Float.NaN
 
+    /** Segundos desde que o "!" apareceu (o anel pulsa só nos primeiros ciclos). */
+    private var tAlerta = -1f
+
     /** Toque no mascote/balão sem ação: passa para a próxima fala já. */
     fun proximaFala() { pular = true }
 
     /** A fila de revisão mudou (ou 1ª vez): recomeça pela primeira fala (o alerta vem primeiro). */
     fun recomecarFalas() { recomecar = true }
 
-    fun quadro(dt: Float, reduzido: Boolean, falas: List<Fala>) {
+    /** [autoAvancar] = false (TalkBack ligado): a fala fica até o usuário tocar no balão. */
+    fun quadro(dt: Float, reduzido: Boolean, falas: List<Fala>, autoAvancar: Boolean = true) {
         relogio += dt
-        falasQuadro(dt, reduzido, falas)
+        falasQuadro(dt, reduzido, falas, autoAvancar)
         passeioQuadro(dt, reduzido)
         cabecaQuadro(dt)
-        if (v.alerta && !reduzido) v.pulso = sin(relogio * (2f * PI.toFloat()) * 1.5f) else if (v.pulso != 0f) v.pulso = 0f
+        alertaQuadro(dt, reduzido)
+    }
+
+    private fun alertaQuadro(dt: Float, reduzido: Boolean) {
+        if (!v.alerta) {
+            tAlerta = -1f
+            if (v.pulso != 0f) v.pulso = 0f
+            if (v.anel) v.anel = false
+            return
+        }
+        if (tAlerta < 0f) tAlerta = 0f else tAlerta += dt
+        val pulsando = !reduzido && tAlerta < CICLOS_ALERTA / PULSO_HZ
+        if (pulsando) {
+            // começa no vale do seno (-1) para o 1º ciclo ser inteiro
+            v.pulso = sin((tAlerta * PULSO_HZ - 0.25f) * 2f * PI.toFloat())
+            if (!v.anel) v.anel = true
+        } else {
+            if (v.pulso != 0f) v.pulso = 0f
+            if (v.anel) v.anel = false
+        }
     }
 
     // ---- falas ----
 
-    private fun falasQuadro(dt: Float, reduzido: Boolean, falas: List<Fala>) {
-        if (falas.isEmpty()) return
+    private fun falasQuadro(dt: Float, reduzido: Boolean, falas: List<Fala>, autoAvancar: Boolean) {
+        if (falas.isEmpty()) {
+            // carregando (ou trocando de mês): some com o balão e recomeça do início quando os dados chegarem
+            if (v.balaoEnv > 0f) v.balaoEnv = (v.balaoEnv - dt / SAIDA_S).coerceAtLeast(0f)
+            if (v.balaoEnv == 0f && v.fala != null) { v.fala = null; controller.talk.cancel() }
+            fase = Fase.INTERVALO
+            recomecar = true
+            pular = false
+            return
+        }
         if (recomecar) {
             recomecar = false
             idx = 0
@@ -265,7 +369,7 @@ class PalcoDiretor(
                 if (!falou && alvo >= len) { falou = true; controller.talk.finish() }
                 v.balaoEnv = suave((t / ENTRADA_S).coerceIn(0f, 1f))
                 val duracao = duracaoDe(fala, len)
-                if (t >= duracao || pular) { fase = Fase.SAINDO; t = 0f; pular = false; if (!falou) { falou = true; controller.talk.finish() } }
+                if ((autoAvancar && t >= duracao) || pular) { fase = Fase.SAINDO; t = 0f; pular = false; if (!falou) { falou = true; controller.talk.finish() } }
             }
             Fase.SAINDO -> {
                 v.balaoEnv = 1f - suave((t / SAIDA_S).coerceIn(0f, 1f))
@@ -348,5 +452,7 @@ class PalcoDiretor(
         const val ENTRADA_S = 0.35f
         const val SAIDA_S = 0.3f
         const val INTERVALO_S = 0.5f
+        const val PULSO_HZ = 1.5f
+        const val CICLOS_ALERTA = 3f
     }
 }

@@ -50,7 +50,7 @@ private val ChartDark = listOf(
 )
 
 private val LightGastos = GastosColors(
-    income = Color(0xFF0B8F62), expense = Color(0xFFD93F45),
+    income = Color(0xFF0A7A54), expense = Color(0xFFC0353B),
     warn = Color(0xFFFFC21A), onWarn = Color(0xFF3A2A00),
     incomeSoft = Color(0xFFDDF4EA), expenseSoft = Color(0xFFFBE4E4),
     hairline = Color(0xFFE1E7E5), chart = ChartLight,
@@ -73,6 +73,7 @@ private val LightColors = lightColorScheme(
     onSecondaryContainer = Color(0xFF14201F),
     tertiary = Color(0xFFB07A00),
     onTertiary = Color.White,
+    // aviso "A revisar" do Resumo (âmbar claro / tinta escura)
     tertiaryContainer = Color(0xFFFFE9A8),
     onTertiaryContainer = Color(0xFF3A2A00),
     background = Color(0xFFF1F4F3),

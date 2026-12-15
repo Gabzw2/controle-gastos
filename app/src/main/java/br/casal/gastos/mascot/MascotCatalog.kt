@@ -36,6 +36,9 @@ object MascotCatalog {
     @Volatile
     private var cache: List<MascotSpecies>? = null
 
+    /** Catálogo já lido (sem tocar em disco); null se ainda não foi carregado. */
+    fun emCache(): List<MascotSpecies>? = cache
+
     fun load(context: Context): List<MascotSpecies> {
         cache?.let { return it }
         val parsed = try {

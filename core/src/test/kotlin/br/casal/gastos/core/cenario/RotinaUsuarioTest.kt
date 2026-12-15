@@ -197,4 +197,14 @@ class RotinaUsuarioTest {
         val r = RotinaUsuario.PADRAO.copiarDia(MONDAY, setOf(MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY))
         assertEquals(RotinaUsuario.PADRAO, r)
     }
+
+    @Test fun proximaTrocaFimDeBlocoDeDomingoQueAtravessaParaSegunda() {
+        // domingo 22:00-06:00 (fimAbs passa de 10080): segunda 01:00 a próxima troca é às 06:00
+        val r = RotinaUsuario(listOf(bloco(setOf(SUNDAY), 22, 6, Ambiente.LAZER)))
+        val agora = seg(1)
+        assertEquals(Ambiente.LAZER, r.ambienteEm(agora))
+        val troca = r.proximaTroca(agora)
+        assertNotNull(troca)
+        assertEquals(300L, java.time.Duration.between(agora, troca).toMinutes())
+    }
 }

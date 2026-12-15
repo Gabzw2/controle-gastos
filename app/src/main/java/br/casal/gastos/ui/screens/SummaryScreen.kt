@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -24,7 +26,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import android.app.Activity
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import br.casal.gastos.notifications.NotificationAccess
+import kotlin.math.min
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,8 +79,9 @@ import java.time.format.TextStyle
 
 /** Fila "A revisar" (dúvida / maquininha desconhecida), lida do mesmo repositório da tela A revisar. */
 class SummaryExtrasViewModel(repository: TransactionRepository) : ViewModel() {
-    val pending: StateFlow<List<TransactionEntity>> = repository.observePending()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    /** null até a 1ª leitura do banco (as falas do mascote só começam com dados reais). */
+    val pending: StateFlow<List<TransactionEntity>?> = repository.observePending()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 }
 
 private fun resumoDe(items: List<TransactionEntity>): ResumoUi {
@@ -93,8 +110,13 @@ private fun TransactionEntity.paraFala() = FalaTx(
 )
 
 /** Recolhe o palco enquanto a lista rola (nunca some): consome a rolagem para cima primeiro, devolve ao descer até o topo. */
-private class ColapsoPalco(private val maxPx: () -> Float) : NestedScrollConnection {
-    var offset by mutableFloatStateOf(0f)
+private class ColapsoPalco(private val maxPx: () -> Float, inicial: Float = 0f) : NestedScrollConnection {
+    var offset by mutableFloatStateOf(inicial)
+
+    companion object {
+        /** Guarda o quanto o palco estava recolhido (rotação / volta de outra aba). */
+        fun saver(maxPx: () -> Float) = Saver<ColapsoPalco, Float>(save = { it.offset }, restore = { ColapsoPalco(maxPx, it) })
+    }
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
         val max = maxPx()
@@ -125,65 +147,95 @@ fun SummaryScreen(
     onOpenTransaction: (String) -> Unit = {},
     onOpenTransactions: () -> Unit = {},
     onAdd: () -> Unit = {},
+    onOpenRotina: () -> Unit = {},
+    /** Estado da lista (vem de fora para o FAB recolher quando a lista rola). */
+    estado: LazyListState = rememberLazyListState(),
 ) {
     val vm = containerViewModel { MonthViewModel(it.repository) }
     val extras = containerViewModel { SummaryExtrasViewModel(it.repository) }
     val month by vm.month.collectAsStateWithLifecycle()
-    val items by vm.transactions.collectAsStateWithLifecycle()
-    val pendentes by extras.pending.collectAsStateWithLifecycle()
+    val carregadoMes by vm.carregado.collectAsStateWithLifecycle()
+    val pendentesOuNull by extras.pending.collectAsStateWithLifecycle()
+
+    // durante a troca de mês mantém a lista anterior na tela (sem piscar o estado vazio); as falas esperam o mês certo
+    val items = carregadoMes?.itens ?: emptyList()
+    val pendentes = pendentesOuNull ?: emptyList()
+    val dadosProntos = carregadoMes?.mes == month && pendentesOuNull != null
+    val pendingCount = pendentes.size
 
     val ui = remember(items) { resumoDe(items) }
     val zona = remember { ZoneId.systemDefault() }
     val recentes = remember(items) { items.take(30).map { it.paraFala() } }
     val fila = remember(pendentes) { pendentes.take(10).map { it.paraFala() } }
     val mes = MascotMonth(
-        ui.ganhos, ui.gastos, ui.categorias.firstOrNull()?.first, ui.categorias.firstOrNull()?.second ?: 0L, pendentes.size,
+        ui.ganhos, ui.gastos, ui.categorias.firstOrNull()?.first, ui.categorias.firstOrNull()?.second ?: 0L, pendingCount,
     )
 
     val cores = MaterialTheme.gastos.chart
-    val fatias = remember(ui, cores) {
-        ui.categorias.mapIndexed { i, (nome, c) ->
-            CatFatia(nome, c, if (nome.equals("Outros", true)) cores.last() else cores[i % (cores.size - 1)])
-        }
-    }
+    val fatias = remember(ui, cores) { fatiasCategorias(ui.categorias, cores) }
     val linhas = remember(items) {
         items.take(6).map {
             LinhaTx(it.id, it.description, it.category, dataCurta(it.occurredAtMillis, zona), it.amountCents, it.type == TransactionType.INCOME)
         }
     }
 
-    var larguraPx by remember { mutableFloatStateOf(0f) }
-    val colapso = remember { ColapsoPalco { larguraPx * COLAPSO_MAX } }
-    val estado = rememberLazyListState()
+    // notificações do banco: oferece ativar no estado vazio quando o acesso ainda não foi dado
+    val context = LocalContext.current
+    var acessoNotificacoes by remember { mutableStateOf(NotificationAccess.isEnabled(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { acessoNotificacoes = NotificationAccess.isEnabled(context) }
 
-    Column(
+    // o palco é escuro por baixo da barra de status: ícones claros enquanto o Resumo está na tela
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val janela = (view.context as? Activity)?.window
+        val controle = janela?.let { WindowCompat.getInsetsController(it, view) }
+        val antes = controle?.isAppearanceLightStatusBars
+        controle?.isAppearanceLightStatusBars = false
+        onDispose { if (antes != null) controle?.isAppearanceLightStatusBars = antes }
+    }
+
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .onSizeChanged { larguraPx = it.width.toFloat() }
-            .nestedScroll(colapso),
+            .background(MaterialTheme.colorScheme.background),
     ) {
-        MascotStage(
-            mes = mes,
-            monthKey = month,
-            recentes = recentes,
-            pendentes = fila,
-            onAlerta = onOpenReview,
-            onAbrirTx = onOpenTransaction,
-            onTrocarMascote = onOpenMascot,
-            fracaoAltura = { if (larguraPx > 0f) 1f - colapso.offset / larguraPx else 1f },
-            overlay = { SeletorMesFlutuante(month, vm::shift, Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp)) },
-        )
-        ResumoConteudo(
-            ui = ui, fatias = fatias, linhas = linhas, mes = month, pendentes = pendentes.size,
-            estado = estado, reduzirMovimento = rememberReducedMotion(),
-            onOpenReview = onOpenReview, onOpenTransaction = onOpenTransaction,
-            onOpenTransactions = onOpenTransactions, onAdd = onAdd,
-            modifier = Modifier.weight(1f),
-        )
+        val densidade = LocalDensity.current
+        // palco quadrado no celular em pé; em paisagem/tablet no máximo 55% da altura (o conteúdo não some)
+        val alturaBasePx = with(densidade) { min(maxWidth.toPx(), maxHeight.toPx() * 0.55f) }
+        val alturaBase by rememberUpdatedState(alturaBasePx)
+        val colapso = rememberSaveable(saver = ColapsoPalco.saver { alturaBase * COLAPSO_MAX }) {
+            ColapsoPalco({ alturaBase * COLAPSO_MAX })
+        }
+
+        Column(Modifier.fillMaxSize().nestedScroll(colapso)) {
+            MascotStage(
+                mes = mes,
+                monthKey = month,
+                recentes = recentes,
+                pendentes = fila,
+                pendentesTotal = pendingCount,
+                carregado = dadosProntos,
+                onAlerta = onOpenReview,
+                onAbrirTx = onOpenTransaction,
+                onTrocarMascote = onOpenMascot,
+                onAdd = onAdd,
+                onAbrirRotina = onOpenRotina,
+                alturaBase = { alturaBase },
+                fracaoAltura = { if (alturaBase > 0f) 1f - colapso.offset / alturaBase else 1f },
+                overlay = { SeletorMesFlutuante(month, vm::shift, Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp)) },
+            )
+            ResumoConteudo(
+                ui = ui, fatias = fatias, linhas = linhas, mes = month, pendentes = pendingCount,
+                estado = estado, reduzirMovimento = rememberReducedMotion(),
+                onOpenReview = onOpenReview, onOpenTransaction = onOpenTransaction,
+                onOpenTransactions = onOpenTransactions, onAdd = onAdd,
+                modifier = Modifier.weight(1f),
+                mesVazio = dadosProntos && items.isEmpty(),
+                onAtivarNotificacoes = if (acessoNotificacoes) null else ({ NotificationAccess.openSettings(context) }),
+            )
+        }
     }
 }
 
-/** Quanto do palco recolhe ao rolar (fração da largura): de 1,0 até 0,70 da largura. */
+/** Quanto do palco recolhe ao rolar (fração da altura do palco inteiro): de 1,0 até 0,70. */
 private const val COLAPSO_MAX = 0.30f
-

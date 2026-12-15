@@ -12,11 +12,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Face
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -67,11 +84,18 @@ class PalcoVisual {
     /** 0..1: entrada/saída do balão. */
     var balaoEnv by mutableFloatStateOf(0f)
 
+    /** Tamanho medido do balão (px); 0 = sem balão. O "!" se ancora nele. */
+    var balaoW by mutableFloatStateOf(0f)
+    var balaoH by mutableFloatStateOf(0f)
+
     /** Letras já digitadas da fala atual. */
     var digitados by mutableIntStateOf(0)
 
     /** -1..1 (seno): pulso do "!". */
     var pulso by mutableFloatStateOf(0f)
+
+    /** O anel do "!" ainda pulsa (só nos 3 primeiros ciclos). */
+    var anel by mutableStateOf(false)
     var fala by mutableStateOf<Fala?>(null)
 
     /** Há itens na fila "A revisar". */
@@ -81,37 +105,58 @@ class PalcoVisual {
 private const val CAUDA_DP = 26f
 private const val MARGEM_DP = 12f
 
-/** O balão nunca sobe até a barra de status / botão de trocar de mascote. */
-private const val TOPO_MIN_DP = 56f
+/** Abaixo da barra de status: a linha de botões do topo (atalho da rotina e trocar mascote) ocupa 48 dp + margens. */
+private const val TOPO_LINHA_DP = 60f
 
-/** Calcula onde o balão fica (canto sup. esq., px do palco) para a cabeça em [v]; [out] = x, y. */
-private fun posBalao(v: PalcoVisual, w: Float, h: Float, margem: Float, cauda: Float, topoMin: Float, out: FloatArray) {
+/** Meia largura da cabeça do mascote (px de dp) usada para o balão desviar dela quando ele voa alto. */
+private const val CABECA_MEIA_DP = 46f
+
+/** Balões de fala: o cenário é escuro nos dois temas, então o balão é SEMPRE claro (contraste fixo). */
+private val BALAO_FUNDO = Color(0xFFFFFFFF)
+private val BALAO_TEXTO = Color(0xFF101918)
+private val BALAO_ALERTA_FUNDO = Color(0xFFFFF4CC)
+
+/**
+ * Calcula onde o balão fica (canto sup. esq., px do palco) para a cabeça em [v]; [out] = x, y.
+ * Normal: acima da cabeça. Se a cabeça está tão alta que o balão a cobriria (ele voa), o balão vai para o LADO da cabeça
+ * (o lado com mais espaço), preso abaixo da linha de botões do topo.
+ */
+private fun posBalao(v: PalcoVisual, w: Float, h: Float, margem: Float, cauda: Float, topoMin: Float, cabecaMeia: Float, out: FloatArray) {
     val maxX = (v.largura - w - margem).coerceAtLeast(margem)
-    out[0] = (v.cabecaX - w / 2f).coerceIn(margem, maxX)
-    out[1] = (v.cabecaY - cauda - h).coerceAtLeast(topoMin)
+    val y = v.cabecaY - cauda - h
+    if (y >= topoMin) {
+        out[0] = (v.cabecaX - w / 2f).coerceIn(margem, maxX)
+        out[1] = y
+        return
+    }
+    out[1] = topoMin
+    val esquerda = v.cabecaX - cabecaMeia - w
+    val direita = v.cabecaX + cabecaMeia
+    out[0] = if (v.cabecaX > v.largura / 2f) esquerda.coerceIn(margem, maxX) else direita.coerceIn(margem, maxX)
 }
 
 /** Balão de fala estilizado, com rabinho apontando para a cabeça do mascote. Entra/sai por [PalcoVisual.balaoEnv]. */
 @Composable
-fun BoxScope.FalaBalao(visual: PalcoVisual, onClick: (Fala) -> Unit, modifier: Modifier = Modifier) {
+fun BoxScope.FalaBalao(visual: PalcoVisual, topoMinPx: Float, onClick: (Fala) -> Unit, modifier: Modifier = Modifier) {
     val fala = visual.fala ?: return
     val alerta = fala.alerta
-    val fundo = if (alerta) Color(0xFFFFF4CC) else MaterialTheme.colorScheme.surface
-    val texto = if (alerta) Color(0xFF2A2000) else MaterialTheme.colorScheme.onSurface
+    val fundo = if (alerta) BALAO_ALERTA_FUNDO else BALAO_FUNDO
+    val texto = BALAO_TEXTO
     val borda = if (alerta) MaterialTheme.gastos.warn else Color.Transparent
     val sombra = Color(0x33000000)
-    val tam = remember { floatArrayOf(0f, 0f) }
     val pos = remember { floatArrayOf(0f, 0f) }
     val cauda = remember { Path() }
     val semRipple = remember { MutableInteractionSource() }
+    val estilo = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
 
     Box(
         modifier
             .align(Alignment.TopStart)
-            .widthIn(max = 292.dp)
+            .widthIn(max = 260.dp)
             .graphicsLayer {
                 val e = visual.balaoEnv
-                posBalao(visual, tam[0], tam[1], MARGEM_DP.dp.toPx(), CAUDA_DP.dp.toPx(), TOPO_MIN_DP.dp.toPx(), pos)
+                val tw = visual.balaoW
+                posBalao(visual, tw, visual.balaoH, MARGEM_DP.dp.toPx(), CAUDA_DP.dp.toPx(), topoMinPx, CABECA_MEIA_DP.dp.toPx(), pos)
                 translationX = pos[0]
                 translationY = pos[1]
                 // cresce a partir do rabinho (perto da cabeça)
@@ -120,28 +165,31 @@ fun BoxScope.FalaBalao(visual: PalcoVisual, onClick: (Fala) -> Unit, modifier: M
                 scaleY = sc
                 alpha = e.coerceIn(0f, 1f)
                 transformOrigin = TransformOrigin(
-                    ((visual.cabecaX - pos[0]) / tam[0].coerceAtLeast(1f)).coerceIn(0f, 1f), 1f,
+                    ((visual.cabecaX - pos[0]) / tw.coerceAtLeast(1f)).coerceIn(0f, 1f), 1f,
                 )
             }
-            .onSizeChanged { tam[0] = it.width.toFloat(); tam[1] = it.height.toFloat() }
+            .onSizeChanged { visual.balaoW = it.width.toFloat(); visual.balaoH = it.height.toFloat() }
             .drawBehind {
                 val w = size.width
                 val h = size.height
                 val r = 18.dp.toPx()
-                posBalao(visual, w, h, MARGEM_DP.dp.toPx(), CAUDA_DP.dp.toPx(), TOPO_MIN_DP.dp.toPx(), pos)
-                val tipX = (visual.cabecaX - pos[0]).coerceIn(r, w - r)
+                val folga = r + 8.dp.toPx()
+                val dy = 2.dp.toPx()
+                posBalao(visual, w, h, MARGEM_DP.dp.toPx(), CAUDA_DP.dp.toPx(), topoMinPx, CABECA_MEIA_DP.dp.toPx(), pos)
+                // balão estreito demais para o rabinho (coerceIn com mín > máx lançaria exceção): só o corpo
+                val podeCauda = w >= 2f * folga
+                val tipX = if (podeCauda) (visual.cabecaX - pos[0]).coerceIn(r, w - r) else 0f
                 val tipY = visual.cabecaY - pos[1] - 5.dp.toPx()
-                val temCauda = tipY > h + 6.dp.toPx()
-                val gancho = tipX.coerceIn(r + 8.dp.toPx(), w - r - 8.dp.toPx())
+                val temCauda = podeCauda && tipY > h + 6.dp.toPx()
                 cauda.reset()
                 if (temCauda) {
+                    val gancho = tipX.coerceIn(folga, w - folga)
                     val meia = 9.dp.toPx()
                     cauda.moveTo(gancho - meia, h - 2f)
                     cauda.quadraticTo(gancho - 2.dp.toPx(), h + (tipY - h) * 0.55f, tipX, tipY)
                     cauda.quadraticTo(gancho + 3.dp.toPx(), h + (tipY - h) * 0.40f, gancho + meia, h - 2f)
                     cauda.close()
                 }
-                val dy = 2.dp.toPx()
                 // sombra suave (deslocada) e depois o balão
                 drawRoundRect(sombra, Offset(0f, dy), Size(w, h), CornerRadius(r, r))
                 if (temCauda) { translateAndFill(cauda, 0f, dy, sombra) }
@@ -151,13 +199,19 @@ fun BoxScope.FalaBalao(visual: PalcoVisual, onClick: (Fala) -> Unit, modifier: M
                     drawRoundRect(borda, Offset.Zero, Size(w, h), CornerRadius(r, r), style = Stroke(2.dp.toPx()))
                 }
             }
+            .clearAndSetSemantics {
+                contentDescription = fala.texto
+                role = Role.Button
+                onClick(label = if (alerta) "Revisar" else "Próxima dica") { onClick(fala); true }
+                if (alerta) liveRegion = LiveRegionMode.Polite
+            }
             .clickable(interactionSource = semRipple, indication = null) { onClick(fala) }
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         val digitados = visual.digitados.coerceIn(0, fala.texto.length)
         // o texto inteiro invisível reserva o tamanho: o balão não "cresce" enquanto digita
-        Text(fala.texto, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = texto, modifier = Modifier.alpha(0f))
-        Text(fala.texto.take(digitados), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = texto)
+        Text(fala.texto, style = estilo, color = texto, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(0f))
+        Text(fala.texto.take(digitados), style = estilo, color = texto, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -165,30 +219,50 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.translateAndFill(p:
     translate(dx, dy) { drawPath(p, c) }
 }
 
-/** "!" amarelo pulsando no canto da cabeça: há lançamentos para revisar. */
+/**
+ * "!" amarelo no canto superior direito do balão (ou na cabeça, sem balão): há lançamentos para revisar. Alvo de 48 dp;
+ * o anel pulsa só nos 3 primeiros ciclos ([PalcoVisual.anel]).
+ */
 @Composable
-fun BoxScope.AlertaBadge(visual: PalcoVisual, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun BoxScope.AlertaBadge(visual: PalcoVisual, quantidade: Int, topoMinPx: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val cor = MaterialTheme.gastos.warn
     val tinta = MaterialTheme.gastos.onWarn
     val semRipple = remember { MutableInteractionSource() }
+    val pos = remember { floatArrayOf(0f, 0f) }
+    val descricao = if (quantidade == 1) "1 lançamento para revisar" else "$quantidade lançamentos para revisar"
     Box(
         modifier
             .align(Alignment.TopStart)
-            .size(40.dp)
+            .size(48.dp)
             .graphicsLayer {
-                val r = 20.dp.toPx()
-                translationX = visual.cabecaX + 40.dp.toPx() - r
-                translationY = visual.cabecaY + 2.dp.toPx() - r
-                val p = 1f + 0.14f * visual.pulso
+                val meio = 24.dp.toPx()
+                val bw = visual.balaoW
+                if (visual.fala != null && bw > 0f && visual.balaoEnv > 0f) {
+                    posBalao(visual, bw, visual.balaoH, MARGEM_DP.dp.toPx(), CAUDA_DP.dp.toPx(), topoMinPx, CABECA_MEIA_DP.dp.toPx(), pos)
+                    // centro do "!" no canto sup. dir. do balão, deslocado (-12 dp, -12 dp)
+                    translationX = pos[0] + bw - 12.dp.toPx() - meio
+                    translationY = pos[1] - 12.dp.toPx() - meio
+                } else {
+                    translationX = visual.cabecaX + 40.dp.toPx() - meio
+                    translationY = visual.cabecaY + 2.dp.toPx() - meio
+                }
+                val p = 1f + 0.10f * visual.pulso
                 scaleX = p
                 scaleY = p
             }
             .drawBehind {
-                // anel que se expande e some junto com o pulso
-                val t = (visual.pulso + 1f) / 2f
-                drawCircle(cor.copy(alpha = 0.35f * (1f - t)), radius = size.minDimension / 2f * (1f + 0.55f * t))
-                drawCircle(Color(0x33000000), radius = size.minDimension / 2f - 3.dp.toPx(), center = center + Offset(0f, 1.5.dp.toPx()))
-                drawCircle(cor, radius = size.minDimension / 2f - 3.dp.toPx())
+                val raio = 18.dp.toPx()
+                if (visual.anel) {
+                    // anel que se expande e some junto com o pulso (só nos primeiros ciclos)
+                    val t = (visual.pulso + 1f) / 2f
+                    drawCircle(cor.copy(alpha = 0.35f * (1f - t)), radius = raio * (1f + 0.45f * t))
+                }
+                drawCircle(Color(0x33000000), radius = raio, center = center + Offset(0f, 1.5.dp.toPx()))
+                drawCircle(cor, radius = raio)
+            }
+            .semantics {
+                contentDescription = descricao
+                role = Role.Button
             }
             .clip(CircleShape)
             .clickable(interactionSource = semRipple, indication = null, onClick = onClick),
@@ -198,9 +272,29 @@ fun BoxScope.AlertaBadge(visual: PalcoVisual, onClick: () -> Unit, modifier: Mod
     }
 }
 
+/** Pílula do palco que mostra o ambiente da rotina ("Trabalho · até 12:00") e abre "Minha rotina". */
+@Composable
+fun AtalhoRotina(icone: ImageVector, texto: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .minimumInteractiveComponentSize()
+            .clip(CircleShape)
+            .background(Color(0x8C0B1514))
+            .clickable(onClickLabel = "Abrir minha rotina", onClick = onClick)
+            .padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icone, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(texto, color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
 /**
- * Tudo que fica sobre o palco: véus (legibilidade), balão, "!" e o botão de trocar de mascote. Separado do MascotStage para a
- * prévia do harness desenhar exatamente estas peças.
+ * Tudo que fica sobre o palco: véus (legibilidade), balão, "!", atalho da rotina e o botão de trocar de mascote.
+ * Separado do MascotStage para a prévia do harness desenhar exatamente estas peças.
  */
 @Composable
 fun BoxScope.PalcoSobreposicoes(
@@ -208,7 +302,14 @@ fun BoxScope.PalcoSobreposicoes(
     onAbrir: (Fala) -> Unit,
     onAlerta: () -> Unit,
     onTrocarMascote: () -> Unit,
+    pendentes: Int = 0,
+    atalho: Pair<ImageVector, String>? = null,
+    onAtalho: () -> Unit = {},
 ) {
+    val densidade = LocalDensity.current
+    // com alerta, o "!" fica acima do canto do balão: desce o balão para o "!" não encostar nos botões do topo
+    val topoMinPx = WindowInsets.statusBars.getTop(densidade) +
+        with(densidade) { (TOPO_LINHA_DP + if (visual.alerta) 26f else 0f).dp.toPx() }
     Box(
         Modifier.fillMaxWidth().height(96.dp).align(Alignment.TopCenter)
             .background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent))),
@@ -217,20 +318,23 @@ fun BoxScope.PalcoSobreposicoes(
         Modifier.fillMaxWidth().height(110.dp).align(Alignment.BottomCenter)
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))),
     )
-    FalaBalao(visual, onClick = onAbrir)
-    if (visual.alerta) AlertaBadge(visual, onClick = onAlerta)
-    Box(
-        Modifier
+    FalaBalao(visual, topoMinPx, onClick = onAbrir)
+    if (visual.alerta) AlertaBadge(visual, pendentes, topoMinPx, onClick = onAlerta)
+    if (atalho != null) {
+        AtalhoRotina(
+            atalho.first, atalho.second, onAtalho,
+            Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 8.dp, top = 4.dp),
+        )
+    }
+    IconButton(
+        onClick = onTrocarMascote,
+        modifier = Modifier
             .align(Alignment.TopEnd)
             .statusBarsPadding()
-            .padding(top = 8.dp, end = 12.dp)
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(Color(0x59000000))
-            .semantics { contentDescription = "Trocar mascote" }
-            .clickable(onClick = onTrocarMascote),
-        contentAlignment = Alignment.Center,
+            .padding(top = 4.dp, end = 8.dp)
+            .size(48.dp),
+        colors = IconButtonDefaults.iconButtonColors(containerColor = Color(0x59000000), contentColor = Color.White),
     ) {
-        Icon(Icons.Filled.Face, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+        Icon(Icons.Filled.Pets, contentDescription = "Trocar mascote", modifier = Modifier.size(22.dp))
     }
 }

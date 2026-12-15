@@ -131,4 +131,26 @@ class MascotFalasTest {
         assertEquals("🛒", MascotFalas.emoji("mercado"))
         assertEquals("", MascotFalas.emoji("Qualquer"))
     }
+
+    @Test fun filaUsaOTotalRealEnaoSoOsQueVieram() {
+        // a tela só passa os 10 primeiros da fila, mas o total (pendingCount) é 15
+        val pend = (1..10).map { tx("p$it", 1000L * it, "LOJA $it") }
+        val e = FalasEntrada(MascotMonth(0, 0, null, 0, 15), emptyList(), pend, agora, zona, null, pendentesTotal = 15)
+        val f = MascotFalas.gerar(e)
+        assertTrue(f.any { it.alerta && it.txId == null && it.texto.contains("15 lançamentos") })
+        assertTrue(f.none { it.texto.contains("10 lançamentos") })
+    }
+
+    @Test fun emojiColadoNaPalavraAnteriorENenhumaFalaEmBranco() {
+        val e = entrada(listOf(tx("a", 4290, "iFood")), listOf(tx("p", 3500, "LOJA")), ganhos = 100000, gastos = 4290, cat = "Alimentação", catC = 4290)
+        val f = MascotFalas.gerar(e)
+        assertTrue(f.all { it.texto.isNotBlank() })
+        fun espacoAntesDeEmoji(t: String) = t.indices.any { i ->
+            t[i] == ' ' && i + 1 < t.length && t.codePointAt(i + 1).let { it >= 0x1F000 || it in 0x2600..0x27BF }
+        }
+        assertTrue(f.none { espacoAntesDeEmoji(it.texto) })
+        assertTrue(f.any { it.texto.contains(MascotFalas.NBSP) })
+        assertEquals("Oi\u00A0🤔", MascotFalas.colarEmoji("Oi 🤔"))
+        assertEquals("R$ 5 ok", MascotFalas.colarEmoji("R$ 5 ok"))
+    }
 }
