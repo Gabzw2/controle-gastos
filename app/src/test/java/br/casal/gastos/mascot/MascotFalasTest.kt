@@ -1,0 +1,134 @@
+package br.casal.gastos.mascot
+
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MascotFalasTest {
+    private val zona = ZoneId.of("America/Sao_Paulo")
+    private val hoje = LocalDate.of(2026, 12, 15)
+    private fun ms(d: LocalDate) = d.atTime(LocalTime.NOON).atZone(zona).toInstant().toEpochMilli()
+    private val agora = ms(hoje)
+
+    private fun tx(id: String, cents: Long, desc: String, cat: String = "Alimentação", receita: Boolean = false, dias: Long = 0) =
+        FalaTx(id, cents, receita, desc, cat, ms(hoje.minusDays(dias)))
+
+    private fun entrada(
+        recentes: List<FalaTx> = emptyList(),
+        pendentes: List<FalaTx> = emptyList(),
+        ganhos: Long = 0, gastos: Long = 0, cat: String? = null, catC: Long = 0, perso: String? = null,
+    ) = FalasEntrada(MascotMonth(ganhos, gastos, cat, catC, pendentes.size), recentes, pendentes, agora, zona, perso)
+
+    @Test fun valorFormataPtBr() {
+        assertEquals("R$ 42,90", MascotFalas.valor(4290))
+        assertEquals("R$ 3.200", MascotFalas.valor(320000))
+        assertEquals("R$ 850", MascotFalas.valor(85000))
+        assertEquals("R$ 1.234.567,05", MascotFalas.valor(123456705))
+        assertEquals("R$ 0,05", MascotFalas.valor(5))
+        assertEquals("R$ 0", MascotFalas.valor(0))
+        assertEquals("-R$ 120", MascotFalas.valor(-12000))
+        assertEquals("-R$ 1,50", MascotFalas.valor(-150))
+    }
+
+    @Test fun quandoRelativo() {
+        assertEquals("hoje", MascotFalas.quando(ms(hoje), agora, zona))
+        assertEquals("ontem", MascotFalas.quando(ms(hoje.minusDays(1)), agora, zona))
+        assertEquals("há 3 dias", MascotFalas.quando(ms(hoje.minusDays(3)), agora, zona))
+        assertEquals("dia 2", MascotFalas.quando(ms(hoje.minusDays(13)), agora, zona))
+    }
+
+    @Test fun nomeCurtoCortaLongos() {
+        assertEquals("iFood", MascotFalas.nomeCurto("  iFood "))
+        val n = MascotFalas.nomeCurto("PAG*JOAOSILVA COMERCIO DE ALIMENTOS LTDA")
+        assertTrue(n.length <= 24 && n.endsWith("…"))
+    }
+
+    @Test fun gastoDeHojeCitaValorNomeEPeriodo() {
+        val f = MascotFalas.gerar(entrada(listOf(tx("a", 4290, "iFood")), gastos = 4290, cat = "Alimentação", catC = 4290))
+        val g = f.first { it.tipo == FalaTipo.GASTO }
+        assertTrue(g.texto, g.texto.contains("R$ 42,90") && g.texto.contains("iFood") && g.texto.contains("hoje"))
+        assertEquals("a", g.txId)
+    }
+
+    @Test fun ganhoEntraComValorRedondo() {
+        val f = MascotFalas.gerar(entrada(listOf(tx("s", 320000, "Salário", "Salário", receita = true)), ganhos = 320000))
+        assertTrue(f.any { it.tipo == FalaTipo.GANHO && it.texto.contains("R$ 3.200") })
+    }
+
+    @Test fun saldoPositivoNegativoECategoria() {
+        val pos = MascotFalas.gerar(entrada(ganhos = 500000, gastos = 100000, cat = "Mercado", catC = 85000))
+        assertTrue(pos.any { it.texto.contains("saldo do mês está positivo") && it.texto.contains("R$ 4.000") })
+        assertTrue(pos.any { it.tipo == FalaTipo.CATEGORIA && it.texto.contains("R$ 850 em Mercado") })
+        val neg = MascotFalas.gerar(entrada(ganhos = 100000, gastos = 130000))
+        assertTrue(neg.any { it.texto.contains("-R$ 300") })
+    }
+
+    @Test fun semAlertaSemFila() {
+        val f = MascotFalas.gerar(entrada(listOf(tx("a", 1000, "x")), gastos = 1000))
+        assertTrue(f.none { it.alerta })
+    }
+
+    @Test fun alertaTemPrioridadeEPerguntaSobreOGasto() {
+        val pend = listOf(tx("p1", 3500, "PAG*JOAOSILVA"), tx("p2", 1200, "MERCADINHO"))
+        val f = MascotFalas.gerar(entrada(listOf(tx("a", 4290, "iFood")), pend, gastos = 4290))
+        assertTrue(f.first().alerta)
+        assertEquals("p1", f.first().txId)
+        assertTrue(f.first().texto.contains("R$ 35") && f.first().texto.contains("PAG*JOAOSILVA"))
+        // alertas intercalados com as falas normais: um alerta a cada duas falas enquanto houver fila
+        assertTrue(f[2].alerta)
+        assertEquals(2, f.count { it.alerta })
+    }
+
+    @Test fun filaGrandeVirouResumoDaFila() {
+        val pend = (1..6).map { tx("p$it", 1000L * it, "LOJA $it") }
+        val f = MascotFalas.gerar(entrada(pendentes = pend))
+        assertEquals(4, f.count { it.alerta })
+        assertTrue(f.any { it.alerta && it.txId == null && it.texto.contains("6 lançamentos") })
+    }
+
+    @Test fun receitaPendentePerguntaDeOndeVeio() {
+        val f = MascotFalas.gerar(entrada(pendentes = listOf(tx("p", 50000, "PIX FULANO", receita = true))))
+        assertTrue(f.first().alerta && f.first().texto.contains("R$ 500"))
+    }
+
+    @Test fun mesVazioTemConvite() {
+        val f = MascotFalas.gerar(entrada())
+        assertTrue(f.isNotEmpty())
+        assertTrue(f.any { it.tipo == FalaTipo.VAZIO })
+    }
+
+    @Test fun variedadeSemTextoRepetidoEComSeedsDiferentes() {
+        val e = entrada(
+            listOf(tx("a", 4290, "iFood"), tx("b", 12000, "Mercado Extra", "Mercado", dias = 1), tx("s", 320000, "Salário", "Salário", true, 3)),
+            ganhos = 320000, gastos = 16290, cat = "Mercado", catC = 12000, perso = "pirata",
+        )
+        val a = MascotFalas.gerar(e, 0)
+        assertTrue(a.size >= 8)
+        assertEquals(a.size, a.map { it.texto }.toSet().size)
+        assertTrue(a.map { it.tipo }.toSet().size >= 5)
+        // o mesmo assunto não aparece duas vezes seguidas (dicas e personalidade são tipos "curinga")
+        a.zipWithNext().forEach { (x, y) ->
+            assertFalse("${x.texto} / ${y.texto}", x.tipo == y.tipo && x.tipo != FalaTipo.DICA && x.tipo != FalaTipo.PERSONALIDADE)
+        }
+        val b = MascotFalas.gerar(e, 3)
+        assertTrue(a.map { it.texto } != b.map { it.texto })
+        assertEquals(MascotFalas.gerar(e, 3).map { it.texto }, b.map { it.texto })
+    }
+
+    @Test fun personalidadeDaSkinEntra() {
+        val e = entrada(ganhos = 100000, gastos = 20000, perso = "pirata")
+        val p = MascotFalas.gerar(e).filter { it.tipo == FalaTipo.PERSONALIDADE }
+        assertTrue(p.isNotEmpty())
+        assertTrue(p.any { it.texto.contains("Yo-ho-ho") || it.texto.contains("marujo") || it.texto.contains("baú") || it.texto.contains("Saque") })
+    }
+
+    @Test fun emojiPorCategoria() {
+        assertEquals("🍔", MascotFalas.emoji("Alimentação"))
+        assertEquals("🛒", MascotFalas.emoji("mercado"))
+        assertEquals("", MascotFalas.emoji("Qualquer"))
+    }
+}

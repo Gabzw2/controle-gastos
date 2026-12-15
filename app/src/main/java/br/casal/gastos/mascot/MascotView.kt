@@ -548,6 +548,7 @@ private fun MascotPuppetScene(
         controller?.let {
             // só os estados que a skin tem: Voar some para quem não voa (PuppetStates.estadosDisponiveis)
             it.clipNames = PuppetStates.estadosDisponiveis(perfil).toSet()
+            it.alturaFrac = meta.altura.toFloat() / meta.tam
             it.loaded = true
             it.owner = sprite
         }

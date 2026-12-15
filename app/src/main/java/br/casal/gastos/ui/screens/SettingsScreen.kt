@@ -95,7 +95,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 }
 
 @Composable
-fun SettingsScreen(onOpenMascot: () -> Unit = {}) {
+fun SettingsScreen(onOpenMascot: () -> Unit = {}, onOpenRotina: () -> Unit = {}) {
     val vm = containerViewModel { SettingsViewModel(it) }
     val context = LocalContext.current
 
@@ -127,6 +127,11 @@ fun SettingsScreen(onOpenMascot: () -> Unit = {}) {
         SectionCard("Mascote") {
             Text("Escolha o mascote que acompanha você no Resumo.")
             OutlinedButton(onClick = onOpenMascot) { Text("Mascote") }
+        }
+
+        SectionCard("Minha rotina") {
+            Text("Minha rotina — horários de trabalho, lazer, refeições e casa. O cenário do mascote muda junto.")
+            OutlinedButton(onClick = onOpenRotina) { Text("Minha rotina") }
         }
 
         SectionCard("Notificações dos bancos") {

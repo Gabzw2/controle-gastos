@@ -124,6 +124,16 @@ class MascotClipPlayer(
     /** Teste de animação: toca o clipe [name] (loops ficam ~3 s ou 2 ciclos; os demais uma vez). Ignorado se não existir. */
     fun previewClip(name: String) { if (has(name)) { pendingPreview = name; markActivity() } }
 
+    /**
+     * Passeio: clipe de fundo (andar/voar) enquanto o mascote não está falando nem num teste de animação; null = idle.
+     * O balão de fala tem prioridade (ele para e fala), e passear conta como atividade (não dorme).
+     */
+    var wander: String? = null
+        set(v) {
+            if (v != null && v != field) markActivity()
+            field = v
+        }
+
     /** Dormindo por inatividade (só com o clipe "dormir" no modelo). */
     val isSleeping: Boolean get() = currentName == MascotClipNames.SLEEP && !curOneShot
 
@@ -137,6 +147,7 @@ class MascotClipPlayer(
     private fun baseName(): String = when {
         previewName != null && t < previewEnd && has(previewName!!) -> previewName!!
         talking && has(MascotClipNames.TALK) -> MascotClipNames.TALK
+        wander != null && has(wander!!) -> wander!!
         wantsSleep() -> MascotClipNames.SLEEP
         mood == MascotMood.SAD && has(MascotClipNames.SAD) -> MascotClipNames.SAD
         has(MascotClipNames.IDLE) -> MascotClipNames.IDLE

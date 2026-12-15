@@ -1,6 +1,10 @@
 package br.casal.gastos.ui
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -35,6 +39,7 @@ import br.casal.gastos.data.TransactionRepository
 import br.casal.gastos.ui.screens.EditTransactionScreen
 import br.casal.gastos.ui.screens.MascotScreen
 import br.casal.gastos.ui.screens.ReviewScreen
+import br.casal.gastos.ui.screens.RotinaScreen
 import br.casal.gastos.ui.screens.SettingsScreen
 import br.casal.gastos.ui.screens.SummaryScreen
 import br.casal.gastos.ui.screens.TransactionsScreen
@@ -48,6 +53,7 @@ private object Routes {
     const val REVIEW = "review"
     const val SETTINGS = "settings"
     const val MASCOT = "mascote"
+    const val ROTINA = "rotina"
     const val EDIT = "edit?id={id}"
     fun edit(id: String?) = if (id == null) "edit" else "edit?id=$id"
 }
@@ -77,23 +83,28 @@ fun AppNav() {
     val showTabs = tabs.any { tab -> destination?.hierarchy?.any { it.route == tab.route } == true }
     val showFab = destination?.route == Routes.SUMMARY || destination?.route == Routes.TRANSACTIONS
 
+    fun irParaAba(route: String) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     Scaffold(
         bottomBar = {
             if (showTabs) {
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     tabs.forEach { tab ->
                         val selected = destination?.hierarchy?.any { it.route == tab.route } == true
                         NavigationBarItem(
                             selected = selected,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { irParaAba(tab.route) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            ),
                             icon = {
                                 if (tab.route == Routes.REVIEW && pendingCount > 0) {
                                     BadgedBox(badge = { Badge { Text(pendingCount.toString()) } }) {
@@ -111,7 +122,12 @@ fun AppNav() {
         },
         floatingActionButton = {
             if (showFab) {
-                FloatingActionButton(onClick = { navController.navigate(Routes.edit(null)) }) {
+                FloatingActionButton(
+                    onClick = { navController.navigate(Routes.edit(null)) },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(20.dp),
+                ) {
                     Icon(Icons.Filled.Add, contentDescription = "Novo lançamento")
                 }
             }
@@ -120,17 +136,42 @@ fun AppNav() {
         NavHost(
             navController = navController,
             startDestination = Routes.SUMMARY,
-            modifier = Modifier.padding(if (showTabs) padding else PaddingValues()),
+            // o Resumo desenha o palco do mascote por baixo da barra de status: só respeita a barra de baixo
+            modifier = Modifier.padding(
+                when {
+                    !showTabs -> PaddingValues()
+                    destination?.route == Routes.SUMMARY -> PaddingValues(bottom = padding.calculateBottomPadding())
+                    else -> padding
+                },
+            ),
         ) {
-            composable(Routes.SUMMARY) { SummaryScreen(onOpenMascot = { navController.navigate(Routes.MASCOT) }) }
+            composable(Routes.SUMMARY) {
+                SummaryScreen(
+                    onOpenMascot = { navController.navigate(Routes.MASCOT) },
+                    onOpenReview = { irParaAba(Routes.REVIEW) },
+                    onOpenTransaction = { id -> navController.navigate(Routes.edit(id)) },
+                    onOpenTransactions = { irParaAba(Routes.TRANSACTIONS) },
+                    onAdd = { navController.navigate(Routes.edit(null)) },
+                )
+            }
             composable(Routes.TRANSACTIONS) {
                 TransactionsScreen(onEdit = { id -> navController.navigate(Routes.edit(id)) })
             }
             composable(Routes.REVIEW) {
                 ReviewScreen(onEdit = { id -> navController.navigate(Routes.edit(id)) })
             }
-            composable(Routes.SETTINGS) { SettingsScreen(onOpenMascot = { navController.navigate(Routes.MASCOT) }) }
-            composable(Routes.MASCOT) { MascotScreen(onBack = { navController.popBackStack() }) }
+            composable(Routes.SETTINGS) { SettingsScreen(
+                    onOpenMascot = { navController.navigate(Routes.MASCOT) },
+                    onOpenRotina = { navController.navigate(Routes.ROTINA) },
+                )
+            }
+            composable(Routes.MASCOT) {
+                MascotScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenRotina = { navController.navigate(Routes.ROTINA) },
+                )
+            }
+            composable(Routes.ROTINA) { RotinaScreen(onBack = { navController.popBackStack() }) }
             composable(
                 route = Routes.EDIT,
                 arguments = listOf(

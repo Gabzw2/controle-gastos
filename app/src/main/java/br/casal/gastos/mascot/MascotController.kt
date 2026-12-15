@@ -21,6 +21,14 @@ class MascotController {
     var clipNames: Set<String> by mutableStateOf(emptySet())
         internal set
 
+    /** Altura do personagem (topo da cabeça até os pés) como fração do lado do sprite; a tela usa para ancorar balão e alerta na cabeça. */
+    @Volatile
+    var alturaFrac: Float = 0.6f
+        internal set
+
+    /** Clipe de fundo do passeio (andar/voar); null = parado. O balão de fala tem prioridade. */
+    fun passear(name: String?) { queue.addLast { it.wander = name } }
+
     /** A cena dona deste controller; evita que a cena antiga limpe o estado da nova na troca de skin. */
     internal var owner: Any? = null
 

@@ -63,6 +63,7 @@ import br.casal.gastos.cenario.MundoCena
 import br.casal.gastos.cenario.MascotBackgroundView
 import br.casal.gastos.core.cenario.Ambiente
 import br.casal.gastos.core.cenario.RotinaCenario
+import br.casal.gastos.core.cenario.RotinaUsuario
 import br.casal.gastos.core.cenario.Estacao
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -82,7 +83,7 @@ import br.casal.gastos.ui.rememberContainer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MascotScreen(onBack: () -> Unit) {
+fun MascotScreen(onBack: () -> Unit, onOpenRotina: () -> Unit = {}) {
     val context = LocalContext.current
     val prefs = rememberContainer().prefs
     val catalog = remember { MascotCatalog.load(context) }
@@ -111,7 +112,8 @@ fun MascotScreen(onBack: () -> Unit) {
     var ambienteManual by remember { mutableStateOf(RotinaCenario.decodificar(prefs.mascotAmbiente)) }
     val mundo = remember { MundoCena() }
     val agora = LocalDateTime.now()
-    val ambiente = RotinaCenario.efetivo(ambienteManual, agora)
+    val rotinaUsuario = remember { RotinaUsuario.desserializar(prefs.mascotRotina) ?: RotinaUsuario.PADRAO }
+    val ambiente = ambienteManual ?: rotinaUsuario.ambienteEm(agora)
     val periodoDia = RotinaCenario.periodo(agora)
     // estação: null = Automático (pela data, hemisfério sul; Festas 1/12-6/1); "Padrão" desliga a sazonalidade
     var estacaoManual by remember { mutableStateOf(Estacao.decodificar(prefs.mascotEstacao)) }
@@ -185,6 +187,9 @@ fun MascotScreen(onBack: () -> Unit) {
                                 label = { Text(amb.rotulo) },
                             )
                         }
+                    }
+                    androidx.compose.material3.TextButton(onClick = onOpenRotina) {
+                        Text("Minha rotina — definir horários do cenário")
                     }
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),

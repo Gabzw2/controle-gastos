@@ -65,7 +65,23 @@ class UserPrefs(context: Context) {
             else prefs.edit().putString(KEY_MASCOT_ESTACAO, value).apply()
         }
 
+    /** Rotina do usuário serializada (RotinaUsuario.serializar); null = nunca editada (vale o preset padrão). */
+    var mascotRotina: String?
+        get() = prefs.getString(KEY_MASCOT_ROTINA, null)
+        set(value) {
+            if (value == null) prefs.edit().remove(KEY_MASCOT_ROTINA).apply()
+            else prefs.edit().putString(KEY_MASCOT_ROTINA, value).apply()
+        }
+
+    /** Ouvintes de mudança (o ouvinte deve ser mantido por quem registra: o SharedPreferences só guarda referência fraca). */
+    fun registrarOuvinte(l: SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.registerOnSharedPreferenceChangeListener(l)
+
+    fun removerOuvinte(l: SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.unregisterOnSharedPreferenceChangeListener(l)
+
     private companion object {
+        const val KEY_MASCOT_ROTINA = "mascot_rotina"
         const val KEY_MASCOT_ESTACAO = "mascot_estacao"
         const val KEY_MASCOT_AMBIENTE = "mascot_ambiente"
         const val KEY_PERSON = "person_name"
