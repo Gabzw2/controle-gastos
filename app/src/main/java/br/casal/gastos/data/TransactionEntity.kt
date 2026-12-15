@@ -1,5 +1,6 @@
 package br.casal.gastos.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -21,4 +22,10 @@ data class TransactionEntity(
     val createdAtMillis: Long = System.currentTimeMillis(),
     val dedupKey: String? = null,
     val note: String? = null,
+    /** Carimbo da última edição (relógio local, sempre crescente por registro); decide conflitos na sincronização. */
+    @ColumnInfo(defaultValue = "0") val updatedAtMillis: Long = System.currentTimeMillis(),
+    /** Exclusão lógica: a linha fica como "lápide" até a nuvem confirmar, para o apagar não ressuscitar. */
+    @ColumnInfo(defaultValue = "0") val deleted: Boolean = false,
+    /** Mudança local ainda não confirmada pelo Firestore (limpa quando o set() é confirmado). */
+    @ColumnInfo(defaultValue = "0") val syncPending: Boolean = false,
 )

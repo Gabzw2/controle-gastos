@@ -18,6 +18,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,7 +34,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewModelScope
 import br.casal.gastos.AppContainer
 import br.casal.gastos.notifications.NotificationAccess
+import br.casal.gastos.sync.Codigos
+import br.casal.gastos.sync.JoinResult
+import br.casal.gastos.sync.LeaveResult
+import br.casal.gastos.sync.SyncState
 import br.casal.gastos.ui.containerViewModel
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 class SettingsViewModel(private val container: AppContainer) : ViewModel() {
@@ -42,16 +48,28 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     val syncConfigured: Boolean get() = sync.isConfigured
 
+    /** ok / sem conexão / erro / desligado. */
+    val syncState: StateFlow<SyncState> get() = sync.state
+
     var personName by mutableStateOf(prefs.personName)
         private set
     var captureEnabled by mutableStateOf(prefs.captureEnabled)
         private set
     var householdCode by mutableStateOf(prefs.householdCode)
         private set
+
+    /** Convite ainda válido (10 caracteres, 24 h, uso único) ou null. */
+    var inviteCode by mutableStateOf(convitePrefs())
+        private set
     var busy by mutableStateOf(false)
         private set
     var message by mutableStateOf<String?>(null)
         private set
+
+    private fun convitePrefs(): String? {
+        val c = prefs.inviteCode ?: return null
+        return if (Codigos.expirou(prefs.inviteExpiresAtMillis, System.currentTimeMillis())) null else c
+    }
 
     fun onPersonName(value: String) {
         personName = value
@@ -68,11 +86,29 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
             busy = true
             message = null
             try {
-                householdCode = sync.createHousehold()
+                sync.createHousehold()
+                householdCode = prefs.householdCode
+                inviteCode = convitePrefs()
             } catch (e: Exception) {
                 message = "Não foi possível criar a casa. Verifique a internet e tente de novo."
+            } finally {
+                busy = false
             }
-            busy = false
+        }
+    }
+
+    fun newInvite() {
+        viewModelScope.launch {
+            busy = true
+            message = null
+            try {
+                sync.generateInvite()
+                inviteCode = convitePrefs()
+            } catch (e: Exception) {
+                message = "Não foi possível gerar o código. Verifique a internet e tente de novo."
+            } finally {
+                busy = false
+            }
         }
     }
 
@@ -81,15 +117,46 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
             busy = true
             message = null
             try {
-                if (sync.joinHousehold(code.trim().uppercase())) {
-                    householdCode = prefs.householdCode
-                } else {
-                    message = "Código não encontrado."
+                when (sync.joinHousehold(code)) {
+                    JoinResult.OK -> {
+                        householdCode = prefs.householdCode
+                        inviteCode = convitePrefs()
+                    }
+                    JoinResult.CODIGO_INVALIDO -> message = "Código inválido: são 10 letras e números."
+                    JoinResult.NAO_ENCONTRADO -> message = "Código não encontrado."
+                    JoinResult.EXPIRADO -> message = "Esse código expirou. Peça um novo no outro celular."
+                    JoinResult.JA_USADO -> message = "Esse código já foi usado. Peça um novo no outro celular."
+                    JoinResult.RECUSADO -> message = "Não foi possível entrar: o código não vale mais ou a casa já está completa."
+                    JoinResult.SEM_CONEXAO -> message = "Sem conexão. Verifique a internet e tente de novo."
+                    JoinResult.ERRO -> message = "Não foi possível entrar. Tente de novo em instantes."
+                    JoinResult.DESLIGADO -> message = "Sincronização desligada neste aparelho."
                 }
             } catch (e: Exception) {
                 message = "Não foi possível entrar. Verifique a internet e tente de novo."
+            } finally {
+                busy = false
             }
-            busy = false
+        }
+    }
+
+    fun leaveHousehold() {
+        viewModelScope.launch {
+            busy = true
+            message = null
+            try {
+                when (sync.leaveHousehold()) {
+                    LeaveResult.OK -> {
+                        householdCode = prefs.householdCode
+                        inviteCode = convitePrefs()
+                    }
+                    LeaveResult.SEM_CONEXAO -> message = "Sem conexão. Para sair da casa é preciso internet."
+                    LeaveResult.ERRO -> message = "Não foi possível sair da casa. Tente de novo em instantes."
+                }
+            } catch (e: Exception) {
+                message = "Não foi possível sair da casa. Verifique a internet e tente de novo."
+            } finally {
+                busy = false
+            }
         }
     }
 }
@@ -104,6 +171,8 @@ fun SettingsScreen(onOpenMascot: () -> Unit = {}, onOpenRotina: () -> Unit = {})
         accessEnabled = NotificationAccess.isEnabled(context)
     }
     var showJoin by remember { mutableStateOf(false) }
+    var showLeave by remember { mutableStateOf(false) }
+    val syncState by vm.syncState.collectAsState()
 
     Column(
         modifier = Modifier
@@ -160,17 +229,40 @@ fun SettingsScreen(onOpenMascot: () -> Unit = {}, onOpenRotina: () -> Unit = {})
                     OutlinedButton(onClick = { showJoin = true }, enabled = !vm.busy) { Text("Entrar com código") }
                 }
             } else {
-                Text("Código da casa:")
+                Text("Casa conectada.", fontWeight = FontWeight.SemiBold)
                 Text(
-                    vm.householdCode.orEmpty(),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    when (syncState) {
+                        SyncState.OK -> "Sincronizado."
+                        SyncState.CONECTANDO -> "Conectando..."
+                        SyncState.SEM_CONEXAO -> "Sem conexão: o que você lançar fica salvo e sobe quando a internet voltar."
+                        SyncState.ERRO -> "Erro ao sincronizar. O app tenta de novo sozinho."
+                        SyncState.DESLIGADO -> "Sincronização desligada."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (syncState == SyncState.ERRO) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    "Digite este código no outro celular para compartilhar os lançamentos.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                HorizontalDivider()
+                val convite = vm.inviteCode
+                if (convite != null) {
+                    Text("Código para o outro celular:")
+                    Text(
+                        Codigos.formatarConvite(convite),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        "Vale por 24 horas e só funciona uma vez. Digite no outro celular em \"Entrar com código\".",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = vm::newInvite, enabled = !vm.busy) {
+                        Text(if (convite == null) "Gerar código" else "Gerar novo código")
+                    }
+                    TextButton(onClick = { showLeave = true }, enabled = !vm.busy) { Text("Sair da casa") }
+                }
             }
             vm.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
@@ -188,8 +280,8 @@ fun SettingsScreen(onOpenMascot: () -> Unit = {}, onOpenRotina: () -> Unit = {})
             text = {
                 OutlinedTextField(
                     value = code,
-                    onValueChange = { code = it.uppercase().take(6) },
-                    label = { Text("Código de 6 caracteres") },
+                    onValueChange = { code = it.uppercase().filter { c -> c.isLetterOrDigit() || c == '-' }.take(11) },
+                    label = { Text("Código de 10 caracteres") },
                     singleLine = true,
                 )
             },
@@ -199,10 +291,32 @@ fun SettingsScreen(onOpenMascot: () -> Unit = {}, onOpenRotina: () -> Unit = {})
                         vm.joinHousehold(code)
                         showJoin = false
                     },
-                    enabled = code.length == 6,
+                    enabled = Codigos.normalizarConvite(code) != null,
                 ) { Text("Entrar") }
             },
             dismissButton = { TextButton(onClick = { showJoin = false }) { Text("Cancelar") } },
+        )
+    }
+
+    if (showLeave) {
+        AlertDialog(
+            onDismissRequest = { showLeave = false },
+            title = { Text("Sair da casa?") },
+            text = {
+                Text(
+                    "Este celular deixa de sincronizar com o casal. Os lançamentos que já estão aqui continuam no " +
+                        "aparelho. Para voltar é preciso um novo código. Precisa de internet."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.leaveHousehold()
+                        showLeave = false
+                    },
+                ) { Text("Sair da casa") }
+            },
+            dismissButton = { TextButton(onClick = { showLeave = false }) { Text("Cancelar") } },
         )
     }
 }
