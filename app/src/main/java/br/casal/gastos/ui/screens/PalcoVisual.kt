@@ -1,6 +1,10 @@
 package br.casal.gastos.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -63,6 +67,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import br.casal.gastos.mascot.Fala
+import br.casal.gastos.mascot.FalaAcao
 import br.casal.gastos.ui.theme.gastos
 
 /*
@@ -137,7 +142,13 @@ private fun posBalao(v: PalcoVisual, w: Float, h: Float, margem: Float, cauda: F
 
 /** Balão de fala estilizado, com rabinho apontando para a cabeça do mascote. Entra/sai por [PalcoVisual.balaoEnv]. */
 @Composable
-fun BoxScope.FalaBalao(visual: PalcoVisual, topoMinPx: Float, onClick: (Fala) -> Unit, modifier: Modifier = Modifier) {
+fun BoxScope.FalaBalao(
+    visual: PalcoVisual,
+    topoMinPx: Float,
+    onClick: (Fala) -> Unit,
+    modifier: Modifier = Modifier,
+    onAcao: (Fala, FalaAcao) -> Unit = { _, _ -> },
+) {
     val fala = visual.fala ?: return
     val alerta = fala.alerta
     val fundo = if (alerta) BALAO_ALERTA_FUNDO else BALAO_FUNDO
@@ -148,11 +159,12 @@ fun BoxScope.FalaBalao(visual: PalcoVisual, topoMinPx: Float, onClick: (Fala) ->
     val cauda = remember { Path() }
     val semRipple = remember { MutableInteractionSource() }
     val estilo = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+    val comBotoes = fala.acoes.isNotEmpty()
 
     Box(
         modifier
             .align(Alignment.TopStart)
-            .widthIn(max = 260.dp)
+            .widthIn(max = if (comBotoes) 300.dp else 260.dp)
             .graphicsLayer {
                 val e = visual.balaoEnv
                 val tw = visual.balaoW
@@ -199,19 +211,67 @@ fun BoxScope.FalaBalao(visual: PalcoVisual, topoMinPx: Float, onClick: (Fala) ->
                     drawRoundRect(borda, Offset.Zero, Size(w, h), CornerRadius(r, r), style = Stroke(2.dp.toPx()))
                 }
             }
-            .clearAndSetSemantics {
-                contentDescription = fala.texto
-                role = Role.Button
-                onClick(label = if (alerta) "Revisar" else "Próxima dica") { onClick(fala); true }
-                if (alerta) liveRegion = LiveRegionMode.Polite
-            }
-            .clickable(interactionSource = semRipple, indication = null) { onClick(fala) }
+            .then(
+                if (comBotoes) {
+                    // com botões: o corpo do balão não avança (só os botões agem); o texto é lido e os botões são focáveis
+                    Modifier
+                } else {
+                    Modifier
+                        .clearAndSetSemantics {
+                            contentDescription = fala.texto
+                            role = Role.Button
+                            onClick(label = if (alerta) "Revisar" else "Próxima dica") { onClick(fala); true }
+                            if (alerta) liveRegion = LiveRegionMode.Polite
+                        }
+                        .clickable(interactionSource = semRipple, indication = null) { onClick(fala) }
+                },
+            )
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         val digitados = visual.digitados.coerceIn(0, fala.texto.length)
-        // o texto inteiro invisível reserva o tamanho: o balão não "cresce" enquanto digita
-        Text(fala.texto, style = estilo, color = texto, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(0f))
-        Text(fala.texto.take(digitados), style = estilo, color = texto, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (!comBotoes) {
+            // o texto inteiro invisível reserva o tamanho: o balão não "cresce" enquanto digita
+            Text(fala.texto, style = estilo, color = texto, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(0f))
+            Text(fala.texto.take(digitados), style = estilo, color = texto, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.semantics { contentDescription = fala.texto; liveRegion = LiveRegionMode.Polite }) {
+                    Text(fala.texto, style = estilo, color = texto, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(0f).clearAndSetSemantics { })
+                    Text(fala.texto.take(digitados), style = estilo, color = texto, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics { })
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    fala.acoes.take(3).forEach { acao ->
+                        BotaoBalao(acao.rotulo, Modifier.weight(1f)) { onAcao(fala, acao) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Fundo e tinta fixos dos botões do balão (o balão é sempre claro). */
+private val BOTAO_FUNDO = Color(0xFFDDF1ED)
+private val BOTAO_BORDA = Color(0xFF9CCFC6)
+private val BOTAO_TEXTO = Color(0xFF0B4F4E)
+
+/** Botão de 40 dp dentro do balão. */
+@Composable
+private fun BotaoBalao(rotulo: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier
+            .height(40.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(BOTAO_FUNDO)
+            .border(1.dp, BOTAO_BORDA, RoundedCornerShape(20.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = rotulo }
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            rotulo, color = BOTAO_TEXTO, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics { },
+        )
     }
 }
 
@@ -305,6 +365,7 @@ fun BoxScope.PalcoSobreposicoes(
     pendentes: Int = 0,
     atalho: Pair<ImageVector, String>? = null,
     onAtalho: () -> Unit = {},
+    onAcao: (Fala, FalaAcao) -> Unit = { _, _ -> },
 ) {
     val densidade = LocalDensity.current
     // com alerta, o "!" fica acima do canto do balão: desce o balão para o "!" não encostar nos botões do topo
@@ -318,7 +379,7 @@ fun BoxScope.PalcoSobreposicoes(
         Modifier.fillMaxWidth().height(110.dp).align(Alignment.BottomCenter)
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))),
     )
-    FalaBalao(visual, topoMinPx, onClick = onAbrir)
+    FalaBalao(visual, topoMinPx, onClick = onAbrir, onAcao = onAcao)
     if (visual.alerta) AlertaBadge(visual, pendentes, topoMinPx, onClick = onAlerta)
     if (atalho != null) {
         AtalhoRotina(

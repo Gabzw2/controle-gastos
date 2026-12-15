@@ -87,6 +87,8 @@ fun ResumoConteudo(
     mesVazio: Boolean = false,
     /** Abre o acesso às notificações do banco; null = já ativo (o botão some). */
     onAtivarNotificacoes: (() -> Unit)? = null,
+    /** Cartão do treinador (só no mês corrente): primeiro item da lista. */
+    cartaoTreinador: (@Composable () -> Unit)? = null,
 ) {
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -94,6 +96,7 @@ fun ResumoConteudo(
         contentPadding = PaddingValues(start = Espaco.l, end = Espaco.l, top = Espaco.l, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(Espaco.l),
     ) {
+        if (cartaoTreinador != null) item(key = "treinador") { cartaoTreinador() }
         if (pendentes > 0) item(key = "aviso") { AvisoRevisao(pendentes, onOpenReview) }
         if (mesVazio) {
             item(key = "vazio") { ComeceSeuMesCard(onAdd, onAtivarNotificacoes) }

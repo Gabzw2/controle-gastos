@@ -153,4 +153,37 @@ class MascotFalasTest {
         assertEquals("Oi\u00A0🤔", MascotFalas.colarEmoji("Oi 🤔"))
         assertEquals("R$ 5 ok", MascotFalas.colarEmoji("R$ 5 ok"))
     }
+
+    @Test fun saldoNegativoAcolhe() {
+        val neg = MascotFalas.gerar(entrada(ganhos = 100000, gastos = 130000))
+        assertTrue(neg.any { it.texto.startsWith("O mês está em -R$ 300. Respira") })
+    }
+
+    /** Nenhuma fala de nenhuma personalidade dá bronca (mesma lista do núcleo). */
+    @Test fun tomAcolhedorEmTodasAsPersonalidades() {
+        val personas = listOf(null, "fofo", "detetive", "sombrio", "nobre", "pirata", "nerd", "bravo", "furtivo")
+        for (p in personas) for (seed in 0..5) for ((g, d) in listOf(0L to 0L, 100000L to 130000L, 500000L to 100000L, 100000L to 100000L)) {
+            val pend = if (seed % 2 == 0) emptyList() else List(5) { tx("p$it", 1000, "X") }
+            val f = MascotFalas.gerar(entrada(listOf(tx("a", 4290, "iFood")), pend, ganhos = g, gastos = d, cat = "Lazer", catC = 30000, perso = p), seed)
+            f.forEach { assertTrue("${p}: ${it.texto}", br.casal.gastos.core.treinador.falas.Tom.ok(it.texto)) }
+        }
+    }
+
+    @Test fun treinadorDePrioridadeAltaVemPrimeiroNoMaximoDuas() {
+        val t = listOf(
+            Fala("pode gastar", FalaTipo.PODE_GASTAR, prioridade = 45),
+            Fala("pergunta", FalaTipo.PERGUNTA_MOTIVO, prioridade = 100, acoes = listOf(FalaAcao("motivo:IMPULSO", "Impulso")), alvo = "t1"),
+            Fala("checkin", FalaTipo.CHECKIN, prioridade = 95),
+            Fala("conta", FalaTipo.CONTA_VENCE, prioridade = 85),
+        )
+        val pend = listOf(tx("p1", 3500, "PAG*JOAOSILVA"))
+        val f = MascotFalas.gerar(entrada(listOf(tx("a", 4290, "iFood")), pend, gastos = 4290), 0, t)
+        assertEquals("pergunta", f[0].texto)
+        assertEquals("checkin", f[1].texto)
+        assertTrue(f[2].alerta) // depois do topo, o alerta da fila como hoje
+        assertTrue(f.any { it.texto == "conta" })
+        assertTrue(f.any { it.texto == "pode gastar" })
+        assertEquals("t1", f[0].alvo)
+        assertEquals(1, f[0].acoes.size)
+    }
 }

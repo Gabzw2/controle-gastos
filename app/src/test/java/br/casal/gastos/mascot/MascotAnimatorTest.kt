@@ -59,8 +59,24 @@ class MascotAnimatorTest {
     fun moodMapping() {
         assertEquals(MascotMood.ATTENTION, MascotMood.of(100, 0, 2))
         assertEquals(MascotMood.HAPPY, MascotMood.of(1000, 500, 0))
-        assertEquals(MascotMood.SAD, MascotMood.of(500, 1000, 0))
+        assertEquals(MascotMood.CALMO, MascotMood.of(500, 1000, 0))
         assertEquals(MascotMood.NEUTRAL, MascotMood.of(0, 0, 0))
+    }
+
+    @Test
+    fun humorDoTreinador() {
+        assertEquals(MascotMood.ATTENTION, MascotMood.doTreinador("RECOMECANDO", 1))
+        assertEquals(MascotMood.HAPPY, MascotMood.doTreinador("FLORESCENDO", 0))
+        assertEquals(MascotMood.HAPPY, MascotMood.doTreinador("EQUILIBRADO", 0))
+        assertEquals(MascotMood.NEUTRAL, MascotMood.doTreinador("CUIDANDO", 0))
+        assertEquals(MascotMood.CALMO, MascotMood.doTreinador("RECOMECANDO", 0))
+        // nenhum caminho de finanças devolve SAD
+        for (f in listOf("FLORESCENDO", "EQUILIBRADO", "CUIDANDO", "RECOMECANDO", "")) for (p in 0..2) {
+            assertTrue(MascotMood.doTreinador(f, p) != MascotMood.SAD)
+        }
+        for (g in listOf(0L, 500L, 1000L)) for (d in listOf(0L, 500L, 2000L)) {
+            assertTrue(MascotMood.of(g, d, 0) != MascotMood.SAD)
+        }
     }
 
     // -------------------------------------------------------------- repouso

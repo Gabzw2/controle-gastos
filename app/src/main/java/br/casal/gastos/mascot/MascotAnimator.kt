@@ -19,11 +19,14 @@ enum class MascotMood {
     /** Saldo positivo: mais animado, pulinhos frequentes. */
     HAPPY,
 
-    /** Saldo negativo: lento e cabisbaixo (inclinado para frente). */
+    /** Lento e cabisbaixo. Só no "Testar animação": nenhum caminho de finanças produz SAD (o treinador nunca dá bronca). */
     SAD,
 
     /** Há lançamentos pendentes: de vez em quando olha/inclina para o lado, chamando atenção. */
     ATTENTION,
+
+    /** Mês apertado (faixa "recomeçando" ou saldo negativo): tranquilo, acolhedor; de vez em quando "pensa" junto. */
+    CALMO,
     ;
 
     companion object {
@@ -32,7 +35,19 @@ enum class MascotMood {
         fun of(incomeCents: Long, expenseCents: Long, pendingCount: Int): MascotMood = when {
             pendingCount > 0 -> ATTENTION
             incomeCents - expenseCents > 0 -> HAPPY
-            incomeCents - expenseCents < 0 -> SAD
+            incomeCents - expenseCents < 0 -> CALMO
+            else -> NEUTRAL
+        }
+
+        /**
+         * Humor a partir do índice de saúde do treinador ([faixa] = nome da FaixaSaude) e da fila "A revisar". Usado no
+         * mês corrente quando há painel; [of] fica para os meses passados.
+         */
+        fun doTreinador(faixa: String, pendentes: Int): MascotMood = when {
+            pendentes > 0 -> ATTENTION
+            faixa == "FLORESCENDO" || faixa == "EQUILIBRADO" -> HAPPY
+            faixa == "CUIDANDO" -> NEUTRAL
+            faixa == "RECOMECANDO" -> CALMO
             else -> NEUTRAL
         }
     }

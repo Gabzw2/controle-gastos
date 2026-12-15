@@ -165,6 +165,7 @@ class MascotClipPlayer(
         nextEventAt = t + when (mood) {
             MascotMood.ATTENTION -> random.nextFloat(5f, 9f)
             MascotMood.HAPPY -> random.nextFloat(12f, 24f)
+            MascotMood.CALMO -> random.nextFloat(14f, 22f)
             else -> Float.MAX_VALUE / 4f
         }
     }
@@ -248,6 +249,8 @@ class MascotClipPlayer(
                 val ev = when (mood) {
                     MascotMood.ATTENTION -> MascotClipNames.ATTENTION
                     MascotMood.HAPPY -> MascotClipNames.HAPPY
+                    // calmo: base idle, gesto ocasional "pensar" (uma vez, como one-shot)
+                    MascotMood.CALMO -> MascotClipNames.THINK
                     else -> null
                 }
                 if (ev != null && has(ev)) switchTo(ev, true)

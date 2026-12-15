@@ -15,7 +15,7 @@ enum class MascotEvent {
     /** Meta do mês atingida (guardou [MascotEvents.GOAL_SAVINGS_RATE] dos ganhos): comemorar. */
     GOAL_REACHED,
 
-    /** Gastos passaram dos ganhos do mês (orçamento estourado): bravo. */
+    /** Gastos passaram dos ganhos do mês: o mascote "pensa" junto (nunca bravo: o treinador não dá bronca). */
     BUDGET_EXCEEDED,
 
     /** Revisão de nomes/categorias dos lançamentos detectados: pensar. */
@@ -26,6 +26,24 @@ enum class MascotEvent {
 
     /** Ficou parado por muito tempo: dormir. (O player faz sozinho com o loop; aqui é o mapeamento.) */
     INACTIVITY,
+
+    /** Pagamento de dívida registrado. */
+    DEBT_PAID,
+
+    /** Dívida quitada. */
+    DEBT_CLEARED,
+
+    /** Depósito numa meta / marco cruzado. */
+    GOAL_STEP,
+
+    /** Check-in feito / marco de sequência. */
+    STREAK,
+
+    /** Conquista desbloqueada. */
+    ACHIEVEMENT,
+
+    /** Lançamentos importados de um print. */
+    PRINT_READ,
 }
 
 object MascotEvents {
@@ -38,7 +56,9 @@ object MascotEvents {
     fun clipFor(e: MascotEvent): String = when (e) {
         MascotEvent.BIG_EXPENSE -> MascotClipNames.SURPRISED
         MascotEvent.INCOME, MascotEvent.GOAL_REACHED -> MascotClipNames.CELEBRATE
-        MascotEvent.BUDGET_EXCEEDED -> MascotClipNames.ANGRY
+        MascotEvent.BUDGET_EXCEEDED -> MascotClipNames.THINK
+        MascotEvent.DEBT_PAID, MascotEvent.DEBT_CLEARED, MascotEvent.GOAL_STEP, MascotEvent.STREAK,
+        MascotEvent.ACHIEVEMENT, MascotEvent.PRINT_READ -> MascotClipNames.CELEBRATE
         MascotEvent.NAME_REVIEW -> MascotClipNames.THINK
         MascotEvent.REPEATED_TAPS -> MascotClipNames.SHY
         MascotEvent.INACTIVITY -> MascotClipNames.SLEEP
@@ -48,6 +68,8 @@ object MascotEvents {
     fun fallbackFor(e: MascotEvent): String? = when (e) {
         MascotEvent.BIG_EXPENSE, MascotEvent.BUDGET_EXCEEDED -> MascotClipNames.ATTENTION
         MascotEvent.INCOME, MascotEvent.GOAL_REACHED -> MascotClipNames.HAPPY
+        MascotEvent.DEBT_PAID, MascotEvent.DEBT_CLEARED, MascotEvent.GOAL_STEP, MascotEvent.STREAK,
+        MascotEvent.ACHIEVEMENT, MascotEvent.PRINT_READ -> MascotClipNames.HAPPY
         MascotEvent.NAME_REVIEW, MascotEvent.REPEATED_TAPS, MascotEvent.INACTIVITY -> null
     }
 
@@ -67,7 +89,7 @@ object MascotEvents {
     }
 
     /**
-     * Evento ao passar de [prev] para [now] (mesmo mês): cruzar para saldo negativo estoura o orçamento; cruzar a meta de
+     * Evento ao passar de [prev] para [now] (mesmo mês): cruzar para saldo negativo faz o mascote "pensar" junto; cruzar a meta de
      * poupança dá comemoração. Sem [prev] (ou com ele vazio, antes dos dados chegarem) não há evento: evita falso alarme
      * na carga inicial. O estouro tem prioridade.
      */

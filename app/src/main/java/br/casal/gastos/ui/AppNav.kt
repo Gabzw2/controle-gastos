@@ -48,6 +48,34 @@ import br.casal.gastos.ui.screens.RotinaScreen
 import br.casal.gastos.ui.screens.SettingsScreen
 import br.casal.gastos.ui.screens.SummaryScreen
 import br.casal.gastos.ui.screens.TransactionsScreen
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.material.icons.filled.Screenshot
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import br.casal.gastos.prints.PrintsInbox
+import br.casal.gastos.ui.prints.LerPrintScreen
+import br.casal.gastos.ui.theme.Espaco
+import br.casal.gastos.ui.treinador.CheckinSheet
+import br.casal.gastos.ui.treinador.ConquistasScreen
+import br.casal.gastos.ui.treinador.ContasFixasScreen
+import br.casal.gastos.ui.treinador.DesejosScreen
+import br.casal.gastos.ui.treinador.DividasScreen
+import br.casal.gastos.ui.treinador.LimitesScreen
+import br.casal.gastos.ui.treinador.MetasScreen
+import br.casal.gastos.ui.treinador.PlanoScreen
+import br.casal.gastos.ui.treinador.TreinadorScreen
+import br.casal.gastos.ui.treinador.TreinadorViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -61,6 +89,28 @@ private object Routes {
     const val ROTINA = "rotina"
     const val EDIT = "edit?id={id}"
     fun edit(id: String?) = if (id == null) "edit" else "edit?id=$id"
+
+    // treinador (abertas pelo hub, pelo cartão do Resumo, pelas falas e pelas notificações)
+    const val TREINADOR = "treinador"
+    const val DIVIDAS = "dividas"
+    const val DIVIDA = "divida?id={id}"
+    const val PLANO = "plano"
+    const val METAS = "metas"
+    const val LIMITES = "limites"
+    const val CONTAS = "contas"
+    const val DESEJOS = "desejos"
+    const val CONQUISTAS = "conquistas"
+    const val PRINTS = "prints"
+
+    /** Rotas que podem vir de fora (fala, notificação, extra `rota`): o resto é ignorado. */
+    val EXTERNAS = setOf(TREINADOR, DIVIDAS, PLANO, METAS, LIMITES, CONTAS, DESEJOS, CONQUISTAS, PRINTS, SUMMARY, REVIEW)
+
+    /** "divida:<id>" (vindo de uma fala) vira a rota com argumento. */
+    fun resolver(rota: String): String? = when {
+        rota.startsWith("divida:") -> "divida?id=${rota.removePrefix("divida:")}"
+        rota in EXTERNAS -> rota
+        else -> null
+    }
 }
 
 private data class TabItem(val route: String, val label: String, val icon: ImageVector)
@@ -77,11 +127,17 @@ class RootViewModel(repository: TransactionRepository) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 }
 
+/**
+ * @param rotaExterna rota pedida de fora (extra `rota` da notificação); [onRotaAberta] avisa que já foi aberta.
+ */
 @Composable
-fun AppNav() {
+fun AppNav(rotaExterna: String? = null, onRotaAberta: () -> Unit = {}) {
     val navController = rememberNavController()
     val rootVm = containerViewModel { RootViewModel(it.repository) }
     val pendingCount by rootVm.pendingCount.collectAsStateWithLifecycle()
+    // um só treinador para o app inteiro (escopo da Activity): Resumo, hub e telas leem o mesmo painel
+    val treinadorVm = containerViewModel { TreinadorViewModel(it) }
+    var checkinAberto by rememberSaveable { mutableStateOf(false) }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
@@ -110,6 +166,25 @@ fun AppNav() {
             launchSingleTop = true
             restoreState = true
         }
+    }
+
+    /** Rota "do treinador" (fala, cartão, notificação): abas vão como aba; o resto empilha sem repetir. */
+    fun abrirRota(rota: String) {
+        val destino = Routes.resolver(rota) ?: return
+        if (destino == Routes.SUMMARY || destino == Routes.REVIEW) irParaAba(destino) else navegar(destino)
+    }
+
+    // notificação / extra `rota` da MainActivity
+    LaunchedEffect(rotaExterna) {
+        val r = rotaExterna ?: return@LaunchedEffect
+        abrirRota(r)
+        onRotaAberta()
+    }
+
+    // "Compartilhar" de outro app: as imagens chegam na caixa e o app abre a leitura
+    val printsPendentes by PrintsInbox.pendentes.collectAsStateWithLifecycle()
+    LaunchedEffect(printsPendentes.isNotEmpty()) {
+        if (printsPendentes.isNotEmpty() && navController.currentDestination?.route != Routes.PRINTS) navegar(Routes.PRINTS)
     }
 
     Scaffold(
@@ -148,15 +223,30 @@ fun AppNav() {
                 val expandido by remember {
                     derivedStateOf { resumoLista.firstVisibleItemIndex == 0 && !resumoLista.isScrollInProgress }
                 }
-                ExtendedFloatingActionButton(
-                    onClick = { navegar(Routes.edit(null)) },
-                    expanded = if (destination?.route == Routes.SUMMARY) expandido else true,
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("Lançar") },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = RoundedCornerShape(20.dp),
-                )
+                val noResumo = destination?.route == Routes.SUMMARY
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Espaco.m)) {
+                    // "Ler print" pequeno acima de "Lançar"; no Resumo some junto quando a lista rola
+                    AnimatedVisibility(visible = !noResumo || expandido, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+                        SmallFloatingActionButton(
+                            onClick = { navegar(Routes.PRINTS) },
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                        ) {
+                            Icon(Icons.Filled.Screenshot, contentDescription = "Ler print")
+                        }
+                    }
+                    ExtendedFloatingActionButton(
+                        onClick = { navegar(Routes.edit(null)) },
+                        expanded = if (noResumo) expandido else true,
+                        icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                        text = { Text("Lançar") },
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shape = RoundedCornerShape(20.dp),
+                    )
+                }
             }
         },
     ) { padding ->
@@ -181,6 +271,9 @@ fun AppNav() {
                     onAdd = { navegar(Routes.edit(null)) },
                     onOpenRotina = { navegar(Routes.ROTINA) },
                     estado = resumoLista,
+                    treinador = treinadorVm,
+                    onAbrirRota = { abrirRota(it) },
+                    onCheckin = { checkinAberto = true },
                 )
             }
             composable(Routes.TRANSACTIONS) {
@@ -192,6 +285,7 @@ fun AppNav() {
             composable(Routes.SETTINGS) { SettingsScreen(
                     onOpenMascot = { navegar(Routes.MASCOT) },
                     onOpenRotina = { navegar(Routes.ROTINA) },
+                    onOpenTreinador = { navegar(Routes.TREINADOR) },
                 )
             }
             composable(Routes.MASCOT) { entry ->
@@ -201,6 +295,47 @@ fun AppNav() {
                 )
             }
             composable(Routes.ROTINA) { entry -> RotinaScreen(onBack = { voltar(entry) }) }
+
+            // ---- treinador ----
+            composable(Routes.TREINADOR) { entry ->
+                TreinadorScreen(
+                    vm = treinadorVm,
+                    onBack = { voltar(entry) },
+                    onAbrir = { abrirRota(it) },
+                    onCheckin = { checkinAberto = true },
+                )
+            }
+            composable(Routes.DIVIDAS) { entry ->
+                DividasScreen(treinadorVm, onBack = { voltar(entry) }, onAbrirPlano = { navegar(Routes.PLANO) })
+            }
+            composable(
+                route = Routes.DIVIDA,
+                arguments = listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { entry ->
+                DividasScreen(
+                    treinadorVm,
+                    onBack = { voltar(entry) },
+                    onAbrirPlano = { navegar(Routes.PLANO) },
+                    focoId = entry.arguments?.getString("id"),
+                )
+            }
+            composable(Routes.PLANO) { entry ->
+                PlanoScreen(treinadorVm, onBack = { voltar(entry) }, onAbrirDividas = { navegar(Routes.DIVIDAS) })
+            }
+            composable(Routes.METAS) { entry -> MetasScreen(treinadorVm, onBack = { voltar(entry) }) }
+            composable(Routes.LIMITES) { entry -> LimitesScreen(treinadorVm, onBack = { voltar(entry) }) }
+            composable(Routes.CONTAS) { entry -> ContasFixasScreen(treinadorVm, onBack = { voltar(entry) }) }
+            composable(Routes.DESEJOS) { entry -> DesejosScreen(treinadorVm, onBack = { voltar(entry) }) }
+            composable(Routes.CONQUISTAS) { entry -> ConquistasScreen(treinadorVm, onBack = { voltar(entry) }) }
+            composable(Routes.PRINTS) { entry ->
+                LerPrintScreen(
+                    onBack = { voltar(entry) },
+                    onConcluido = { n ->
+                        treinadorVm.printLido(n)
+                        voltar(entry)
+                    },
+                )
+            }
             composable(
                 route = Routes.EDIT,
                 arguments = listOf(
@@ -217,5 +352,17 @@ fun AppNav() {
                 )
             }
         }
+    }
+
+    if (checkinAberto) {
+        CheckinSheet(
+            vm = treinadorVm,
+            pendentesRevisao = pendingCount,
+            onFechar = { checkinAberto = false },
+            onAbrirRevisao = {
+                checkinAberto = false
+                irParaAba(Routes.REVIEW)
+            },
+        )
     }
 }

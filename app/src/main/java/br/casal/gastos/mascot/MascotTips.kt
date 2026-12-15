@@ -72,9 +72,9 @@ object MascotTips {
                 "Tudo limpinho! Quando gastar ou ganhar, eu anoto com carinho.",
             ),
             Mood.NEGATIVE to listOf(
-                "Ai, o saldo está em {saldo}. Calma, a gente ajeita juntos!",
-                "Gastamos {gastos} e entrou {ganhos}. Vamos com cuidadinho?",
-                "{categoria} pesou um pouquinho ({valorcat}). Um abraço e bora segurar!",
+                "O mês está em {saldo}. Respira: a gente ajeita juntos, um dia de cada vez 🌱",
+                "Entrou {ganhos} e saiu {gastos}. Tudo bem, amanhã eu te mostro o próximo passo.",
+                "{categoria} levou {valorcat}. Que tal a gente combinar um valor para ela?",
             ),
             Mood.POSITIVE to listOf(
                 "Uhuu! Saldo de {saldo}. Estou muito orgulhoso de vocês!",
@@ -95,9 +95,9 @@ object MascotTips {
                 "Cena do crime limpa: zero lançamentos.",
             ),
             Mood.NEGATIVE to listOf(
-                "Elementar: gastos de {gastos} contra {ganhos}. Saldo {saldo}.",
-                "O culpado é {categoria}: {valorcat} saíram dali.",
-                "Alguém gastou demais. Saldo em {saldo}, e eu estou de olho.",
+                "Pista do mês: {categoria} levou {valorcat}. Bora investigar juntos?",
+                "Os números dizem: {gastos} saíram, {ganhos} entraram. O próximo passo a gente descobre junto.",
+                "Caso em andamento: saldo em {saldo}. Toda investigação começa por um dia de cada vez.",
             ),
             Mood.POSITIVE to listOf(
                 "Caso resolvido: sobraram {saldo}. Nada suspeito por aqui.",
@@ -117,9 +117,9 @@ object MascotTips {
                 "Zero lançamentos. Existencialmente tranquilo.",
             ),
             Mood.NEGATIVE to listOf(
-                "Saldo {saldo}. A morte e os boletos são certos, mas dá para respirar.",
-                "Gastou {gastos}, ganhou {ganhos}. Impressionante o talento para o abismo.",
-                "{categoria} levou {valorcat}. Descanse em paz, dinheirinho.",
+                "Saldo {saldo}. Até a noite mais longa acaba: um passo de cada vez.",
+                "Saíram {gastos}, entraram {ganhos}. Respira. Amanhã a gente recomeça.",
+                "{categoria} levou {valorcat}. Vamos dar um jeito nisso juntos, sem drama.",
             ),
             Mood.POSITIVE to listOf(
                 "Sobrou {saldo}. Suspeito, mas vou aceitar a alegria.",
@@ -139,9 +139,9 @@ object MascotTips {
                 "Os cofres estão em silêncio, Majestade.",
             ),
             Mood.NEGATIVE to listOf(
-                "Perdoe-me, Majestade: saldo de {saldo}. É hora de contenção real.",
-                "O reino gastou {gastos} e arrecadou {ganhos}. Um banquete a menos?",
-                "{categoria} consumiu {valorcat} do tesouro. Inaceitável!",
+                "Majestade, o tesouro está em {saldo}. Com calma, o reino se reergue.",
+                "O reino gastou {gastos} e arrecadou {ganhos}. Um passo de cada vez, Vossa Alteza.",
+                "{categoria} levou {valorcat} do tesouro. Que tal um decreto com um valor combinado?",
             ),
             Mood.POSITIVE to listOf(
                 "Excelente! O tesouro conta {saldo} de sobra.",
@@ -161,9 +161,9 @@ object MascotTips {
                 "O baú está vazio de registros. Yo-ho-ho!",
             ),
             Mood.NEGATIVE to listOf(
-                "Tormenta à vista! Saldo de {saldo}. Segurem o leme!",
-                "Gastamos {gastos} e só entrou {ganhos}. O navio faz água!",
-                "{categoria} drenou {valorcat} do baú. Arrr!",
+                "Mar agitado: saldo de {saldo}. Segura o leme, marujo, a gente atravessa juntos!",
+                "Saíram {gastos} e entraram {ganhos}. Ajustamos as velas e seguimos!",
+                "{categoria} levou {valorcat} do baú. Bora traçar a rota de volta?",
             ),
             Mood.POSITIVE to listOf(
                 "Yo-ho-ho! O baú tem {saldo} de sobra!",
@@ -183,9 +183,9 @@ object MascotTips {
                 "Array vazio []. Adicione um item para eu analisar.",
             ),
             Mood.NEGATIVE to listOf(
-                "Saldo = ganhos ({ganhos}) - gastos ({gastos}) = {saldo}. Bug no orçamento!",
-                "Overflow de gastos em {categoria}: {valorcat}. Precisa refatorar.",
-                "Exception: SaldoNegativo ({saldo}). Vamos corrigir?",
+                "Saldo = {ganhos} - {gastos} = {saldo}. Próximo passo: um ajuste pequeno por dia.",
+                "{categoria} usou {valorcat}. Que tal definir um limite e recompilar o mês?",
+                "Status do mês: {saldo}. Nada que um bom plano não resolva, um commit por vez.",
             ),
             Mood.POSITIVE to listOf(
                 "Build verde! Saldo de {saldo}, tudo compilando.",
@@ -205,9 +205,9 @@ object MascotTips {
                 "Mês em branco. Estou pronto quando você estiver.",
             ),
             Mood.NEGATIVE to listOf(
-                "Atenção: o saldo do mês está em {saldo}.",
-                "Gastos de {gastos} contra ganhos de {ganhos}. Vale dar uma segurada.",
-                "{categoria} é a maior despesa: {valorcat}.",
+                "O mês está em {saldo}. Respira: um dia de cada vez, e eu te mostro o próximo passo 🌱",
+                "Gastos de {gastos} e ganhos de {ganhos}. Vamos olhar juntos o próximo passo?",
+                "{categoria} é a maior despesa: {valorcat}. Que tal combinar um valor para ela?",
             ),
             Mood.POSITIVE to listOf(
                 "Ótimo! O saldo do mês está em {saldo}.",

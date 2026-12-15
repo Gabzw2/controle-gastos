@@ -37,10 +37,35 @@ data class FalasEntrada(
     val pendentesTotal: Int = pendentes.size,
 )
 
-enum class FalaTipo { ALERTA, GASTO, GANHO, CATEGORIA, SALDO, PERSONALIDADE, DICA, VAZIO }
+enum class FalaTipo {
+    ALERTA, GASTO, GANHO, CATEGORIA, SALDO, PERSONALIDADE, DICA, VAZIO,
+
+    // treinador (textos gerados no núcleo: core.treinador.falas.FalasTreinador)
+    PERGUNTA_MOTIVO, PODE_GASTAR, CHECKIN, CONTA_VENCE, LIMITE, DESEJO, CONQUISTA, QUITOU, META, SEM_GASTO, SEQUENCIA,
+    PREVISAO, DIVIDA, GATILHO,
+    ;
+
+    companion object {
+        /** Tipo pelo nome (o núcleo manda String); desconhecido vira DICA. */
+        fun deNome(nome: String): FalaTipo = entries.firstOrNull { it.name == nome } ?: DICA
+    }
+}
+
+/** Botão no balão: [id] como "motivo:IMPULSO", "abrir:treinador", "conta:paga"... */
+data class FalaAcao(val id: String, val rotulo: String)
 
 /** [txId] = lançamento relacionado (o toque no balão abre ele); alerta leva para a tela "A revisar". */
-data class Fala(val texto: String, val tipo: FalaTipo, val txId: String? = null) {
+data class Fala(
+    val texto: String,
+    val tipo: FalaTipo,
+    val txId: String? = null,
+    /** Ordem no palco: >= 80 vem antes de tudo (no máximo 2). As falas antigas ficam em 30. */
+    val prioridade: Int = 30,
+    /** Botões no balão (até 3); com botões o toque no corpo do balão não avança. */
+    val acoes: List<FalaAcao> = emptyList(),
+    /** Id do lançamento, conta ou desejo a que os botões se referem. */
+    val alvo: String? = null,
+) {
     val alerta: Boolean get() = tipo == FalaTipo.ALERTA
 }
 
@@ -120,10 +145,19 @@ object MascotFalas {
     }
 
     /** Lista de falas (nunca vazia). [seed] só muda a variação/ordem; o mesmo seed dá sempre a mesma lista. */
-    fun gerar(e: FalasEntrada, seed: Int = 0): List<Fala> {
+    /**
+     * [treinador] = falas do treinador já convertidas (com prioridade). As de prioridade >= [PRIORIDADE_TOPO] vêm primeiro
+     * (no máximo [MAX_TOPO], na ordem recebida); as demais se intercalam com as falas normais, e os alertas da fila
+     * "A revisar" continuam intercalados como antes.
+     */
+    fun gerar(e: FalasEntrada, seed: Int = 0, treinador: List<Fala> = emptyList()): List<Fala> {
         val alertas = alertas(e, seed)
-        val normais = normais(e, seed)
-        val out = ArrayList<Fala>(alertas.size + normais.size)
+        val ordenadas = treinador.sortedByDescending { it.prioridade }
+        val topo = ordenadas.filter { it.prioridade >= PRIORIDADE_TOPO }.take(MAX_TOPO)
+        val restoTreinador = ordenadas - topo.toSet()
+        val normais = misturar(restoTreinador, normais(e, seed))
+        val out = ArrayList<Fala>(topo.size + alertas.size + normais.size)
+        out += topo
         var ia = 0
         var inn = 0
         while (ia < alertas.size || inn < normais.size) {
@@ -136,6 +170,24 @@ object MascotFalas {
             .distinctBy { it.texto }
             .ifEmpty { listOf(Fala("Estou por aqui se precisar!", FalaTipo.DICA)) }
     }
+
+    /** Uma do treinador, uma normal, e assim por diante (o treinador começa). */
+    private fun misturar(t: List<Fala>, n: List<Fala>): List<Fala> {
+        if (t.isEmpty()) return n
+        val out = ArrayList<Fala>(t.size + n.size)
+        val max = maxOf(t.size, n.size)
+        for (i in 0 until max) {
+            t.getOrNull(i)?.let { out += it }
+            n.getOrNull(i)?.let { out += it }
+        }
+        return out
+    }
+
+    /** Prioridade a partir da qual a fala do treinador passa na frente de tudo. */
+    const val PRIORIDADE_TOPO = 80
+
+    /** No máximo quantas falas passam na frente. */
+    const val MAX_TOPO = 2
 
     // ---- alertas ----
 
@@ -159,7 +211,7 @@ object MascotFalas {
         }
         val total = maxOf(e.pendentesTotal, e.pendentes.size)
         if (total > MAX_ALERTAS) {
-            out += Fala("Tem $total lançamentos esperando na fila \"A revisar\" ⚠️", FalaTipo.ALERTA)
+            out += Fala("Tem $total lançamentos esperando na fila \"A revisar\" 👀", FalaTipo.ALERTA)
         }
         return out
     }
@@ -204,13 +256,16 @@ object MascotFalas {
         if (temMovimento) {
             when {
                 m.balanceCents > 0 -> saldo += Fala("Seu saldo do mês está positivo: ${valor(m.balanceCents)} ✅", FalaTipo.SALDO)
-                m.balanceCents < 0 -> saldo += Fala("Atenção: o saldo do mês está em ${valor(m.balanceCents)} ⚠️", FalaTipo.SALDO)
+                m.balanceCents < 0 -> saldo += Fala(
+                    "O mês está em ${valor(m.balanceCents)}. Respira: um dia de cada vez, e eu te mostro o próximo passo 🌱",
+                    FalaTipo.SALDO,
+                )
                 else -> saldo += Fala("Ganhos e gastos empataram este mês. Sobra zero!", FalaTipo.SALDO)
             }
             if (m.incomeCents > 0 && m.expenseCents > 0) {
                 val pct = (m.expenseCents * 100 / m.incomeCents).toInt()
                 saldo += Fala(
-                    if (pct <= 100) "Você já usou $pct% do que ganhou neste mês 📊" else "Os gastos passaram de tudo o que entrou: $pct% 📊",
+                    if (pct <= 100) "Você já usou $pct% do que ganhou neste mês 📊" else "Os gastos chegaram a $pct% do que entrou. Vamos juntos achar o próximo passo 🌱",
                     FalaTipo.SALDO,
                 )
             }
