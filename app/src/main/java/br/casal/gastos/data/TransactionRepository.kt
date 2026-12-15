@@ -1,15 +1,22 @@
 package br.casal.gastos.data
 
+import android.util.Log
+import br.casal.gastos.sync.Mescla
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class TransactionRepository(private val dao: TransactionDao) {
 
     /**
      * Ligado pelo AppContainer ao HouseholdSync (evita dependência circular).
-     * Chamado após alterar localmente uma transação CONFIRMED; deleted=true no apagar.
+     * Chamado depois de gravar localmente uma mudança que precisa subir (a linha já está marcada como pendente).
      */
-    var onChanged: (suspend (TransactionEntity, deleted: Boolean) -> Unit)? = null
+    var onChanged: (() -> Unit)? = null
+
+    /** Serializa escritas locais e remotas (ler-comparar-gravar não pode se intercalar). */
+    private val escrita = Mutex()
 
     fun observeConfirmed(fromMillis: Long, toMillis: Long): Flow<List<TransactionEntity>> =
         dao.observeConfirmed(fromMillis, toMillis)
@@ -18,60 +25,115 @@ class TransactionRepository(private val dao: TransactionDao) {
 
     fun observePendingCount(): Flow<Int> = dao.countPending()
 
-    suspend fun getById(id: String): TransactionEntity? = dao.getById(id)
+    /** Lançamento apagado não aparece. */
+    suspend fun getById(id: String): TransactionEntity? = dao.getById(id)?.takeUnless { it.deleted }
 
     suspend fun addManual(entity: TransactionEntity) {
-        dao.upsert(entity)
-        notifyChanged(entity, deleted = false)
+        escrita.withLock {
+            val anterior = dao.getById(entity.id)
+            dao.upsert(carimbar(entity.copy(deleted = false), anterior))
+        }
+        notificar()
     }
 
-    /** false se o dedupKey (ou id) já existe. Pendentes não sobem para a nuvem. */
-    suspend fun addFromNotification(entity: TransactionEntity): Boolean =
-        dao.insertIgnore(entity) != -1L
+    /** false se o dedupKey (ou id) já existe (inclusive de um lançamento apagado). Pendentes não sobem para a nuvem. */
+    suspend fun addFromNotification(entity: TransactionEntity): Boolean {
+        val novo = entity.copy(
+            updatedAtMillis = System.currentTimeMillis(),
+            deleted = false,
+            syncPending = entity.status == TxStatus.CONFIRMED,
+        )
+        val inserido = escrita.withLock { dao.insertIgnore(novo) != -1L }
+        if (inserido && novo.syncPending) notificar()
+        return inserido
+    }
 
     suspend fun confirm(id: String) {
-        val current = dao.getById(id) ?: return
-        val confirmed = current.copy(status = TxStatus.CONFIRMED)
-        dao.upsert(confirmed)
-        notifyChanged(confirmed, deleted = false)
+        val alterou = escrita.withLock {
+            val current = dao.getById(id)
+            if (current == null || current.deleted) {
+                false
+            } else {
+                dao.upsert(carimbar(current.copy(status = TxStatus.CONFIRMED), current))
+                true
+            }
+        }
+        if (alterou) notificar()
     }
 
     suspend fun update(entity: TransactionEntity) {
-        dao.upsert(entity)
-        notifyChanged(entity, deleted = false)
+        escrita.withLock {
+            val anterior = dao.getById(entity.id)
+            dao.upsert(carimbar(entity.copy(deleted = false), anterior))
+        }
+        notificar()
     }
 
+    /** Exclusão lógica: a linha vira lápide (deleted=true, pendente) até a nuvem confirmar. */
     suspend fun delete(id: String) {
-        val current = dao.getById(id) ?: return
-        dao.deleteById(id)
-        notifyChanged(current, deleted = true)
+        val alterou = escrita.withLock {
+            val current = dao.getById(id)
+            if (current == null || current.deleted) {
+                false
+            } else {
+                dao.upsert(carimbar(current.copy(deleted = true), current))
+                true
+            }
+        }
+        if (alterou) notificar()
     }
 
     // --- usados pelo HouseholdSync (nunca disparam onChanged: evita eco) ---
 
     suspend fun getAllConfirmed(): List<TransactionEntity> = dao.getAllConfirmed()
 
-    suspend fun applyRemote(entity: TransactionEntity) {
-        try {
-            dao.upsert(entity)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // dedupKey já usado por outra linha local (mesma notificação nos dois celulares)
-            dao.upsert(entity.copy(dedupKey = null))
+    /** Mudanças locais (inclusive lápides) que ainda não foram confirmadas pela nuvem. */
+    suspend fun getPendingSync(): List<TransactionEntity> = dao.getPendingSync()
+
+    /** Chamado quando o set() do Firestore foi confirmado para essa versão. */
+    suspend fun markSynced(id: String, updatedAtMillis: Long) = dao.markSynced(id, updatedAtMillis)
+
+    /** Ao criar/entrar numa casa: sobe tudo que já está confirmado, uma vez. */
+    suspend fun markAllConfirmedPending() {
+        escrita.withLock { dao.markAllConfirmedPending() }
+        notificar()
+    }
+
+    /**
+     * Aplica um documento remoto: vence a edição mais nova (updatedAtMillis), não a ordem de chegada.
+     * Casa com a linha local pelo dedupKey (mesma notificação nos dois celulares) ou, sem ele, pelo id;
+     * nunca grava o dedupKey como nulo.
+     */
+    suspend fun applyRemote(remoto: TransactionEntity) {
+        escrita.withLock {
+            val local = remoto.dedupKey?.let { dao.getByDedupKey(it) } ?: dao.getById(remoto.id)
+            val foto = local?.let {
+                Mescla.Local(it.updatedAtMillis, aguardandoRevisao = it.status == TxStatus.PENDING_REVIEW)
+            }
+            if (!Mescla.aplicarRemoto(foto, remoto.updatedAtMillis)) return@withLock
+            dao.upsert(remoto.copy(id = local?.id ?: remoto.id, syncPending = false))
         }
     }
 
-    suspend fun applyRemoteDelete(id: String) = dao.deleteById(id)
+    /** Carimba a versão nova: pendente se confirmado (só confirmados sobem) e nunca com carimbo menor que o anterior. */
+    private fun carimbar(entity: TransactionEntity, anterior: TransactionEntity?): TransactionEntity =
+        entity.copy(
+            updatedAtMillis = Mescla.proximoCarimbo(System.currentTimeMillis(), anterior?.updatedAtMillis ?: 0L),
+            syncPending = entity.status == TxStatus.CONFIRMED,
+        )
 
-    private suspend fun notifyChanged(entity: TransactionEntity, deleted: Boolean) {
-        if (entity.status != TxStatus.CONFIRMED) return
+    private fun notificar() {
         try {
-            onChanged?.invoke(entity, deleted)
+            onChanged?.invoke()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // sincronização é best-effort; o dado local já foi salvo
+            // sincronização é best-effort; o dado local já foi salvo e a pendência fica marcada
+            Log.w(TAG, "falha ao acionar o envio: ${e.javaClass.simpleName}")
         }
+    }
+
+    private companion object {
+        const val TAG = "GastosRepo"
     }
 }

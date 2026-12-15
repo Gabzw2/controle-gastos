@@ -16,12 +16,34 @@ class UserPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_CAPTURE, true)
         set(value) = prefs.edit().putBoolean(KEY_CAPTURE, value).apply()
 
+    /** Id interno (longo) da casa no Firestore. Trocar a casa zera o cursor de sincronização e o convite. */
     var householdCode: String?
         get() = prefs.getString(KEY_HOUSEHOLD, null)
         set(value) {
-            if (value == null) prefs.edit().remove(KEY_HOUSEHOLD).apply()
-            else prefs.edit().putString(KEY_HOUSEHOLD, value).apply()
+            val e = prefs.edit()
+                .remove(KEY_SYNC_CURSOR)
+                .remove(KEY_INVITE)
+                .remove(KEY_INVITE_EXPIRES)
+            if (value == null) e.remove(KEY_HOUSEHOLD) else e.putString(KEY_HOUSEHOLD, value)
+            e.apply()
         }
+
+    /** Maior updatedAt (servidor, em ms) já aplicado; o listener só pede o que veio depois (menos uma margem). */
+    var syncCursorMillis: Long
+        get() = prefs.getLong(KEY_SYNC_CURSOR, 0L)
+        set(value) = prefs.edit().putLong(KEY_SYNC_CURSOR, value).apply()
+
+    /** Último código de convite gerado neste celular (só para exibir; expira e é de uso único). */
+    var inviteCode: String?
+        get() = prefs.getString(KEY_INVITE, null)
+        set(value) {
+            if (value == null) prefs.edit().remove(KEY_INVITE).remove(KEY_INVITE_EXPIRES).apply()
+            else prefs.edit().putString(KEY_INVITE, value).apply()
+        }
+
+    var inviteExpiresAtMillis: Long
+        get() = prefs.getLong(KEY_INVITE_EXPIRES, 0L)
+        set(value) = prefs.edit().putLong(KEY_INVITE_EXPIRES, value).apply()
 
     /** Chave da skin do mascote escolhido (ex.: "pato_detetive" = "<especie>_<skin>"; valores antigos como "mascotes/pato_detetive.<ext>" ainda são entendidos); skin inexistente ou null = padrão. */
     var mascotFile: String?
@@ -87,6 +109,9 @@ class UserPrefs(context: Context) {
         const val KEY_PERSON = "person_name"
         const val KEY_CAPTURE = "capture_enabled"
         const val KEY_HOUSEHOLD = "household_code"
+        const val KEY_SYNC_CURSOR = "sync_cursor_millis"
+        const val KEY_INVITE = "invite_code"
+        const val KEY_INVITE_EXPIRES = "invite_expires_at"
         const val KEY_MASCOT = "mascot_file"
         const val KEY_MASCOT_AURA = "mascot_aura"
     }

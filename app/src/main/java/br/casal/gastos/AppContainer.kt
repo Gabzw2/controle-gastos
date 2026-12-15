@@ -15,6 +15,7 @@ class AppContainer(context: Context) {
     val sync: HouseholdSync = HouseholdSync(appContext, repository, prefs)
 
     init {
-        repository.onChanged = { entity, deleted -> sync.push(entity, deleted) }
+        // sem Firebase (sem google-services.json) o requestFlush() não faz nada: o app roda só local
+        repository.onChanged = { sync.requestFlush() }
     }
 }
