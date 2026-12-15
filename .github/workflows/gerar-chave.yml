@@ -5,6 +5,10 @@ name: Gerar chave de assinatura (uma vez)
 # arquivo) e apague o artifact. Guarde uma cópia: sem essa chave, versões futuras não instalam por cima.
 on:
   workflow_dispatch:
+  # também roda quando este arquivo muda (o botão manual só aparece com o arquivo na branch principal)
+  push:
+    paths:
+      - '.github/workflows/gerar-chave.yml'
 
 jobs:
   gerar:
