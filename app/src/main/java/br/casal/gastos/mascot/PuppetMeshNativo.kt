@@ -2,7 +2,6 @@ package br.casal.gastos.mascot
 
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.asFrameworkPaint
 import androidx.compose.ui.graphics.nativeCanvas
 
 /**
