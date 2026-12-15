@@ -45,8 +45,18 @@ object Notificacoes {
         val pi = PendingIntent.getActivity(
             context, chave.hashCode(), abrir, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        // tela bloqueada: só o título genérico, sem valores (a versão completa aparece depois de desbloquear)
+        val publica = NotificationCompat.Builder(context, CANAL)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle("Gastos do Casal")
+            .setContentText("Novidade do treinador")
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
         val n = NotificationCompat.Builder(context, CANAL)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publica)
             .setContentTitle(titulo)
             .setContentText(texto.lineSequence().firstOrNull().orEmpty())
             .setStyle(NotificationCompat.BigTextStyle().bigText(texto))

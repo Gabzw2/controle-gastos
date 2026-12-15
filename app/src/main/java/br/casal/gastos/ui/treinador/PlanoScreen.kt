@@ -98,6 +98,16 @@ fun PlanoScreen(vm: TreinadorViewModel, onBack: () -> Unit, onAbrirDividas: () -
                         "${escolhida.meses.size} meses · ${brl(escolhida.totalJurosCents)} de juros · ${brl(escolhida.totalPagoCents)} no total",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                } else if (escolhida.semOrcamento) {
+                    Text(
+                        "Defina uma parcela ou um valor extra para montar o plano",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        "Sem parcela mínima nem extra por mês, não dá para prever quando a dívida acaba. " +
+                            "Edite a dívida com a parcela ou use o campo de extra logo abaixo.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 } else {
                     val travada = escolhida.travada?.let { nomes[it] } ?: "uma das dívidas"
                     Text(
@@ -191,7 +201,7 @@ private fun CartaoEstrategia(
             }
             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             Text(
-                if (plano.viavel) plano.quitacaoTotal?.let { mesAnoLongo(it) } ?: "-" else "Precisa renegociar",
+                if (plano.viavel) plano.quitacaoTotal?.let { mesAnoLongo(it) } ?: "-" else if (plano.semOrcamento) "Falta a parcela" else "Precisa renegociar",
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1,
             )
             if (plano.viavel) Text("Juros: ${brl(plano.totalJurosCents)}", style = MaterialTheme.typography.bodySmall, maxLines = 1)

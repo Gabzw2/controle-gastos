@@ -51,14 +51,41 @@ class MontarPainelTest {
         )
         val contas = listOf(
             ContaTreinador("c1", "Aluguel", 100000, 20, "Moradia", ativa = true, pagaMes = null),
-            ContaTreinador("c2", "Luz", 30000, 10, "Moradia", ativa = true, pagaMes = "2026-12"),
+            ContaTreinador("c2", "Luz", 30000, 10, "Moradia", ativa = true, pagaMes = "2026-12|lancado"),
             ContaTreinador("c3", "Antiga", 50000, 10, "Moradia", ativa = false, pagaMes = null),
         )
         val p = MontarPainel.montar(entrada(txs, renda = 500000, contas = contas)).painel
         assertEquals(100000, p.reservadoRestanteCents)
         assertEquals(2823, p.podeGastar.hojeCents)
         assertEquals(320000, p.gastosMesCents)
+        assertEquals(0, p.guardadoMesCents)
         assertTrue(p.temDados)
+    }
+
+    @Test fun contaPagaSemLancamentoNaoInflaOPodeGastar() {
+        val txs = listOf(tx("g1", 318000, LocalDateTime.of(2026, 12, 3, 12, 0)), tx("g2", 2000, LocalDateTime.of(2026, 12, 15, 8, 0)))
+        val aluguel = ContaTreinador("c1", "Aluguel", 100000, 20, "Moradia", ativa = true, pagaMes = null)
+        fun painel(pagaMes: String?, extras: List<TxTreinador> = emptyList()) =
+            MontarPainel.montar(entrada(txs + extras, renda = 500000, contas = listOf(aluguel.copy(pagaMes = pagaMes)))).painel
+        val aPagar = painel(null)
+        // "Já paguei" sem lançamento: sai do reservado, mas conta como pago no mês (mesmo pode gastar)
+        val soMarcada = painel("2026-12")
+        assertEquals(0, soMarcada.reservadoRestanteCents)
+        assertEquals(100000, soMarcada.guardadoMesCents)
+        assertEquals(aPagar.podeGastar.hojeCents, soMarcada.podeGastar.hojeCents)
+        assertEquals(aPagar.podeGastar.disponivelMesCents, soMarcada.podeGastar.disponivelMesCents)
+        // lançada como gasto (lançamento vinculado existe): o gasto já está nos gastos do mês, nada a mais
+        val lanc = tx("tx-aluguel", 100000, LocalDateTime.of(2026, 12, 15, 9, 0), cat = "Moradia")
+        val vinculada = painel(ContaPaga.marca(java.time.YearMonth.of(2026, 12), txId = "tx-aluguel"), listOf(lanc))
+        assertEquals(0, vinculada.guardadoMesCents)
+        assertEquals(aPagar.podeGastar.disponivelMesCents, vinculada.podeGastar.disponivelMesCents)
+        // lançamento vinculado apagado: volta a contar como pago sem gasto
+        val semTx = painel(ContaPaga.marca(java.time.YearMonth.of(2026, 12), txId = "tx-aluguel"))
+        assertEquals(100000, semTx.guardadoMesCents)
+        // paga no mês passado: neste mês continua reservada
+        val mesPassado = painel("2026-11")
+        assertEquals(100000, mesPassado.reservadoRestanteCents)
+        assertEquals(0, mesPassado.guardadoMesCents)
     }
 
     @Test fun pagamentoDeDividaSemLancamentoContaComoGuardado() {
@@ -104,5 +131,16 @@ class MontarPainelTest {
         val txs = listOf(tx("g", 64000, LocalDateTime.of(2026, 12, 2, 12, 0)))
         val p = MontarPainel.montar(entrada(txs, limites = mapOf("Mercado" to 80000L))).painel
         assertEquals(listOf("2026-12|Mercado|80"), p.avisosEnvelope.map { it.chave })
+    }
+
+    @Test fun atividadeOntemPorCheckinLancamentoOuMovimento() {
+        val ontem = hoje.minusDays(1)
+        assertFalse(MontarPainel.montar(entrada()).painel.atividadeOntem)
+        assertTrue(MontarPainel.montar(entrada(checkins = mapOf(ontem to TipoDia.FEITO))).painel.atividadeOntem)
+        assertFalse(MontarPainel.montar(entrada(checkins = mapOf(ontem to TipoDia.CONGELADO))).painel.atividadeOntem)
+        val ganho = tx("r", 1000, LocalDateTime.of(2026, 12, 14, 9, 0), tipo = TransactionType.INCOME)
+        assertTrue(MontarPainel.montar(entrada(txs = listOf(ganho))).painel.atividadeOntem)
+        val mov = MovTreinador("m", false, "meta", 500, ms(LocalDateTime.of(2026, 12, 14, 20, 0)), null)
+        assertTrue(MontarPainel.montar(entrada(movimentos = listOf(mov))).painel.atividadeOntem)
     }
 }

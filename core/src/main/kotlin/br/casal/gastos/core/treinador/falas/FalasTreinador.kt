@@ -56,6 +56,11 @@ data class ContextoFalas(
     val poupadoEmDesejosCents: Long,
     /** Ids das [contasProximas], na mesma ordem (o botão "Já paguei" precisa do id). */
     val contasIds: List<String> = emptyList(),
+    /**
+     * Houve check-in, lançamento ou outro registro ontem. Sem isso, "ontem sem gasto" pode ser só o app esquecido:
+     * a fala do dia sem gasto não sai.
+     */
+    val atividadeOntem: Boolean = false,
 )
 
 /** Nomes dos tipos (iguais aos do enum FalaTipo do app). */
@@ -199,7 +204,7 @@ object FalasTreinador {
         }
 
         // 50: dia sem gasto, sequência, congelamento
-        if (c.semGastoOntem) {
+        if (c.semGastoOntem && c.atividadeOntem) {
             out += FalaT(
                 if (c.diasSemGasto > 1) "Ontem foi dia sem gasto. Já são ${Texto.dias(c.diasSemGasto)} assim este mês 🎉"
                 else "Ontem foi um dia sem gasto 🎉",
@@ -292,7 +297,7 @@ object FalasTreinador {
 
     /** Resposta curta depois de um motivo "Necessário" ou "Planejado". */
     fun agradecimento(motivo: String): FalaT = FalaT(
-        if (motivo == "PLANEJADO") "Anotado: compra planejada. Assim é bom de ver ✨" else "Anotado: era necessário. Obrigado por contar ✨",
+        if (motivo == "PLANEJADO") "Anotado, obrigado por contar ✨" else "Anotado: era necessário. Obrigado por contar ✨",
         TiposFala.PERGUNTA_MOTIVO, 99,
     )
 }

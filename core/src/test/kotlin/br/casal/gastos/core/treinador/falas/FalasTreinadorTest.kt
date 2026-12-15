@@ -28,6 +28,7 @@ class FalasTreinadorTest {
         saldoPrevisto: Long? = null,
         congelouOntem: Boolean = false,
         semGastoOntem: Boolean = false,
+        atividadeOntem: Boolean = false,
         diasSemGasto: Int = 0,
         quitou: String? = null,
         meta: Pair<String, Int>? = null,
@@ -43,7 +44,7 @@ class FalasTreinadorTest {
         envelopesAviso = envelopes, contasProximas = contas, desejosProntos = desejos, conquistasNovas = conquistas,
         dividaAlvo = dividaAlvo, quitacaoPrevista = quitacao, quitouAgora = quitou, metaMarco = meta, gatilho = gatilho,
         diasSemGasto = diasSemGasto, semGastoOntem = semGastoOntem, saldoPrevistoCents = saldoPrevisto,
-        poupadoEmDesejosCents = poupado, contasIds = contasIds,
+        poupadoEmDesejosCents = poupado, contasIds = contasIds, atividadeOntem = atividadeOntem,
     )
 
     private val cheio = ctx(
@@ -52,7 +53,7 @@ class FalasTreinadorTest {
         envelopes = listOf(Triple("Lazer", 100, 0), Triple("Mercado", 80, 16000)),
         contas = listOf(Triple("Luz", 18000, 1)), contasIds = listOf("c1"),
         desejos = listOf(Triple("d1", "Fone JBL", 24900)),
-        conquistas = listOf("Primeiro passo"), saldoPrevisto = -133328, congelouOntem = true, semGastoOntem = true,
+        conquistas = listOf("Primeiro passo"), saldoPrevisto = -133328, congelouOntem = true, semGastoOntem = true, atividadeOntem = true,
         diasSemGasto = 2, quitou = "Cartão", meta = "Reserva" to 50, gatilho = "Sextas à noite, em Alimentação",
         dividaAlvo = "Cartão", quitacao = YearMonth.of(2028, 3), poupado = 24900,
     )
@@ -172,6 +173,21 @@ class FalasTreinadorTest {
     fun sequenciaSoNosMarcos() {
         assertTrue(FalasTreinador.gerar(ctx(sequencia = 7), 0).any { it.tipo == TiposFala.SEQUENCIA })
         assertTrue(FalasTreinador.gerar(ctx(sequencia = 8), 0).none { it.tipo == TiposFala.SEQUENCIA })
+    }
+
+    @Test
+    fun diaSemGastoSoComAtividadeOntem() {
+        // sem check-in nem lançamento ontem, "sem gasto" pode ser só o app esquecido: não comemora
+        assertTrue(FalasTreinador.gerar(ctx(semGastoOntem = true, diasSemGasto = 3), 0).none { it.tipo == TiposFala.SEM_GASTO })
+        val f = FalasTreinador.gerar(ctx(semGastoOntem = true, atividadeOntem = true, diasSemGasto = 3), 0)
+            .single { it.tipo == TiposFala.SEM_GASTO }
+        assertTrue(f.texto, f.texto.startsWith("Ontem foi dia sem gasto"))
+        assertTrue(FalasTreinador.gerar(ctx(semGastoOntem = false, atividadeOntem = true), 0).none { it.tipo == TiposFala.SEM_GASTO })
+    }
+
+    @Test
+    fun agradecimentoDoPlanejadoEhNeutro() {
+        assertEquals("Anotado, obrigado por contar ✨", FalasTreinador.agradecimento("PLANEJADO").texto)
     }
 
     @Test

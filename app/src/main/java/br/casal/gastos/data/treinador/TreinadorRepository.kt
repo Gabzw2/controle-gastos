@@ -1,6 +1,7 @@
 package br.casal.gastos.data.treinador
 
 import android.util.Log
+import br.casal.gastos.core.treinador.ContaPaga
 import br.casal.gastos.core.treinador.Estrategia
 import br.casal.gastos.core.treinador.MetasCalc
 import br.casal.gastos.core.treinador.Motivo
@@ -177,18 +178,21 @@ class TreinadorRepository(db: AppDatabase, private val prefs: UserPrefs) {
             val meta = metaDao.getById(metaId)
             if (meta == null || meta.deleted) return@withLock null
             val antes = movimentoDao.getAtivosDoAlvo(metaId).sumOf { it.valorCents }
+            // retirada nunca passa do que está guardado
+            val valor = if (valorCents < 0) -MetasCalc.retiradaPermitida(antes, -valorCents) else valorCents
+            if (valor == 0L) return@withLock null
             movimentoDao.upsert(
                 MovimentoEntity(
                     alvoTipo = AlvoTipo.META,
                     alvoId = metaId,
-                    valorCents = valorCents,
+                    valorCents = valor,
                     quandoMillis = quandoMillis,
                     pessoa = pessoa,
                     updatedAtMillis = System.currentTimeMillis(),
                     syncPending = true,
                 )
             )
-            val depois = antes + valorCents
+            val depois = antes + valor
             if (meta.alvoCents > 0 && depois >= meta.alvoCents && meta.concluidaEmMillis == null) {
                 metaDao.upsert(
                     meta.copy(concluidaEmMillis = System.currentTimeMillis(), updatedAtMillis = carimbo(meta), syncPending = true)
@@ -200,17 +204,37 @@ class TreinadorRepository(db: AppDatabase, private val prefs: UserPrefs) {
         return marco
     }
 
-    /** Desfaz um depósito/pagamento (lápide do movimento). */
-    suspend fun apagarMovimento(id: String) {
-        val alterou = escrita.withLock {
+    /**
+     * Desfaz um depósito/pagamento (lápide do movimento) e recalcula a dívida (quitadaEmMillis) ou a meta
+     * (concluidaEmMillis). Devolve o movimento desfeito (o chamador apaga o lançamento vinculado, se houver).
+     */
+    suspend fun apagarMovimento(id: String): MovimentoEntity? {
+        val desfeito = escrita.withLock {
             val atual = movimentoDao.getById(id)
-            if (atual == null || atual.deleted) false
-            else {
-                movimentoDao.upsert(atual.copy(deleted = true, updatedAtMillis = carimbo(atual), syncPending = true))
-                true
+            if (atual == null || atual.deleted) return@withLock null
+            movimentoDao.upsert(atual.copy(deleted = true, updatedAtMillis = carimbo(atual), syncPending = true))
+            val agora = System.currentTimeMillis()
+            when (atual.alvoTipo) {
+                AlvoTipo.DIVIDA -> dividaDao.getById(atual.alvoId)?.takeUnless { it.deleted }?.let { d ->
+                    val pagamentos = movimentoDao.getAtivosDoAlvo(d.id).map { it.quandoMillis to it.valorCents }
+                    val saldo = Plano.saldoAtual(d.saldoBaseCents, d.saldoBaseEmMillis, pagamentos)
+                    val quitada = Plano.quitadaEm(d.quitadaEmMillis, saldo, agora)
+                    if (quitada != d.quitadaEmMillis) {
+                        dividaDao.upsert(d.copy(quitadaEmMillis = quitada, updatedAtMillis = carimbo(d), syncPending = true))
+                    }
+                }
+                AlvoTipo.META -> metaDao.getById(atual.alvoId)?.takeUnless { it.deleted }?.let { m ->
+                    val guardado = movimentoDao.getAtivosDoAlvo(m.id).sumOf { it.valorCents }
+                    val concluida = MetasCalc.concluidaEm(m.concluidaEmMillis, guardado, m.alvoCents, agora)
+                    if (concluida != m.concluidaEmMillis) {
+                        metaDao.upsert(m.copy(concluidaEmMillis = concluida, updatedAtMillis = carimbo(m), syncPending = true))
+                    }
+                }
             }
+            atual
         }
-        if (alterou) notificar()
+        if (desfeito != null) notificar()
+        return desfeito
     }
 
     // ---------------------------------------------------------------- limites, contas, desejos, config
@@ -254,12 +278,18 @@ class TreinadorRepository(db: AppDatabase, private val prefs: UserPrefs) {
         if (alterou) notificar()
     }
 
-    suspend fun marcarContaPaga(id: String, mes: YearMonth, paga: Boolean) {
+    suspend fun conta(id: String): ContaFixaEntity? = contaDao.getById(id)?.takeUnless { it.deleted }
+
+    /**
+     * Marca/desmarca a conta como paga em [mes]. [txId]: lançamento criado junto; [jaLancado]: o usuário disse que o
+     * pagamento já está nos lançamentos. Sem nenhum dos dois, o painel conta o valor como pago no mês (ver ContaPaga).
+     */
+    suspend fun marcarContaPaga(id: String, mes: YearMonth, paga: Boolean, txId: String? = null, jaLancado: Boolean = false) {
         val alterou = escrita.withLock {
             val atual = contaDao.getById(id)
             if (atual == null || atual.deleted) return@withLock false
-            val chave = mes.toString()
-            val novo = if (paga) chave else if (atual.pagaMes == chave) null else atual.pagaMes
+            val novo = if (paga) ContaPaga.marca(mes, txId, jaLancado)
+            else if (ContaPaga.pagaEm(atual.pagaMes, mes)) null else atual.pagaMes
             if (novo == atual.pagaMes) return@withLock false
             contaDao.upsert(atual.copy(pagaMes = novo, updatedAtMillis = carimbo(atual), syncPending = true))
             true

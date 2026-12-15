@@ -86,8 +86,8 @@ fun CartaoTreinador(
                         Text(
                             when (pg.estado.name) {
                                 "ZERADO" -> if (pg.amanhaCents > 0) "Amanhã recomeça com ${brl(pg.amanhaCents)}" else "Mês apertado: o plano mostra o próximo passo"
-                                "JUSTO" -> "Com calma · amanhã ${brl(pg.amanhaCents)}"
-                                else -> "Com tranquilidade · amanhã ${brl(pg.amanhaCents)}"
+                                "JUSTO" -> "Com calma" + (if (pg.amanhaCents > 0) " · amanhã ${brl(pg.amanhaCents)}" else "")
+                                else -> "Com tranquilidade" + (if (pg.amanhaCents > 0) " · amanhã ${brl(pg.amanhaCents)}" else "")
                             },
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,

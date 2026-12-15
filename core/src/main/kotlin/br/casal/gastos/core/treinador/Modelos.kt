@@ -43,7 +43,7 @@ data class Painel(
     val rendaMesCents: Long = 0,
     val ganhosMesCents: Long = 0,
     val gastosMesCents: Long = 0,
-    /** Depósitos em metas + pagamentos de dívida sem lançamento, no mês. */
+    /** Depósitos em metas + pagamentos de dívida e contas fixas pagas sem lançamento, no mês. */
     val guardadoMesCents: Long = 0,
     val reservadoRestanteCents: Long = 0,
     /** Fila "A revisar". */
@@ -62,6 +62,8 @@ data class Painel(
     val reservaSugeridaCents: Long = 0,
     val estrategia: Estrategia = Estrategia.BOLA_DE_NEVE,
     val extraDividasCents: Long = 0,
+    /** Houve check-in feito, lançamento ou movimento ontem (sem isso o app não sabe se ontem foi mesmo sem gasto). */
+    val atividadeOntem: Boolean = false,
 )
 
 data class DividaResumo(

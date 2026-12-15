@@ -219,6 +219,20 @@ fun SummaryScreen(
             treinador?.limparResposta()
         }
     }
+    // "Já paguei" no balão: pergunta se lança o gasto (o pagamento entra nas contas do mês uma vez só)
+    var contaPagando by remember { mutableStateOf<String?>(null) }
+    contaPagando?.let { contaId ->
+        val contas = treinador?.contas?.collectAsStateWithLifecycle()?.value.orEmpty()
+        val c = contas.firstOrNull { it.id == contaId }
+        val vmT = treinador
+        if (vmT != null) {
+            br.casal.gastos.ui.treinador.DialogoContaPaga(
+                c?.nome ?: "Conta", c?.valorCents ?: 0L,
+                onEscolher = { modo -> vmT.marcarContaPaga(contaId, true, modo) },
+                onFechar = { contaPagando = null },
+            )
+        }
+    }
     val acaoFala: (Fala, FalaAcao) -> Unit = { fala, acao ->
         val vmT = treinador
         val alvo = fala.alvo
@@ -230,7 +244,7 @@ fun SummaryScreen(
                 if (motivo != null) vmT.marcarMotivo(alvo, motivo, centavos)
             }
             id == AcoesFala.CHECKIN -> onCheckin()
-            id == AcoesFala.CONTA_PAGA && alvo != null -> vmT.marcarContaPaga(alvo)
+            id == AcoesFala.CONTA_PAGA && alvo != null -> contaPagando = alvo
             id.startsWith(AcoesFala.DESEJO) && alvo != null -> {
                 val escolha = id.removePrefix(AcoesFala.DESEJO)
                 if (escolha == AcoesFala.ESPERAR_MAIS) vmT.esperarMais(context, alvo)

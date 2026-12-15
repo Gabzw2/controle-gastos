@@ -34,7 +34,13 @@ object PodeGastarHoje {
         // orçamento do dia fixado no começo do dia: soma de volta o que já saiu hoje
         val porDia = maxOf(0L, disponivel + e.gastosHojeCents) / dias
         val hoje = maxOf(0L, porDia - e.gastosHojeCents)
-        val amanha = maxOf(0L, disponivel) / maxOf(1, dias - 1)
+        // no último dia do mês, "amanhã" já é o mês seguinte: renda configurada dividida pelos dias dele
+        // (sem renda configurada, 0 e a tela omite a linha)
+        val amanha = if (dias <= 1) {
+            maxOf(0L, e.rendaMensalCents) / e.hoje.plusDays(1).lengthOfMonth()
+        } else {
+            maxOf(0L, disponivel) / (dias - 1)
+        }
         val estado = when {
             renda == 0L && e.gastosMesCents == 0L -> EstadoPodeGastar.SEM_DADOS
             hoje == 0L -> EstadoPodeGastar.ZERADO

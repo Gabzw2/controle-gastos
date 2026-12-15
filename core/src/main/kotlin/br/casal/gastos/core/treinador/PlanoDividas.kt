@@ -1,6 +1,9 @@
 package br.casal.gastos.core.treinador
 
+import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 
 data class DividaPlano(
     val id: String,
@@ -28,6 +31,8 @@ data class PlanoDividas(
     val totalPagoCents: Long,
     val viavel: Boolean,
     val travada: String?,
+    /** Nenhuma parcela mínima nem extra: não há com o que montar o plano ("Defina uma parcela ou um valor extra"). */
+    val semOrcamento: Boolean = false,
 )
 
 object Plano {
@@ -57,6 +62,9 @@ object Plano {
         val saldo = LinkedHashMap<String, Long>().apply { ativas.forEach { put(it.id, it.saldoCents) } }
         val inicialTotal = ativas.sumOf { it.saldoCents }
         val orcamento = maxOf(0L, extraMensalCents) + ativas.sumOf { maxOf(0L, it.parcelaMinCents) }
+        if (orcamento <= 0L) {
+            return PlanoDividas(ordem, emptyList(), emptyMap(), null, 0L, 0L, viavel = false, travada = ordem.first(), semOrcamento = true)
+        }
         val meses = ArrayList<MesPlano>()
         val quitacao = LinkedHashMap<String, YearMonth>()
         var totalJuros = 0L
@@ -128,4 +136,40 @@ object Plano {
      */
     fun saldoAtual(saldoBaseCents: Long, saldoBaseEmMillis: Long, pagamentos: List<Pair<Long, Long>>): Long =
         maxOf(0L, saldoBaseCents - pagamentos.filter { it.first > saldoBaseEmMillis }.sumOf { it.second })
+
+    /** Data (na [zona]) em que o saldo base foi informado. */
+    fun dataDaBase(saldoBaseEmMillis: Long, zona: ZoneId): LocalDate =
+        Instant.ofEpochMilli(saldoBaseEmMillis).atZone(zona).toLocalDate()
+
+    /**
+     * Pagamento com data ANTERIOR ao dia em que o saldo foi informado: ele já está dentro desse saldo e não é
+     * descontado de novo (a tela avisa "este pagamento já está no saldo informado").
+     */
+    fun pagamentoJaNoSaldo(dia: LocalDate, saldoBaseEmMillis: Long, zona: ZoneId): Boolean =
+        dia.isBefore(dataDaBase(saldoBaseEmMillis, zona))
+
+    /**
+     * Instante a gravar para um pagamento feito em [dia]:
+     * - hoje: o instante atual (sempre depois da base, mesmo que a dívida tenha sido cadastrada há pouco);
+     * - o próprio dia da base (antes de hoje): logo depois da base;
+     * - outro dia depois da base: meio-dia;
+     * - dia anterior à base: meio-dia (fica antes da base e não desconta, ver [pagamentoJaNoSaldo]).
+     */
+    fun instantePagamento(dia: LocalDate, agoraMillis: Long, saldoBaseEmMillis: Long, zona: ZoneId): Long {
+        val hoje = Instant.ofEpochMilli(agoraMillis).atZone(zona).toLocalDate()
+        val meioDia = dia.atTime(12, 0).atZone(zona).toInstant().toEpochMilli()
+        return when {
+            dia == hoje -> maxOf(agoraMillis, saldoBaseEmMillis + 1)
+            pagamentoJaNoSaldo(dia, saldoBaseEmMillis, zona) -> meioDia
+            dia == dataDaBase(saldoBaseEmMillis, zona) -> maxOf(meioDia, saldoBaseEmMillis + 1)
+            else -> meioDia
+        }
+    }
+
+    /**
+     * quitadaEmMillis depois de um pagamento ser registrado ou desfeito: saldo acima de zero reabre (null); zerado
+     * mantém a data já gravada ou usa [agoraMillis].
+     */
+    fun quitadaEm(atualMillis: Long?, saldoAtualCents: Long, agoraMillis: Long): Long? =
+        if (saldoAtualCents > 0) null else atualMillis ?: agoraMillis
 }

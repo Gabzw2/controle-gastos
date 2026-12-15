@@ -50,6 +50,9 @@ fun MetasScreen(vm: TreinadorViewModel, onBack: () -> Unit) {
     val metas by vm.metas.collectAsStateWithLifecycle()
     val painel by vm.painel.collectAsStateWithLifecycle()
     val medias by vm.medias.collectAsStateWithLifecycle()
+    val movimentos by vm.movimentos.collectAsStateWithLifecycle()
+    fun movsDe(id: String) = movimentos.filter { it.alvoId == id && it.alvoTipo == AlvoTipo.META }
+    fun guardadoDe(id: String) = painel?.metas?.firstOrNull { it.id == id }?.guardadoCents ?: maxOf(0L, movsDe(id).sumOf { it.valorCents })
     var nova by remember { mutableStateOf<TipoMeta?>(null) }
     var editando by remember { mutableStateOf<MetaEntity?>(null) }
     var movendo by remember { mutableStateOf<Pair<MetaEntity, Boolean>?>(null) } // (meta, retirada)
@@ -97,7 +100,7 @@ fun MetasScreen(vm: TreinadorViewModel, onBack: () -> Unit) {
             val m = ordenadas[i]
             val prog = painel?.metas?.firstOrNull { it.id == m.id }
             CartaoMeta(
-                m, prog,
+                m, prog, movsDe(m.id), onDesfazer = { vm.desfazerMovimento(it.id) },
                 onGuardar = { movendo = m to false }, onRetirar = { movendo = m to true },
                 onEditar = { editando = m }, onApagar = { apagando = m },
             )
@@ -115,13 +118,22 @@ fun MetasScreen(vm: TreinadorViewModel, onBack: () -> Unit) {
     movendo?.let { (m, retirada) ->
         var texto by rememberSaveable(m.id, retirada) { mutableStateOf(if (!retirada && m.aporteMensalCents > 0) centsToInput(m.aporteMensalCents) else "") }
         val v = parseAmountCents(texto)
+        val guardado = guardadoDe(m.id)
+        val dentro = !retirada || (v != null && MetasCalc.retiradaPermitida(guardado, v) == v)
         DialogoForm(
-            if (retirada) "Retirar de ${m.nome}" else "Guardar em ${m.nome}", podeSalvar = v != null && v > 0,
+            if (retirada) "Retirar de ${m.nome}" else "Guardar em ${m.nome}", podeSalvar = v != null && v > 0 && dentro,
             onSalvar = { vm.depositar(m, if (retirada) -(v ?: 0L) else (v ?: 0L)); movendo = null },
             onFechar = { movendo = null }, textoSalvar = if (retirada) "Retirar" else "Guardar",
         ) {
             if (retirada) Text("Tudo bem usar a reserva: é para isso que ela existe.", style = MaterialTheme.typography.bodyMedium)
             CampoDinheiro(texto, { texto = it }, "Valor")
+            if (retirada) {
+                Text(
+                    if (dentro) "Dá para retirar até ${brl(guardado)}" else "O máximo é ${brl(guardado)}, o que está guardado",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (dentro) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
     apagando?.let { m ->
@@ -139,6 +151,8 @@ fun MetasScreen(vm: TreinadorViewModel, onBack: () -> Unit) {
 private fun CartaoMeta(
     m: MetaEntity,
     p: MetaProgresso?,
+    movimentos: List<MovimentoEntity>,
+    onDesfazer: (MovimentoEntity) -> Unit,
     onGuardar: () -> Unit,
     onRetirar: () -> Unit,
     onEditar: () -> Unit,
@@ -183,6 +197,7 @@ private fun CartaoMeta(
             if (p != null && p.marco >= 25) {
                 Selo("Marco de ${p.marco}% 🏅", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
             }
+            ListaMovimentos(movimentos, onDesfazer)
             Row(horizontalArrangement = Arrangement.spacedBy(Espaco.s)) {
                 Button(onClick = onGuardar, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
                     Text("Guardar", maxLines = 1)

@@ -32,6 +32,9 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.util.UUID
 
+/** Como a conta fixa paga entra nas contas do mês. */
+enum class ModoContaPaga { LANCAR_GASTO, JA_LANCADO, SO_MARCAR }
+
 /** Mês corrente em números brutos (para a "conta aberta" do pode gastar). */
 data class MesBruto(val ganhosCents: Long, val gastosCents: Long)
 
@@ -183,7 +186,8 @@ class TreinadorViewModel(private val container: AppContainer) : ViewModel() {
      * movimento. Devolve (via [onQuitou]) o nome da dívida quando ela foi quitada agora.
      */
     fun registrarPagamento(divida: DividaEntity, valorCents: Long, dia: LocalDate, lancarComoGasto: Boolean, onQuitou: (String) -> Unit = {}) = lancar {
-        val quando = dia.atTime(12, 0).atZone(zona).toInstant().toEpochMilli()
+        // hoje = o instante atual (cadastrou às 15h e pagou às 15h05: desconta); dia anterior à base já está no saldo
+        val quando = Plano.instantePagamento(dia, System.currentTimeMillis(), divida.saldoBaseEmMillis, zona)
         var txId: String? = null
         if (lancarComoGasto) {
             val tx = TransactionEntity(
@@ -210,6 +214,12 @@ class TreinadorViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /** "Desfazer" de um pagamento/depósito: apaga o movimento (recalcula quitada/concluída) e o lançamento vinculado. */
+    fun desfazerMovimento(id: String) = lancar {
+        val m = treinador.apagarMovimento(id) ?: return@lancar
+        m.txId?.let { container.repository.delete(it) }
+    }
+
     fun salvarMeta(m: MetaEntity) = lancar { treinador.salvarMeta(m) }
     fun apagarMeta(id: String) = lancar { treinador.apagarMeta(id) }
 
@@ -228,7 +238,37 @@ class TreinadorViewModel(private val container: AppContainer) : ViewModel() {
 
     fun salvarConta(c: ContaFixaEntity) = lancar { treinador.salvarConta(c) }
     fun apagarConta(id: String) = lancar { treinador.apagarConta(id) }
-    fun marcarContaPaga(id: String, paga: Boolean = true) = lancar { treinador.marcarContaPaga(id, YearMonth.now(zona), paga) }
+    /**
+     * Marca/desmarca a conta fixa como paga neste mês. [modo] diz se o pagamento vira um lançamento (vinculado à conta),
+     * se já estava lançado, ou se só marca (aí o painel conta o valor como pago no mês, sem inflar o "pode gastar").
+     */
+    fun marcarContaPaga(id: String, paga: Boolean = true, modo: ModoContaPaga = ModoContaPaga.SO_MARCAR) = lancar {
+        val mes = YearMonth.now(zona)
+        if (!paga) {
+            treinador.marcarContaPaga(id, mes, false)
+            return@lancar
+        }
+        when (modo) {
+            ModoContaPaga.LANCAR_GASTO -> {
+                val c = treinador.conta(id) ?: return@lancar
+                val tx = TransactionEntity(
+                    amountCents = c.valorCents,
+                    type = TransactionType.EXPENSE,
+                    description = c.nome,
+                    category = c.categoria,
+                    person = prefs.personName,
+                    bankName = null,
+                    source = TxSource.MANUAL,
+                    status = TxStatus.CONFIRMED,
+                    occurredAtMillis = System.currentTimeMillis(),
+                )
+                container.repository.addManual(tx)
+                treinador.marcarContaPaga(id, mes, true, txId = tx.id)
+            }
+            ModoContaPaga.JA_LANCADO -> treinador.marcarContaPaga(id, mes, true, jaLancado = true)
+            ModoContaPaga.SO_MARCAR -> treinador.marcarContaPaga(id, mes, true)
+        }
+    }
 
     /** "Quero comprar": entra na lista e o lembrete vem em 24 h. */
     fun novoDesejo(context: Context, nome: String, valorCents: Long) {

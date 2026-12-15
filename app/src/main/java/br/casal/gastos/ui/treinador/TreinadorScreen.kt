@@ -201,8 +201,8 @@ private fun CartaoPodeGastar(p: Painel, rendaConfig: Long, ganhos: Long, gastos:
                 when (pg.estado.name) {
                     "ZERADO" -> if (pg.amanhaCents > 0) "Por hoje fechamos. Amanhã recomeça com ${brl(pg.amanhaCents)}"
                     else "Este mês está apertado, e tudo bem: o plano abaixo mostra o próximo passo"
-                    "JUSTO" -> "Dá para ir com calma. Amanhã: ${brl(pg.amanhaCents)}"
-                    else -> "Com tranquilidade. Amanhã: ${brl(pg.amanhaCents)}"
+                    "JUSTO" -> "Dá para ir com calma." + (if (pg.amanhaCents > 0) " Amanhã: ${brl(pg.amanhaCents)}" else "")
+                    else -> "Com tranquilidade." + (if (pg.amanhaCents > 0) " Amanhã: ${brl(pg.amanhaCents)}" else "")
                 },
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

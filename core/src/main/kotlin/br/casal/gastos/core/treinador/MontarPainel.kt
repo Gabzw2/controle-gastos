@@ -147,12 +147,17 @@ object MontarPainel {
         val metas = e.metas.map { m ->
             MetasCalc.progresso(m.id, m.nome, m.reserva, m.alvoCents, guardadoPorMeta.getValue(m.id), m.aporteMensalCents)
         }
-        val guardadoMes = maxOf(0L, e.movimentos.filter { !it.deDivida && mesDe(it.quandoMillis) == mes }.sumOf { it.valorCents }) +
-            e.movimentos.filter { it.deDivida && it.txId == null && mesDe(it.quandoMillis) == mes }.sumOf { it.valorCents }
-
         // ---- contas e reservado
         val contasAtivas = e.contas.filter { it.ativa }
-        val contasReserva = contasAtivas.map { ContaReserva(it.id, it.nome, it.valorCents, it.diaVencimento, it.pagaMes == mes.toString()) }
+        val contasReserva = contasAtivas.map { ContaReserva(it.id, it.nome, it.valorCents, it.diaVencimento, ContaPaga.pagaEm(it.pagaMes, mes)) }
+        // conta marcada como paga sem lançamento: o dinheiro saiu, mas não está nos gastos
+        val idsTx = e.txs.mapTo(HashSet()) { it.id }
+        val contasPagasSemGasto = contasAtivas.filter { ContaPaga.semLancamento(it.pagaMes, mes, idsTx) }
+            .sumOf { maxOf(0L, it.valorCents) }
+
+        val guardadoMes = maxOf(0L, e.movimentos.filter { !it.deDivida && mesDe(it.quandoMillis) == mes }.sumOf { it.valorCents }) +
+            e.movimentos.filter { it.deDivida && it.txId == null && mesDe(it.quandoMillis) == mes }.sumOf { it.valorCents } +
+            contasPagasSemGasto
         val reservado = PodeGastarHoje.reservado(
             contasReserva,
             ativas.map { DividaReserva(it.parcelaMinCents, if (it.id == alvo) maxOf(0L, e.extraDividasCents) else 0L, pagoNoMes(it.id)) },
@@ -177,6 +182,10 @@ object MontarPainel {
         val variavelPorDia = e.txs.filter { it.tipo == TransactionType.EXPENSE && it.categoria !in SemGasto.CATEGORIAS_FIXAS }
             .groupBy { it.quando.toLocalDate() }.mapValues { (_, l) -> l.sumOf { it.valorCents } }
         val semGasto = SemGasto.contar(variavelPorDia, primeiroUso, hoje)
+        val ontem = hoje.minusDays(1)
+        val atividadeOntem = e.checkins[ontem] == TipoDia.FEITO ||
+            e.txs.any { it.quando.toLocalDate() == ontem || dataDe(it.criadoEmMillis) == ontem } ||
+            e.movimentos.any { dataDe(it.quandoMillis) == ontem }
 
         // ---- perguntas e gatilhos (pessoais)
         val perguntas = e.txs.asSequence()
@@ -202,7 +211,8 @@ object MontarPainel {
 
         // ---- previsão, contas próximas
         val fixosPagos = contasReserva.filter { it.pagaNoMes }.sumOf { it.valorCents }
-        val previsao = PrevisaoMes.calcular(hoje, renda, gastosMes, fixosPagos, reservado)
+        // as contas pagas sem lançamento entram como gasto fixo já feito (não viram ritmo diário)
+        val previsao = PrevisaoMes.calcular(hoje, renda, gastosMes + contasPagasSemGasto, fixosPagos, reservado)
         val contasProximas = ContasCalc.proximas(contasReserva, hoje)
 
         // ---- saúde
@@ -317,6 +327,7 @@ object MontarPainel {
             reservaSugeridaCents = MetasCalc.reservaSugerida(media),
             estrategia = e.estrategia,
             extraDividasCents = e.extraDividasCents,
+            atividadeOntem = atividadeOntem,
         )
         return ResultadoPainel(painel, desbloquear)
     }

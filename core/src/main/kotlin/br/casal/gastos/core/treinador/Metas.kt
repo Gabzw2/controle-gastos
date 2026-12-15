@@ -47,4 +47,11 @@ object MetasCalc {
 
     /** 3x a média mensal de gastos. */
     fun reservaSugerida(mediaGastosMensaisCents: Long): Long = 3 * maxOf(0L, mediaGastosMensaisCents)
+
+    /** concluidaEmMillis depois de um depósito/retirada ser desfeito: abaixo do alvo reabre (null). */
+    fun concluidaEm(atualMillis: Long?, guardadoCents: Long, alvoCents: Long, agoraMillis: Long): Long? =
+        if (alvoCents > 0 && guardadoCents >= alvoCents) atualMillis ?: agoraMillis else null
+
+    /** Retirada limitada ao que está guardado: devolve o valor (positivo) que pode sair. */
+    fun retiradaPermitida(guardadoCents: Long, pedidoCents: Long): Long = minOf(maxOf(0L, pedidoCents), maxOf(0L, guardadoCents))
 }

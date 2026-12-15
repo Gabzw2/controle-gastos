@@ -125,6 +125,7 @@ fun DividasScreen(vm: TreinadorViewModel, onBack: () -> Unit, onAbrirPlano: () -
                         Text(
                             when {
                                 plano == null || ativas.isEmpty() -> "Tudo quitado por aqui 🎉"
+                                plano.semOrcamento -> "Defina uma parcela ou um valor extra para montar o plano"
                                 !plano.viavel -> "A parcela ainda não cobre os juros. Toque para ver o roteiro"
                                 else -> "Livres em ${plano.quitacaoTotal?.let { mesAnoLongo(it) } ?: "-"} · " +
                                     (if (config.estrategia.name == "AVALANCHE") "avalanche" else "bola de neve")
@@ -141,6 +142,8 @@ fun DividasScreen(vm: TreinadorViewModel, onBack: () -> Unit, onAbrirPlano: () -
             val r = painel?.dividas?.firstOrNull { it.id == d.id }
             CartaoDivida(
                 d, r, saldoAtualDe(d, r, movimentos), destaque = d.id == focoId,
+                movimentos = movimentos.filter { it.alvoId == d.id && it.alvoTipo == AlvoTipo.DIVIDA },
+                onDesfazer = { vm.desfazerMovimento(it.id) },
                 onPagar = { pagando = d }, onAtualizar = { atualizando = d }, onEditar = { editando = d }, onApagar = { apagando = d },
             )
         }
@@ -156,6 +159,14 @@ fun DividasScreen(vm: TreinadorViewModel, onBack: () -> Unit, onAbrirPlano: () -
                             " · ${brl(d.saldoInicialCents)} a menos na vida de vocês",
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    ListaMovimentos(
+                        movimentos.filter { it.alvoId == d.id && it.alvoTipo == AlvoTipo.DIVIDA },
+                        onDesfazer = { vm.desfazerMovimento(it.id) },
+                    )
+                    OutlinedButton(
+                        onClick = { atualizando = d }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = MaterialTheme.shapes.medium,
+                    ) { Text("Reabrir / Atualizar saldo", maxLines = 1) }
                 }
             }
         }
@@ -177,7 +188,7 @@ fun DividasScreen(vm: TreinadorViewModel, onBack: () -> Unit, onAbrirPlano: () -
     atualizando?.let { d ->
         var texto by rememberSaveable(d.id) { mutableStateOf("") }
         DialogoForm(
-            "Atualizar saldo", podeSalvar = parseAmountCents(texto) != null,
+            if (d.quitadaEmMillis != null) "Reabrir / Atualizar saldo" else "Atualizar saldo", podeSalvar = parseAmountCents(texto) != null,
             onSalvar = { vm.atualizarSaldoDivida(d.id, parseAmountCents(texto) ?: 0L); atualizando = null },
             onFechar = { atualizando = null },
         ) {
@@ -212,6 +223,8 @@ private fun CartaoDivida(
     r: DividaResumo?,
     saldo: Long,
     destaque: Boolean,
+    movimentos: List<MovimentoEntity>,
+    onDesfazer: (MovimentoEntity) -> Unit,
     onPagar: () -> Unit,
     onAtualizar: () -> Unit,
     onEditar: () -> Unit,
@@ -239,6 +252,7 @@ private fun CartaoDivida(
             LinhaValor("Parcela mínima", brl(d.parcelaMinCents) + " · dia ${d.diaVencimento}")
             if (r != null && r.pagoNoMesCents > 0) LinhaValor("Pago neste mês", brl(r.pagoNoMesCents), cor = g.income)
             r?.quitacao?.let { LinhaValor("Previsão de quitar", mesAnoLongo(it), destaque = true) }
+            ListaMovimentos(movimentos, onDesfazer)
             Row(horizontalArrangement = Arrangement.spacedBy(Espaco.s)) {
                 Button(onClick = onPagar, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
                     Text("Registrar pagamento", maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -330,6 +344,12 @@ private fun DialogoPagamento(d: DividaEntity, onFechar: () -> Unit, onConfirmar:
         OutlinedButton(onClick = { escolherData = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Icon(Icons.Filled.DateRange, contentDescription = null)
             Text("  " + LocalDate.ofEpochDay(dataEpoch).formatBR())
+        }
+        if (Plano.pagamentoJaNoSaldo(LocalDate.ofEpochDay(dataEpoch), d.saldoBaseEmMillis, ZoneId.systemDefault())) {
+            Text(
+                "Este pagamento já está no saldo informado: fica no histórico, mas não desconta de novo.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = lancar, role = Role.Checkbox, onValueChange = { lancar = it }),

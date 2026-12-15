@@ -57,6 +57,7 @@ object FalasDoPainel {
             saldoPrevistoCents = p.previsao?.saldoPrevistoCents,
             poupadoEmDesejosCents = poupadoCents,
             contasIds = p.contasProximas.map { it.id },
+            atividadeOntem = p.atividadeOntem || checkins[ontem] == TipoDia.FEITO,
         )
     }
 

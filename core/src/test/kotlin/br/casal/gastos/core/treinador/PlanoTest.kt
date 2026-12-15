@@ -98,4 +98,64 @@ class PlanoTest {
         assertEquals(70000, s)
         assertEquals(0, Plano.saldoAtual(10000, 0L, listOf(1L to 20000L)))
     }
+
+    // ---------- pagamento x saldo base (cadastrou às 15h e pagou no mesmo dia)
+
+    private val sp = java.time.ZoneId.of("America/Sao_Paulo")
+    private fun msSp(d: Int, h: Int, m: Int = 0) =
+        java.time.LocalDateTime.of(2026, 12, d, h, m).atZone(sp).toInstant().toEpochMilli()
+
+    @Test fun pagamentoDeHojeNoDiaDoCadastroDescontaEQuita() {
+        val base = msSp(15, 15)
+        val agora = msSp(15, 15, 5)
+        val quando = Plano.instantePagamento(java.time.LocalDate.of(2026, 12, 15), agora, base, sp)
+        assertEquals(agora, quando)
+        assertFalse(Plano.pagamentoJaNoSaldo(java.time.LocalDate.of(2026, 12, 15), base, sp))
+        assertEquals(20000, Plano.saldoAtual(50000, base, listOf(quando to 30000L)))
+        // pagou o resto: saldo zero => quitação dispara
+        val saldo = Plano.saldoAtual(50000, base, listOf(quando to 30000L, quando + 1000 to 20000L))
+        assertEquals(0, saldo)
+        assertEquals(agora, Plano.quitadaEm(null, saldo, agora))
+    }
+
+    @Test fun pagamentoDeHojeLogoDepoisDoCadastroNoMesmoMilissegundoAindaDesconta() {
+        val base = msSp(15, 15)
+        val quando = Plano.instantePagamento(java.time.LocalDate.of(2026, 12, 15), base, base, sp)
+        assertTrue(quando > base)
+        assertEquals(0, Plano.saldoAtual(10000, base, listOf(quando to 10000L)))
+    }
+
+    @Test fun pagamentoNoDiaDaBaseMasLancadoDepoisFicaDepoisDaBase() {
+        val base = msSp(10, 15) // cadastrou dia 10 às 15h
+        val quando = Plano.instantePagamento(java.time.LocalDate.of(2026, 12, 10), msSp(15, 9), base, sp)
+        assertTrue(quando > base)
+        assertEquals(5000, Plano.saldoAtual(10000, base, listOf(quando to 5000L)))
+        // dia seguinte à base: meio-dia
+        assertEquals(msSp(11, 12), Plano.instantePagamento(java.time.LocalDate.of(2026, 12, 11), msSp(15, 9), base, sp))
+    }
+
+    @Test fun pagamentoAnteriorABaseJaEstaNoSaldo() {
+        val base = msSp(10, 15)
+        val dia = java.time.LocalDate.of(2026, 12, 5)
+        assertTrue(Plano.pagamentoJaNoSaldo(dia, base, sp))
+        val quando = Plano.instantePagamento(dia, msSp(15, 9), base, sp)
+        assertEquals(10000, Plano.saldoAtual(10000, base, listOf(quando to 5000L))) // não desconta de novo
+    }
+
+    @Test fun quitadaEmReabreQuandoOSaldoVolta() {
+        assertNull(Plano.quitadaEm(123L, 500, 999L))
+        assertEquals(123L, Plano.quitadaEm(123L, 0, 999L))
+        assertEquals(999L, Plano.quitadaEm(null, 0, 999L))
+    }
+
+    @Test fun semParcelaNemExtraNaoMontaPlano() {
+        val p = Plano.simular(listOf(DividaPlano("a", "a", 50000, 0, 0)), 0, Estrategia.BOLA_DE_NEVE, java.time.YearMonth.of(2026, 12))
+        assertTrue(p.semOrcamento)
+        assertFalse(p.viavel)
+        assertTrue(p.meses.isEmpty())
+        val comExtra = Plano.simular(listOf(DividaPlano("a", "a", 50000, 0, 0)), 10000, Estrategia.BOLA_DE_NEVE, java.time.YearMonth.of(2026, 12))
+        assertFalse(comExtra.semOrcamento)
+        assertTrue(comExtra.viavel)
+        assertEquals(5, comExtra.meses.size)
+    }
 }

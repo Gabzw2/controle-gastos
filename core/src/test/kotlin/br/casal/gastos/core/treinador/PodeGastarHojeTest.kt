@@ -27,7 +27,19 @@ class PodeGastarHojeTest {
         assertEquals(1, p.diasRestantes)
         assertEquals(80000, p.porDiaCents)
         assertEquals(80000, p.hojeCents)
-        assertEquals(80000, p.amanhaCents) // divisor 1
+        // amanhã já é janeiro: renda configurada / 31 dias (não o disponível de dezembro inteiro)
+        assertEquals(500000L / 31, p.amanhaCents)
+    }
+
+    @Test fun ultimoDiaSemRendaConfiguradaOmiteAmanha() {
+        val p = e(hoje = LocalDate.of(2026, 11, 30), renda = 0, ganhos = 500000, gastosHoje = 0)
+        assertEquals(1, p.diasRestantes)
+        assertEquals(0, p.amanhaCents)
+    }
+
+    @Test fun penultimoDiaContinuaDividindoODisponivel() {
+        val p = e(hoje = LocalDate.of(2026, 12, 30), gastosHoje = 0)
+        assertEquals(80000, p.amanhaCents)
     }
 
     @Test fun disponivelNegativoZeraSemNumeroNegativo() {

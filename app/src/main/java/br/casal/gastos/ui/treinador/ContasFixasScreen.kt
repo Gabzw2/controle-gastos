@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.casal.gastos.core.treinador.ContaPaga
 import br.casal.gastos.data.treinador.*
 import br.casal.gastos.ui.CategoryDropdown
 import br.casal.gastos.ui.centsToInput
@@ -54,8 +56,9 @@ fun ContasFixasScreen(vm: TreinadorViewModel, onBack: () -> Unit) {
     val contas by vm.contas.collectAsStateWithLifecycle()
     var nova by rememberSaveable { mutableStateOf(false) }
     var editando by remember { mutableStateOf<ContaFixaEntity?>(null) }
+    var pagando by remember { mutableStateOf<ContaFixaEntity?>(null) }
     val mes = YearMonth.now()
-    val chaveMes = mes.toString()
+    fun paga(c: ContaFixaEntity) = ContaPaga.pagaEm(c.pagaMes, mes)
 
     TelaTreinador(
         "Contas fixas", onBack,
@@ -82,21 +85,24 @@ fun ContasFixasScreen(vm: TreinadorViewModel, onBack: () -> Unit) {
             return@TelaTreinador
         }
         val ativas = contas.filter { it.ativa }
-        val aPagar = ativas.filter { it.pagaMes != chaveMes }.sumOf { it.valorCents }
+        val aPagar = ativas.filter { !paga(it) }.sumOf { it.valorCents }
         item(key = "total") {
             CartaoSecao(null) {
                 LinhaValor("Falta pagar neste mês", brl(aPagar), destaque = true)
                 LinhaValor("Total das contas ativas", brl(ativas.sumOf { it.valorCents }))
             }
         }
-        val ordenadas = contas.sortedWith(compareBy<ContaFixaEntity> { !it.ativa }.thenBy { it.pagaMes == chaveMes }.thenBy { it.diaVencimento })
+        val ordenadas = contas.sortedWith(compareBy<ContaFixaEntity> { !it.ativa }.thenBy { paga(it) }.thenBy { it.diaVencimento })
         items(ordenadas.size, key = { ordenadas[it].id }) { i ->
             val c = ordenadas[i]
-            LinhaConta(c, paga = c.pagaMes == chaveMes, vencimento = vencimentoEm(mes, c.diaVencimento),
-                onPaga = { vm.marcarContaPaga(c.id, it) }, onEditar = { editando = c })
+            LinhaConta(c, paga = paga(c), vencimento = vencimentoEm(mes, c.diaVencimento),
+                onPaga = { marcar -> if (marcar) pagando = c else vm.marcarContaPaga(c.id, false) }, onEditar = { editando = c })
         }
     }
 
+    pagando?.let { c ->
+        DialogoContaPaga(c.nome, c.valorCents, onEscolher = { modo -> vm.marcarContaPaga(c.id, true, modo) }, onFechar = { pagando = null })
+    }
     if (nova || editando != null) {
         FormConta(
             inicial = editando,
@@ -196,4 +202,34 @@ private fun FormConta(inicial: ContaFixaEntity?, onSalvar: (ContaFixaEntity) -> 
             Switch(checked = ativa, onCheckedChange = null)
         }
     }
+}
+
+/**
+ * "Já paguei": o pagamento precisa aparecer nas contas do mês uma vez só. "Lançar como gasto" cria o lançamento
+ * vinculado; "Já foi lançado" só marca; "Só marcar" conta o valor como pago no mês (sem lançamento).
+ */
+@Composable
+fun DialogoContaPaga(nome: String, valorCents: Long, onEscolher: (ModoContaPaga) -> Unit, onFechar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text("$nome paga") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Espaco.s)) {
+                Text(
+                    "Os ${brl(valorCents)} já estão nos lançamentos? Se não, eu lanço como gasto para o mês fechar certinho.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(onClick = { onEscolher(ModoContaPaga.LANCAR_GASTO); onFechar() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text("Lançar como gasto")
+                }
+                TextButton(onClick = { onEscolher(ModoContaPaga.JA_LANCADO); onFechar() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text("Já foi lançado")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onEscolher(ModoContaPaga.SO_MARCAR); onFechar() }) { Text("Só marcar") }
+        },
+        dismissButton = { TextButton(onClick = onFechar) { Text("Cancelar") } },
+    )
 }

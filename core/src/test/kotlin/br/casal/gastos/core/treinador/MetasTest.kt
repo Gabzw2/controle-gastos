@@ -33,4 +33,18 @@ class MetasTest {
     }
 
     @Test fun reservaSugerida() = assertEquals(900000, MetasCalc.reservaSugerida(300000))
+
+    @Test fun retiradaLimitadaAoGuardado() {
+        assertEquals(3000L, MetasCalc.retiradaPermitida(3000, 5000))
+        assertEquals(2000L, MetasCalc.retiradaPermitida(3000, 2000))
+        assertEquals(0L, MetasCalc.retiradaPermitida(0, 2000))
+        assertEquals(0L, MetasCalc.retiradaPermitida(-100, 2000))
+    }
+
+    @Test fun desfazerDepositoReabreMetaConcluida() {
+        assertNull(MetasCalc.concluidaEm(111L, 9000, 10000, 999L))
+        assertEquals(111L, MetasCalc.concluidaEm(111L, 10000, 10000, 999L))
+        assertEquals(999L, MetasCalc.concluidaEm(null, 12000, 10000, 999L))
+        assertNull(MetasCalc.concluidaEm(null, 500, 0, 999L))
+    }
 }

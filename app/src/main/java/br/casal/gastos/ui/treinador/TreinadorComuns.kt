@@ -267,3 +267,32 @@ fun centesimosTexto(c: Int): String {
     val resto = c % 100
     return if (resto == 0) "$inteiro" else "$inteiro," + resto.toString().padStart(2, '0').trimEnd('0')
 }
+
+/**
+ * Últimos movimentos (pagamentos de dívida ou depósitos/retiradas de meta), cada um com "Desfazer".
+ * Só os [max] mais recentes; o resto fica no histórico.
+ */
+@Composable
+fun ListaMovimentos(
+    movimentos: List<br.casal.gastos.data.treinador.MovimentoEntity>,
+    onDesfazer: (br.casal.gastos.data.treinador.MovimentoEntity) -> Unit,
+    max: Int = 5,
+) {
+    if (movimentos.isEmpty()) return
+    val zona = java.time.ZoneId.systemDefault()
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM")
+    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        Text("Movimentos", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        movimentos.sortedByDescending { it.quandoMillis }.take(max).forEach { m ->
+            val dia = java.time.Instant.ofEpochMilli(m.quandoMillis).atZone(zona).toLocalDate().format(fmt)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "$dia · " + (if (m.valorCents < 0) "-" else "") + brl(kotlin.math.abs(m.valorCents)) +
+                        (if (m.txId != null) " · lançado" else ""),
+                    Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                TextButton(onClick = { onDesfazer(m) }) { Text("Desfazer") }
+            }
+        }
+    }
+}
