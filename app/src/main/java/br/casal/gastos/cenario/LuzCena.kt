@@ -170,6 +170,8 @@ fun luzCenaBase(ambiente: Ambiente, periodo: PeriodoDia, t: Float, ciclo: Float 
     )
 }
 
+private val SOMBRA_CORPO = GradienteUnitario(floatArrayOf(0f, 0.55f, 0.85f, 1f), floatArrayOf(1f, 0.62f, 0.18f, 0f))
+
 /** Achatamento do chão (altura/largura da elipse em perspectiva), o mesmo da aura. */
 private const val CHAO_ACHATADO = 0.32f
 
@@ -194,14 +196,8 @@ fun DrawScope.drawSombraProjetada(feet: Offset, larguraCorpo: Float, luz: LuzCen
     }) {
         // corpo da sombra: elipse com gradiente radial esticado (centro escuro, borda macia)
         withTransform({ translate(off, 0f); scale(comp, larg, Offset.Zero) }) {
-            val br = Brush.radialGradient(
-                0f to c.copy(alpha = luz.intensidadeSombra),
-                0.55f to c.copy(alpha = luz.intensidadeSombra * 0.62f),
-                0.85f to c.copy(alpha = luz.intensidadeSombra * 0.18f),
-                1f to c.copy(alpha = 0f),
-                center = Offset.Zero, radius = 1f,
-            )
-            drawCircle(br, 1f, Offset.Zero)
+            // gradiente unitário em cache (a intensidade vai no alfa do drawCircle: mesmo resultado, sem Brush novo por quadro)
+            drawCircle(SOMBRA_CORPO.brush(c), 1f, Offset.Zero, alpha = luz.intensidadeSombra)
         }
         // contato: núcleo mais escuro e curto junto às patas
         withTransform({ scale(larguraCorpo * 0.42f, larguraCorpo * 0.30f, Offset.Zero) }) {
@@ -230,15 +226,27 @@ private fun suave(x: Float): Float { val k = x.coerceIn(0f, 1f); return k * k * 
  * comprimento (fonte rasante = sombra longa; fonte atrás = curta). Longe de qualquer fonte volta ao perfil do ambiente.
  * Voar afasta o dragão das fontes do chão (e o sol, mais alto, perde menos).
  */
+private class DefMemo(val tema: String, val ambiente: Ambiente, val def: CenarioDef)
+@Volatile private var defMemo: DefMemo? = null
+
+/** [CenarioCatalogo.def] com memória do último (tema, ambiente): roda a cada quadro e a busca monta uma String de chave. */
+private fun defDoTema(tema: String, ambiente: Ambiente): CenarioDef {
+    val m = defMemo
+    if (m != null && m.ambiente == ambiente && m.tema == tema) return m.def
+    return CenarioCatalogo.def(tema, ambiente).also { defMemo = DefMemo(tema, ambiente, it) }
+}
+
 private fun luzCenaNoMundo(base: LuzCena, ambiente: Ambiente, periodo: PeriodoDia, t: Float, ciclo: Float, reduzido: Boolean, pos: PosicaoNoMundo, tema: String): LuzCena {
-    val def = CenarioCatalogo.def(tema, ambiente)
+    val def = defDoTema(tema, ambiente)
     val ctx = VCtx(if (reduzido) ciclo * 0.37f else t, ciclo, CenarioCatalogo.tinta(periodo).luzK, reduzido)
     val noite = periodo == PeriodoDia.NOITE
     val solarK = LuzCenaCatalogo.solarPeriodo(periodo)
     var wSum = 0f
     var r = 0f; var g = 0f; var b = 0f
     var dxSum = 0f; var dzSum = 0f; var ladoSum = 0f; var rasanteSum = 0f
-    for ((i, f) in def.fontes.withIndex()) {
+    val fontes = def.fontes
+    for (i in fontes.indices) {
+        val f = fontes[i]
         val fx = f.xMundo(pos.camX)
         val dx = pos.x - fx
         // distância 3D aproximada: horizontal, profundidade (fonte na parede) e a altura do dragão

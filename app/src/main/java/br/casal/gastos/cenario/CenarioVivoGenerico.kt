@@ -116,7 +116,7 @@ private fun DrawScope.desenharVivo(e: Vivo, c: VCtx, v: FloatArray?) {
         }
         TipoVivo.FEIXE -> if (dentro(v, e.x - e.a - 20f, e.x + e.a + 20f)) {
             val br = 0.7f + 0.35f * c.org(e.seed.toFloat(), 0.4f)
-            val p = Path().apply { moveTo(e.x - 10f, e.y); lineTo(e.x + 10f, e.y); lineTo(e.x + e.a + 10f, e.y + e.b); lineTo(e.x - e.a - 10f, e.y + e.b); close() }
+            val p = caminhoA().apply { moveTo(e.x - 10f, e.y); lineTo(e.x + 10f, e.y); lineTo(e.x + e.a + 10f, e.y + e.b); lineTo(e.x - e.a - 10f, e.y + e.b); close() }
             drawPath(
                 p,
                 Brush.verticalGradient(0f to e.cor.al(0.20f * br * e.alfa), 0.6f to e.cor.al(0.08f * br * e.alfa), 1f to e.cor.al(0f), startY = e.y, endY = e.y + e.b),
@@ -149,7 +149,7 @@ private fun DrawScope.desenharVivo(e: Vivo, c: VCtx, v: FloatArray?) {
 
 private fun DrawScope.brilhoEstrela(x: Float, y: Float, r: Float, cor: Color) {
     val k = r * 0.16f
-    val p = Path().apply {
+    val p = caminhoA().apply {
         moveTo(x, y - r); lineTo(x + k, y - k); lineTo(x + r, y); lineTo(x + k, y + k); lineTo(x, y + r); lineTo(x - k, y + k); lineTo(x - r, y); lineTo(x - k, y - k); close()
     }
     drawPath(p, cor, blendMode = BlendMode.Plus)
@@ -158,7 +158,7 @@ private fun DrawScope.brilhoEstrela(x: Float, y: Float, r: Float, cor: Color) {
 private fun DrawScope.passaroGen(x: Float, y: Float, s: Float, dir: Float, ph: Float, cor: Color) {
     val flap = sin(DPI * ph)
     val tipY = -s * (1.6f * flap + 0.4f)
-    val p = Path().apply {
+    val p = caminhoA().apply {
         moveTo(x - dir * s * 4f, y + tipY)
         quadraticBezierTo(x - dir * s * 2f, y - s * 1.2f + tipY * 0.2f, x, y)
         quadraticBezierTo(x + dir * s * 2f, y - s * 1.2f + tipY * 0.2f, x + dir * s * 4f, y + tipY)

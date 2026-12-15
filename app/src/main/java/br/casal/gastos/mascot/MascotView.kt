@@ -510,7 +510,8 @@ private fun MascotPuppetScene(
     val animator = remember(sprite) { MascotAnimator() }
     val player = remember(sprite) { MascotClipPlayer(clips) }
     val puppet = remember(sprite) { PuppetAnimator(meta, perfil = perfil) }
-    val painter = remember(sprite) { PuppetPainter(sprite) }
+    // malha desenhada direto no canvas nativo, sem alocar Vertices por quadro (ver PuppetMeshNativo)
+    val painter = remember(sprite) { puppetMeshNativo = PuppetMeshNativo; PuppetPainter(sprite) }
     val fx = remember(aura != null, compactAura, reducedMotion) {
         aura?.let { AuraFx(it, compactAura, reducedMotion) }
     }

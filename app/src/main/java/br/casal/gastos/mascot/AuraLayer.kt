@@ -11,6 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlin.math.min
 
 private val NO_LIFT: () -> Float = { 0f }
@@ -56,7 +59,8 @@ fun MascotAuraLayer(
         fx.mood = mood
     }
 
-    LaunchedEffect(fx, active, reducedMotion, aura, mood) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(fx, active, reducedMotion, aura, mood, lifecycle) {
         if (reducedMotion) {
             fx.aura = aura
             fx.mood = mood
@@ -65,15 +69,18 @@ fun MascotAuraLayer(
             return@LaunchedEffect
         }
         if (!active) return@LaunchedEffect
-        var last = 0L
-        while (true) {
-            withFrameNanos { now ->
-                val dt = if (last == 0L) 0f else (now - last) / 1_000_000_000f
-                last = now
-                val p = pulse?.consume() ?: 0f
-                if (p > 0f) fx.pulse(p)
-                fx.update(dt, lift() * bodyHolder[0])
-                tick.longValue = now
+        // só anima com o app visível (STARTED): em segundo plano o laço de quadros fica suspenso
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var last = 0L // zera ao voltar: o primeiro quadro não soma o tempo em que ficou parado
+            while (true) {
+                withFrameNanos { now ->
+                    val dt = if (last == 0L) 0f else (now - last) / 1_000_000_000f
+                    last = now
+                    val p = pulse?.consume() ?: 0f
+                    if (p > 0f) fx.pulse(p)
+                    fx.update(dt, lift() * bodyHolder[0])
+                    tick.longValue = now
+                }
             }
         }
     }
