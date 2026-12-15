@@ -73,4 +73,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.play.services)
 
     testImplementation(libs.junit)
+    // o android.jar dos testes JVM só tem stubs de org.json (lançam "not mocked"); usa a implementação real
+    testImplementation("org.json:json:20231013")
 }
