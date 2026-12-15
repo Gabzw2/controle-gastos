@@ -5,7 +5,7 @@ import java.text.Normalizer
 object CategoryGuesser {
     val expenseCategories = listOf(
         "Mercado", "Alimentação", "Transporte", "Moradia", "Saúde", "Lazer",
-        "Assinaturas", "Compras", "Educação", "Pets", "Transferências", "Outros",
+        "Assinaturas", "Compras", "Educação", "Pets", "Transferências", "Dívidas", "Outros",
     )
     val incomeCategories = listOf("Salário", "Pix recebido", "Rendimentos", "Reembolso", "Outros ganhos")
     val categories: List<String> = expenseCategories + incomeCategories

@@ -1,0 +1,36 @@
+package br.casal.gastos.core.treinador
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class MetasTest {
+    @Test fun progresso() {
+        val p = MetasCalc.progresso("m", "Viagem", false, 10000, 2600, 1000)
+        assertEquals(26, p.pct)
+        assertEquals(7400, p.faltaCents)
+        assertEquals(8, p.mesesPrevistos) // ceil(7400/1000)
+        assertEquals(25, p.marco)
+    }
+
+    @Test fun semAporteSemPrevisao() = assertNull(MetasCalc.progresso("m", "x", false, 10000, 0, 0).mesesPrevistos)
+
+    @Test fun pctLimitadoA100() {
+        val p = MetasCalc.progresso("m", "x", true, 10000, 15000, 1000)
+        assertEquals(100, p.pct)
+        assertEquals(0, p.faltaCents)
+        assertEquals(0, p.mesesPrevistos)
+        assertEquals(100, p.marco)
+    }
+
+    @Test fun marcoCruzado() {
+        assertEquals(25, MetasCalc.marcoCruzado(2000, 2600, 10000))
+        assertEquals(100, MetasCalc.marcoCruzado(2000, 10000, 10000)) // pula vários: devolve o maior
+        assertNull(MetasCalc.marcoCruzado(2600, 2700, 10000))
+        assertNull(MetasCalc.marcoCruzado(5000, 2000, 10000)) // retirada
+        assertNull(MetasCalc.marcoCruzado(0, 100, 0))
+        assertEquals(50, MetasCalc.marcoCruzado(4999, 5000, 10000))
+    }
+
+    @Test fun reservaSugerida() = assertEquals(900000, MetasCalc.reservaSugerida(300000))
+}

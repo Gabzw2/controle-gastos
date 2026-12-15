@@ -24,7 +24,8 @@ class CategoryGuesserTest {
         assertEquals("Outros ganhos", CategoryGuesser.guess("MARIA SILVA", INCOME))
     }
     @Test fun listaFixa() {
-        assertEquals(17, CategoryGuesser.categories.size)
+        assertEquals(18, CategoryGuesser.categories.size)
+        assertTrue(CategoryGuesser.expenseCategories.indexOf("Dívidas") == CategoryGuesser.expenseCategories.indexOf("Outros") - 1)
         assertTrue("Outros ganhos" in CategoryGuesser.categories)
     }
 }
