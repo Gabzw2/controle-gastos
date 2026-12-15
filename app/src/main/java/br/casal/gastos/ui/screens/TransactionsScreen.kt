@@ -30,7 +30,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.casal.gastos.core.MoneyParser
 import br.casal.gastos.core.TransactionType
@@ -51,9 +54,10 @@ fun TransactionsScreen(onEdit: (String) -> Unit) {
     val month by vm.month.collectAsStateWithLifecycle()
     val items by vm.transactions.collectAsStateWithLifecycle()
     var toDelete by remember { mutableStateOf<TransactionEntity?>(null) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.atualizarMesAtual() }
 
-    val zone = ZoneId.systemDefault()
     val grouped = remember(items) {
+        val zone = ZoneId.systemDefault()
         items.sortedByDescending { it.occurredAtMillis }
             .groupBy { Instant.ofEpochMilli(it.occurredAtMillis).atZone(zone).toLocalDate() }
             .entries.toList()
@@ -105,9 +109,9 @@ fun TransactionsScreen(onEdit: (String) -> Unit) {
 
 @Composable
 private fun DayHeader(date: LocalDate) {
-    val weekday = date.dayOfWeek.getDisplayName(TextStyle.FULL, PtBR).capitalizePt()
+    val weekday = remember(date) { date.dayOfWeek.getDisplayName(TextStyle.FULL, PtBR).capitalizePt() }
     Text(
-        "%02d/%02d · %s".format(date.dayOfMonth, date.monthValue, weekday),
+        "%02d/%02d · %s".format(PtBR, date.dayOfMonth, date.monthValue, weekday),
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
@@ -123,7 +127,7 @@ private fun TransactionRow(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val isIncome = tx.type == TransactionType.INCOME
-    val subtitle = listOfNotNull(tx.category, tx.person, tx.bankName).joinToString(" · ")
+    val subtitle = remember(tx) { listOfNotNull(tx.category, tx.person, tx.bankName).joinToString(" · ") }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -133,18 +137,21 @@ private fun TransactionRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(tx.description, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+            Text(tx.description, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Text(
             (if (isIncome) "+ " else "- ") + MoneyParser.formatBRL(tx.amountCents),
             color = if (isIncome) incomeColor() else expenseColor(),
             fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
         )
         Box {
             IconButton(onClick = { menuOpen = true }) {

@@ -52,19 +52,31 @@ inline fun <reified VM : ViewModel> containerViewModel(
 fun String.capitalizePt(): String =
     replaceFirstChar { if (it.isLowerCase()) it.titlecase(PtBR) else it.toString() }
 
-/** "45,90" / "1.234,56" / "R$ 45,90" -> centavos. Retorna null se inválido. */
+/** Maior valor aceito no campo: R$ 10.000.000,00 (em centavos). */
+const val MAX_VALOR_CENTAVOS: Long = 1_000_000_000L
+
+private val SO_NUMERO = Regex("[0-9.,]+")
+private val ESPACOS = Regex("[\\s\\u00A0]")
+
+/**
+ * "45,90" / "1.234,56" / "1234.56" / "R$ 12,30" -> centavos.
+ * Retorna null se vazio, inválido, negativo ou acima de [MAX_VALOR_CENTAVOS] (sem estourar Long).
+ */
 fun parseAmountCents(text: String): Long? {
-    var s = text.replace("R$", "").replace(" ", "").trim()
-    if (s.isEmpty()) return null
-    s = if (s.contains(',')) {
-        s.replace(".", "").replace(',', '.')
+    val s0 = text.replace("R$", "").replace(ESPACOS, "")
+    if (s0.isEmpty() || !SO_NUMERO.matches(s0)) return null
+    val s = if (s0.contains(',')) {
+        s0.replace(".", "").replace(',', '.')
     } else {
         // só ponto: "45.90" é decimal; "1.234" é milhar
-        val parts = s.split('.')
-        if (parts.size == 2 && parts[1].length <= 2) s else s.replace(".", "")
+        val parts = s0.split('.')
+        if (parts.size == 2 && parts[1].length <= 2) s0 else s0.replace(".", "")
     }
     val value = s.toBigDecimalOrNull() ?: return null
-    return value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).toLong()
+    // compara em BigDecimal ANTES de converter para Long (número gigante não estoura)
+    val cents = value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP)
+    if (cents.signum() < 0 || cents > java.math.BigDecimal.valueOf(MAX_VALOR_CENTAVOS)) return null
+    return cents.toLong()
 }
 
 fun centsToInput(cents: Long): String =

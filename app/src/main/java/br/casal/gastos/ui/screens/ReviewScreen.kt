@@ -3,6 +3,7 @@ package br.casal.gastos.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,10 +14,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -48,8 +55,13 @@ class ReviewViewModel(private val repository: TransactionRepository) : ViewModel
         viewModelScope.launch { repository.confirm(id) }
     }
 
-    fun discard(id: String) {
-        viewModelScope.launch { repository.delete(id) }
+    fun discard(tx: TransactionEntity) {
+        viewModelScope.launch { repository.delete(tx.id) }
+    }
+
+    /** Desfaz o descarte: reinsere o pendente como estava (pendentes não sobem para a nuvem). */
+    fun restore(tx: TransactionEntity) {
+        viewModelScope.launch { repository.addFromNotification(tx) }
     }
 
     fun changeCategory(tx: TransactionEntity, category: String) {
@@ -62,33 +74,47 @@ class ReviewViewModel(private val repository: TransactionRepository) : ViewModel
 fun ReviewScreen(onEdit: (String) -> Unit) {
     val vm = containerViewModel { ReviewViewModel(it.repository) }
     val pending by vm.pending.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val escopo = rememberCoroutineScope()
 
-    if (pending.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-            Text(
-                "Nada para revisar.\nOs gastos detectados nas notificações dos bancos aparecem aqui para você confirmar.",
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    /** Descarta e oferece "Desfazer" (reinsere o pendente). */
+    fun descartar(tx: TransactionEntity) {
+        vm.discard(tx)
+        escopo.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val r = snackbar.showSnackbar("Descartado", actionLabel = "Desfazer", duration = SnackbarDuration.Long)
+            if (r == SnackbarResult.ActionPerformed) vm.restore(tx)
         }
-        return
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(pending, key = { it.id }) { tx ->
-            PendingCard(
-                tx = tx,
-                onCategory = { vm.changeCategory(tx, it) },
-                onConfirm = { vm.confirm(tx.id) },
-                onEdit = { onEdit(tx.id) },
-                onDiscard = { vm.discard(tx.id) },
-            )
+    Box(Modifier.fillMaxSize()) {
+        if (pending.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    "Nada para revisar.\nOs gastos detectados nas notificações dos bancos aparecem aqui para você confirmar.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(pending, key = { it.id }) { tx ->
+                    PendingCard(
+                        tx = tx,
+                        onCategory = { vm.changeCategory(tx, it) },
+                        onConfirm = { vm.confirm(tx.id) },
+                        onEdit = { onEdit(tx.id) },
+                        onDiscard = { descartar(tx) },
+                    )
+                }
+            }
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 

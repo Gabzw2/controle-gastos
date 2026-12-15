@@ -182,7 +182,10 @@ fun SummaryScreen(
     // notificações do banco: oferece ativar no estado vazio quando o acesso ainda não foi dado
     val context = LocalContext.current
     var acessoNotificacoes by remember { mutableStateOf(NotificationAccess.isEnabled(context)) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { acessoNotificacoes = NotificationAccess.isEnabled(context) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        acessoNotificacoes = NotificationAccess.isEnabled(context)
+        vm.atualizarMesAtual() // o app ficou aberto na virada do mês
+    }
 
     // o palco é escuro por baixo da barra de status: ícones claros enquanto o Resumo está na tela
     val view = LocalView.current

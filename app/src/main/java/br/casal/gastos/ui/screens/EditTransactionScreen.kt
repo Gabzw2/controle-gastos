@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,12 +30,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -78,6 +86,10 @@ class EditViewModel(
     var loading by mutableStateOf(id != null)
         private set
     var error by mutableStateOf<String?>(null)
+        private set
+
+    /** true enquanto salva (e depois de salvar): bloqueia o segundo toque em Salvar. */
+    var saving by mutableStateOf(false)
         private set
 
     private var original: TransactionEntity? = null
@@ -128,9 +140,10 @@ class EditViewModel(
     }
 
     fun save(onDone: () -> Unit) {
+        if (saving) return
         val cents = parseAmountCents(amountText)
         if (cents == null || cents <= 0) {
-            error = "Informe um valor válido, como 45,90"
+            error = "Informe um valor válido, como 45,90 (até R$ 10.000.000,00)"
             return
         }
         if (description.isBlank()) {
@@ -138,8 +151,25 @@ class EditViewModel(
             return
         }
         error = null
+        saving = true
         val millis = date.atTime(time).atZone(zone).toInstant().toEpochMilli()
         viewModelScope.launch {
+            try {
+                gravar(cents, millis)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                saving = false
+                error = "Não foi possível salvar. Tente de novo."
+                return@launch
+            }
+            // saving continua true: a tela está fechando e um segundo toque não pode duplicar
+            onDone()
+        }
+    }
+
+    private suspend fun gravar(cents: Long, millis: Long) {
+        run {
             val o = original
             if (o == null) {
                 repository.addManual(
@@ -172,7 +202,6 @@ class EditViewModel(
             }
             // o mascote do Resumo reage ao voltar: ganho -> comemora, gasto alto -> assusta
             MascotEventBus.post(MascotEvents.forTransaction(type == TransactionType.INCOME, cents))
-            onDone()
         }
     }
 }
@@ -183,7 +212,17 @@ fun EditTransactionScreen(transactionId: String?, onClose: () -> Unit) {
     val vm = containerViewModel(key = "edit-${transactionId ?: "new"}") {
         EditViewModel(it.repository, it.prefs, transactionId)
     }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    val focoValor = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    // foco inicial no valor só ao criar (e só uma vez: não reabre o teclado a cada rotação)
+    var focoPedido by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(vm.loading) {
+        if (!vm.loading && transactionId == null && !focoPedido) {
+            focoPedido = true
+            try { focoValor.requestFocus() } catch (_: IllegalStateException) { }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -226,12 +265,14 @@ fun EditTransactionScreen(transactionId: String?, onClose: () -> Unit) {
 
             OutlinedTextField(
                 value = vm.amountText,
-                onValueChange = { text -> vm.amountText = text.filter { it.isDigit() || it == ',' || it == '.' } },
+                onValueChange = { text ->
+                    vm.amountText = text.filter { it.isDigit() || it == ',' || it == '.' }.take(14)
+                },
                 label = { Text("Valor") },
                 prefix = { Text("R$ ") },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                modifier = Modifier.fillMaxWidth().focusRequester(focoValor),
             )
 
             OutlinedTextField(
@@ -239,6 +280,7 @@ fun EditTransactionScreen(transactionId: String?, onClose: () -> Unit) {
                 onValueChange = vm::onDescriptionChange,
                 label = { Text("Descrição") },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -253,6 +295,8 @@ fun EditTransactionScreen(transactionId: String?, onClose: () -> Unit) {
                 onValueChange = { vm.person = it },
                 label = { Text("Pessoa") },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -281,8 +325,12 @@ fun EditTransactionScreen(transactionId: String?, onClose: () -> Unit) {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
 
-            Button(onClick = { vm.save(onClose) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Salvar")
+            Button(
+                onClick = { vm.save(onClose) },
+                enabled = !vm.saving,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (vm.saving) "Salvando..." else "Salvar")
             }
         }
     }

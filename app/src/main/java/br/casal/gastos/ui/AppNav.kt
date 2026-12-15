@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -93,6 +94,14 @@ fun AppNav() {
     /** Abre [route] sem empilhar a mesma tela duas vezes (toque duplo). */
     fun navegar(route: String) {
         navController.navigate(route) { launchSingleTop = true }
+    }
+
+    /**
+     * Volta só se [entry] ainda é a tela do topo da pilha (vale também com o app em segundo plano). Evita o segundo popBackStack de um
+     * toque duplo, que tiraria também a tela de baixo e deixaria o app em branco.
+     */
+    fun voltar(entry: NavBackStackEntry) {
+        if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack()
     }
 
     fun irParaAba(route: String) {
@@ -185,13 +194,13 @@ fun AppNav() {
                     onOpenRotina = { navegar(Routes.ROTINA) },
                 )
             }
-            composable(Routes.MASCOT) {
+            composable(Routes.MASCOT) { entry ->
                 MascotScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = { voltar(entry) },
                     onOpenRotina = { navegar(Routes.ROTINA) },
                 )
             }
-            composable(Routes.ROTINA) { RotinaScreen(onBack = { navController.popBackStack() }) }
+            composable(Routes.ROTINA) { entry -> RotinaScreen(onBack = { voltar(entry) }) }
             composable(
                 route = Routes.EDIT,
                 arguments = listOf(
@@ -204,7 +213,7 @@ fun AppNav() {
             ) { entry ->
                 EditTransactionScreen(
                     transactionId = entry.arguments?.getString("id"),
-                    onClose = { navController.popBackStack() },
+                    onClose = { voltar(entry) },
                 )
             }
         }
