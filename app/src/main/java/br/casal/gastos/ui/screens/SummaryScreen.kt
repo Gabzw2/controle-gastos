@@ -62,6 +62,16 @@ import br.casal.gastos.core.TransactionType
 import br.casal.gastos.data.TransactionEntity
 import br.casal.gastos.data.TransactionRepository
 import br.casal.gastos.mascot.FalaTx
+import br.casal.gastos.core.treinador.Motivo
+import br.casal.gastos.core.treinador.falas.AcoesFala
+import br.casal.gastos.data.treinador.EstadoDesejo
+import br.casal.gastos.mascot.Fala
+import br.casal.gastos.mascot.FalaAcao
+import br.casal.gastos.ui.treinador.CartaoTreinador
+import br.casal.gastos.ui.treinador.FalasDoPainel
+import br.casal.gastos.ui.treinador.PilulaPodeGastar
+import br.casal.gastos.ui.treinador.TreinadorViewModel
+import androidx.compose.runtime.LaunchedEffect
 import br.casal.gastos.mascot.MascotMonth
 import br.casal.gastos.mascot.rememberReducedMotion
 import br.casal.gastos.ui.PtBR
@@ -150,6 +160,12 @@ fun SummaryScreen(
     onOpenRotina: () -> Unit = {},
     /** Estado da lista (vem de fora para o FAB recolher quando a lista rola). */
     estado: LazyListState = rememberLazyListState(),
+    /** Treinador (escopo da Activity, o mesmo do hub); null = Resumo sem treinador. */
+    treinador: TreinadorViewModel? = null,
+    /** Abre uma rota do treinador ("treinador", "dividas", "metas"...). */
+    onAbrirRota: (String) -> Unit = {},
+    /** Abre o check-in diário. */
+    onCheckin: () -> Unit = {},
 ) {
     val vm = containerViewModel { MonthViewModel(it.repository) }
     val extras = containerViewModel { SummaryExtrasViewModel(it.repository) }
@@ -171,6 +187,61 @@ fun SummaryScreen(
         ui.ganhos, ui.gastos, ui.categorias.firstOrNull()?.first, ui.categorias.firstOrNull()?.second ?: 0L, pendingCount,
     )
 
+    val context = LocalContext.current
+
+    // ---- treinador (só no mês corrente) ----
+    val paraFalas = treinador?.paraFalas?.collectAsStateWithLifecycle()?.value
+    val checkins = treinador?.checkins?.collectAsStateWithLifecycle()?.value ?: emptyMap()
+    val poupado = treinador?.poupadoNoMes?.collectAsStateWithLifecycle()?.value ?: 0L
+    val painel = paraFalas?.first
+    val mesCorrente = month == YearMonth.now(zona)
+    val painelDoMes = if (mesCorrente) painel else null
+    val semente = rememberSaveable { kotlin.random.Random.nextInt(1000) }
+    val primeiraVezHoje = remember(painel?.hoje) { painel != null && treinador != null && treinador.primeiraVezHoje(painel.hoje) }
+    val falasTreinador = remember(paraFalas, checkins, poupado, mesCorrente, primeiraVezHoje) {
+        if (paraFalas == null || !mesCorrente) emptyList()
+        else {
+            val (p, sessao) = paraFalas
+            val ctx = FalasDoPainel.contexto(p, sessao, java.time.LocalDateTime.now(zona), primeiraVezHoje, checkins, poupado)
+            FalasDoPainel.falas(ctx, sessao, semente)
+        }
+    }
+    // avisos de envelope saem uma vez (a chave fica em prefs; a fala segue nesta sessão)
+    LaunchedEffect(painel?.avisosEnvelope) {
+        val p = painel ?: return@LaunchedEffect
+        treinador?.registrarAvisos(p.avisosEnvelope, YearMonth.from(p.hoje))
+    }
+    // o agradecimento depois de responder "necessário"/"planejado" fica um pouco e sai
+    val sessaoAtual = paraFalas?.second
+    LaunchedEffect(sessaoAtual?.respostaMotivo, sessaoAtual?.ofertaEspera) {
+        if (sessaoAtual?.respostaMotivo != null && !sessaoAtual.ofertaEspera) {
+            kotlinx.coroutines.delay(20_000)
+            treinador?.limparResposta()
+        }
+    }
+    val acaoFala: (Fala, FalaAcao) -> Unit = { fala, acao ->
+        val vmT = treinador
+        val alvo = fala.alvo
+        val id = acao.id
+        if (vmT != null) when {
+            id.startsWith(AcoesFala.MOTIVO) && alvo != null -> {
+                val motivo = Motivo.entries.firstOrNull { it.name == id.removePrefix(AcoesFala.MOTIVO) }
+                val centavos = painel?.perguntas?.firstOrNull { it.txId == alvo }?.centavos ?: 0L
+                if (motivo != null) vmT.marcarMotivo(alvo, motivo, centavos)
+            }
+            id == AcoesFala.CHECKIN -> onCheckin()
+            id == AcoesFala.CONTA_PAGA && alvo != null -> vmT.marcarContaPaga(alvo)
+            id.startsWith(AcoesFala.DESEJO) && alvo != null -> {
+                val escolha = id.removePrefix(AcoesFala.DESEJO)
+                if (escolha == AcoesFala.ESPERAR_MAIS) vmT.esperarMais(context, alvo)
+                else EstadoDesejo.entries.firstOrNull { it.name == escolha }?.let { vmT.decidirDesejo(alvo, it) }
+            }
+            id == AcoesFala.ESPERA_OK -> vmT.limparResposta()
+            id.startsWith(AcoesFala.ABRIR) -> onAbrirRota(id.removePrefix(AcoesFala.ABRIR))
+            else -> Unit
+        }
+    }
+
     val cores = MaterialTheme.gastos.chart
     val fatias = remember(ui, cores) { fatiasCategorias(ui.categorias, cores) }
     val linhas = remember(items) {
@@ -180,7 +251,6 @@ fun SummaryScreen(
     }
 
     // notificações do banco: oferece ativar no estado vazio quando o acesso ainda não foi dado
-    val context = LocalContext.current
     var acessoNotificacoes by remember { mutableStateOf(NotificationAccess.isEnabled(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         acessoNotificacoes = NotificationAccess.isEnabled(context)
@@ -225,7 +295,19 @@ fun SummaryScreen(
                 onAbrirRotina = onOpenRotina,
                 alturaBase = { alturaBase },
                 fracaoAltura = { if (alturaBase > 0f) 1f - colapso.offset / alturaBase else 1f },
-                overlay = { SeletorMesFlutuante(month, vm::shift, Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp)) },
+                overlay = {
+                    Column(
+                        Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(Espaco.s),
+                    ) {
+                        painelDoMes?.let { p -> PilulaPodeGastar(p, onClick = { onAbrirRota("treinador") }) }
+                        SeletorMesFlutuante(month, vm::shift)
+                    }
+                },
+                falasTreinador = falasTreinador,
+                onAcaoFala = acaoFala,
+                faixaSaude = painelDoMes?.saude?.faixa?.name,
             )
             ResumoConteudo(
                 ui = ui, fatias = fatias, linhas = linhas, mes = month, pendentes = pendingCount,
@@ -235,6 +317,7 @@ fun SummaryScreen(
                 modifier = Modifier.weight(1f),
                 mesVazio = dadosProntos && items.isEmpty(),
                 onAtivarNotificacoes = if (acessoNotificacoes) null else ({ NotificationAccess.openSettings(context) }),
+                cartaoTreinador = painelDoMes?.let { p -> { CartaoTreinador(p, onAbrir = onAbrirRota, onCheckin = onCheckin) } },
             )
         }
     }

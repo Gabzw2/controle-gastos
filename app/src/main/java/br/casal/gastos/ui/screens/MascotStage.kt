@@ -59,6 +59,7 @@ import br.casal.gastos.cenario.rotinaUsuario
 import br.casal.gastos.core.cenario.PeriodoDia
 import br.casal.gastos.core.cenario.RotinaUsuario
 import br.casal.gastos.mascot.Fala
+import br.casal.gastos.mascot.FalaAcao
 import br.casal.gastos.mascot.FalaTipo
 import br.casal.gastos.mascot.FalaTx
 import br.casal.gastos.mascot.FalasEntrada
@@ -116,6 +117,12 @@ fun MascotStage(
     /** 1 = palco inteiro; menor = recolhido pela rolagem (o mascote continua visível). */
     fracaoAltura: () -> Float = { 1f },
     overlay: @Composable BoxScope.() -> Unit = {},
+    /** Falas do treinador (com prioridade e botões), já convertidas; vazia em meses passados. */
+    falasTreinador: List<Fala> = emptyList(),
+    /** Toque num botão do balão. */
+    onAcaoFala: (Fala, FalaAcao) -> Unit = { _, _ -> },
+    /** Faixa do índice de saúde (nome da FaixaSaude) quando há painel do mês corrente; null = humor pelo saldo. */
+    faixaSaude: String? = null,
 ) {
     val context = LocalContext.current
     val prefs = rememberContainer().prefs
@@ -169,7 +176,8 @@ fun MascotStage(
     val visual = remember { PalcoVisual() }
 
     // humor e eventos (gasto alto, ganho, meta...) postados por outras telas: o mascote reage ao voltar
-    val mood = MascotMood.of(mes)
+    // mês corrente com painel: humor pelo índice de saúde; meses passados: pelo saldo (nunca triste, no máximo calmo)
+    val mood = if (faixaSaude != null) MascotMood.doTreinador(faixaSaude, pendentesTotal) else MascotMood.of(mes)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { controller.post(MascotEventBus.consume()) }
     val baseline = remember(monthKey) { arrayOfNulls<MascotMonth>(1) }
     LaunchedEffect(monthKey, mes, carregado) {
@@ -181,7 +189,7 @@ fun MascotStage(
 
     // falas: recalculadas quando os dados mudam (e na virada do dia: "hoje/ontem"); a semente varia a ordem a cada abertura
     val semente = remember { Random.nextInt(1000) }
-    val falas = remember(carregado, mes, recentes, pendentes, pendentesTotal, skin?.personalidade, hoje) {
+    val falas = remember(carregado, mes, recentes, pendentes, pendentesTotal, skin?.personalidade, hoje, falasTreinador) {
         if (!carregado) emptyList()
         else MascotFalas.gerar(
             FalasEntrada(
@@ -189,6 +197,7 @@ fun MascotStage(
                 personalidade = skin?.personalidade, pendentesTotal = pendentesTotal,
             ),
             semente,
+            falasTreinador,
         )
     }
     val falasAtuais = rememberUpdatedState(falas)
@@ -201,6 +210,11 @@ fun MascotStage(
     val idsPendentes = remember(pendentes) { pendentes.map { it.id } }
     LaunchedEffect(idsPendentes) { diretor.recomecarFalas() }
     LaunchedEffect(monthKey) { diretor.recomecarFalas() }
+    // uma fala do topo mudou (pergunta respondida, conta paga...): recomeça para mostrar a nova primeiro
+    val topoTreinador = remember(falasTreinador) {
+        falasTreinador.filter { it.prioridade >= MascotFalas.PRIORIDADE_TOPO }.map { it.texto }
+    }
+    LaunchedEffect(topoTreinador) { diretor.recomecarFalas() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(reduzido, lifecycle) {
         // o diretor só roda com o app visível (STARTED); ao voltar, o primeiro quadro não soma o tempo parado
@@ -260,6 +274,7 @@ fun MascotStage(
         PalcoSobreposicoes(
             visual, onAbrir = abrir, onAlerta = onAlerta, onTrocarMascote = onTrocarMascote,
             pendentes = pendentesTotal, atalho = atalho, onAtalho = onAbrirRotina,
+            onAcao = onAcaoFala,
         )
         overlay()
     }
@@ -398,6 +413,8 @@ class PalcoDiretor(
     }
 
     private fun duracaoDe(fala: Fala?, len: Int): Float {
+        // com botões o balão espera a resposta (com TalkBack, até tocar: autoAvancar = false)
+        if (fala != null && fala.acoes.isNotEmpty()) return DURACAO_COM_BOTOES_S
         val base = (len / CPS + 4.2f).coerceIn(6f, 8f)
         return if (fala?.alerta == true) base + 1f else base
     }
@@ -460,5 +477,6 @@ class PalcoDiretor(
         const val INTERVALO_S = 0.5f
         const val PULSO_HZ = 1.5f
         const val CICLOS_ALERTA = 3f
+        const val DURACAO_COM_BOTOES_S = 20f
     }
 }

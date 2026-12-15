@@ -39,6 +39,7 @@ import br.casal.gastos.sync.JoinResult
 import br.casal.gastos.sync.LeaveResult
 import br.casal.gastos.sync.SyncState
 import br.casal.gastos.ui.containerViewModel
+import br.casal.gastos.ui.treinador.SecaoTreinadorAjustes
 import br.casal.gastos.update.SecaoAtualizacao
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -163,7 +164,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 }
 
 @Composable
-fun SettingsScreen(onOpenMascot: () -> Unit = {}, onOpenRotina: () -> Unit = {}) {
+fun SettingsScreen(onOpenMascot: () -> Unit = {}, onOpenRotina: () -> Unit = {}, onOpenTreinador: () -> Unit = {}) {
     val vm = containerViewModel { SettingsViewModel(it) }
     val context = LocalContext.current
 
@@ -192,6 +193,10 @@ fun SettingsScreen(onOpenMascot: () -> Unit = {}, onOpenRotina: () -> Unit = {})
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
+
+        SectionCard("Treinador") {
+            SecaoTreinadorAjustes(casaConectada = vm.syncConfigured && vm.householdCode != null, onAbrirTreinador = onOpenTreinador)
         }
 
         SectionCard("Mascote") {
