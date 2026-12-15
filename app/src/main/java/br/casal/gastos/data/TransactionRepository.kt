@@ -83,6 +83,20 @@ class TransactionRepository(private val dao: TransactionDao) {
         if (alterou) notificar()
     }
 
+    /** Desfaz uma exclusão lógica ("Desfazer" do descarte). Reinserir não funcionaria: a lápide ocupa o id e o dedupKey. */
+    suspend fun restore(id: String) {
+        val alterou = escrita.withLock {
+            val current = dao.getById(id)
+            if (current == null || !current.deleted) {
+                false
+            } else {
+                dao.upsert(carimbar(current.copy(deleted = false), current))
+                true
+            }
+        }
+        if (alterou) notificar()
+    }
+
     // --- usados pelo HouseholdSync (nunca disparam onChanged: evita eco) ---
 
     suspend fun getAllConfirmed(): List<TransactionEntity> = dao.getAllConfirmed()

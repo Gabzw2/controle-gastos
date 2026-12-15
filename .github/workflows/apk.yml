@@ -2,8 +2,17 @@ name: APK de teste
 
 on:
   push:
-    branches: [feat/mascotes-hd2d, main]
+    branches: [feat/mascotes-hd2d, main, 'claude/**']
+    paths-ignore:
+      - 'tools/**'
+      - '**/*.md'
+      - 'docs/**'
   workflow_dispatch:
+
+# um push novo cancela o build anterior da mesma branch (economiza os minutos grátis do Actions)
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -16,15 +25,33 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Chave de assinatura fixa (se configurada)
+        env:
+          KEYSTORE_B64: ${{ secrets.ASSINATURA_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/assinatura.jks"
+            echo "ASSINATURA_KEYSTORE=$RUNNER_TEMP/assinatura.jks" >> "$GITHUB_ENV"
+          else
+            echo "Sem chave fixa: o APK sai com chave de debug desta máquina"
+          fi
       - name: Testes do core
         run: ./gradlew :core:test -PsemAndroid --stacktrace
-      - name: Compilar APK de debug
-        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Compilar APK otimizado (release)
+        env:
+          ASSINATURA_SENHA: ${{ secrets.ASSINATURA_SENHA }}
+        run: ./gradlew :app:assembleRelease --stacktrace
       - name: Testes unitários do app
         run: ./gradlew :app:testDebugUnitTest --stacktrace
         continue-on-error: true
       - uses: actions/upload-artifact@v4
         with:
-          name: controle-gastos-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 14
+          name: controle-gastos-apk
+          path: app/build/outputs/apk/release/*.apk
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas
+          path: app/schemas
+          retention-days: 3
+          if-no-files-found: ignore

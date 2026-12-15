@@ -20,14 +20,36 @@ android {
         applicationId = "br.casal.gastos"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // no CI, cada execução ganha um número novo (o Android só instala por cima se o versionCode não diminuir)
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)
+        versionName = "0.2.0"
+    }
+
+    // Chave fixa de assinatura (segredos do GitHub Actions). Sem ela, o release usa a chave de debug da máquina.
+    // Com a chave fixa, cada APK novo instala por cima do anterior sem apagar os dados.
+    val keystoreArquivo = System.getenv("ASSINATURA_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    val keystoreSenha = System.getenv("ASSINATURA_SENHA")
+    signingConfigs {
+        if (keystoreArquivo != null && !keystoreSenha.isNullOrEmpty()) {
+            create("fixa") {
+                storeFile = keystoreArquivo
+                storePassword = keystoreSenha
+                keyAlias = "gastos"
+                keyPassword = keystoreSenha
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: tira código e ícones não usados e otimiza o Compose (o APK de release é bem mais leve e rápido que o de debug)
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("fixa") ?: signingConfigs.getByName("debug")
+        }
+        debug {
+            signingConfig = signingConfigs.findByName("fixa") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

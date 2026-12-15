@@ -59,9 +59,9 @@ class ReviewViewModel(private val repository: TransactionRepository) : ViewModel
         viewModelScope.launch { repository.delete(tx.id) }
     }
 
-    /** Desfaz o descarte: reinsere o pendente como estava (pendentes não sobem para a nuvem). */
+    /** Desfaz o descarte: tira a marca de apagado da linha (a lápide continua com o mesmo id e dedupKey). */
     fun restore(tx: TransactionEntity) {
-        viewModelScope.launch { repository.addFromNotification(tx) }
+        viewModelScope.launch { repository.restore(tx.id) }
     }
 
     fun changeCategory(tx: TransactionEntity, category: String) {
