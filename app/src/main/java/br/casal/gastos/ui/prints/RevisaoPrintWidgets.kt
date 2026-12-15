@@ -69,6 +69,7 @@ import androidx.compose.ui.window.DialogProperties
 import br.casal.gastos.core.MoneyParser
 import br.casal.gastos.core.TransactionType
 import br.casal.gastos.core.prints.Duplicidade
+import br.casal.gastos.core.prints.PrintParser
 import br.casal.gastos.core.prints.TipoPrint
 import br.casal.gastos.ui.CategoryDropdown
 import br.casal.gastos.ui.formatBR
@@ -299,6 +300,7 @@ fun CartaoCandidato(item: ItemRevisao, onEscolherData: () -> Unit, onDescartar: 
                 }
                 if (item.original.data == null && item.imagem >= 0) add("O print não mostra a data: coloquei hoje.")
                 addAll(item.original.avisos)
+                if (item.parcelada && PrintParser.AVISO_PARCELA !in item.original.avisos) add(PrintParser.AVISO_PARCELA)
                 item.erro?.let { add(it) }
             }
             avisos.forEach { a ->

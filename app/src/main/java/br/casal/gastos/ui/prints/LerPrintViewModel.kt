@@ -51,6 +51,9 @@ sealed interface EtapaLeitura {
     data object Salvando : EtapaLeitura
 }
 
+/** Linha que o leitor pulou (saldo, limite, total...) mas tinha valor: a revisão oferece "Incluir". */
+data class ItemPulado(val id: Long, val imagem: Int, val candidato: Candidato)
+
 /** Um print lido (índice = posição na seleção). */
 data class ImagemLida(val uri: Uri, val tipo: TipoPrint, val ignoradas: Int, val falhou: Boolean)
 
@@ -69,12 +72,13 @@ class ItemRevisao(
 ) {
     /** "Confira": confiança baixa ou print sem data (a data proposta é hoje). */
     val confira: Boolean = original.confianca == Confianca.BAIXA || original.data == null
-    val parcelaDeFatura: Boolean = original.parcelaAtual != null && tipoPrint == TipoPrint.FATURA_CARTAO
+    /** Parcela de compra (de qualquer print): o total pode já ter sido lançado na compra. Vem desmarcada, com aviso. */
+    val parcelada: Boolean = original.parcelaAtual != null
 
     var marcado by mutableStateOf(
         when {
             veredito.duplicidade != Duplicidade.NOVO -> false
-            parcelaDeFatura -> false
+            parcelada -> false
             else -> true
         },
     )
@@ -134,6 +138,9 @@ class LerPrintViewModel(
         private set
     val imagens = mutableStateListOf<ImagemLida>()
     val itens = mutableStateListOf<ItemRevisao>()
+    val puladas = mutableStateListOf<ItemPulado>()
+    /** Lançamentos do aparelho vistos na última leitura (para o dedup de uma linha pulada incluída depois). */
+    private var existentesLidos: List<Existente> = emptyList()
     var erroSalvar by mutableStateOf<String?>(null)
         private set
 
@@ -150,6 +157,14 @@ class LerPrintViewModel(
     fun iniciar(): Boolean {
         if (iniciado) return false
         iniciado = true
+        // cópias esquecidas de leituras anteriores (mais de um dia): fora da main thread
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                PrintsInbox.limparAntigas(app)
+            } catch (e: Exception) {
+                Log.w(TAG, "limpeza falhou: ${e.javaClass.simpleName}")
+            }
+        }
         val recebidas = PrintsInbox.consumir()
         if (recebidas.isEmpty()) return true
         ler(recebidas)
@@ -170,6 +185,7 @@ class LerPrintViewModel(
             val nomes = listOf(prefs.personName).filter { it.isNotBlank() && !it.trim().equals("Eu", ignoreCase = true) }
             val lidas = mutableListOf<ImagemLida>()
             val porImagem = mutableListOf<List<Candidato>>()
+            val puladasLidas = mutableListOf<ItemPulado>()
             for ((i, uri) in lista.withIndex()) {
                 etapa = EtapaLeitura.Lendo(i + 1, lista.size)
                 val r = try {
@@ -186,9 +202,11 @@ class LerPrintViewModel(
                 }
                 lidas += ImagemLida(uri, r?.tipoPrint ?: TipoPrint.DESCONHECIDO, r?.ignoradas ?: 0, falhou = r == null)
                 porImagem += r?.candidatos.orEmpty()
+                r?.puladas.orEmpty().forEach { puladasLidas += ItemPulado(proximoId++, i, it) }
             }
             val unidos = DedupPrints.unirLoteIndexado(porImagem)
-            val existentes = existentesPara(unidos.map { it.second }, hoje)
+            val existentes = existentesPara(unidos.map { it.second } + puladasLidas.map { it.candidato }, hoje)
+            existentesLidos = existentes
             val porId = existentes.associateBy { it.id }
             val novos = unidos.map { (img, c) ->
                 val v = DedupPrints.comparar(c, existentes, hoje)
@@ -198,10 +216,12 @@ class LerPrintViewModel(
             imagens.addAll(lidas)
             itens.clear()
             itens.addAll(novos)
+            puladas.clear()
+            puladas.addAll(puladasLidas)
             etapa = when {
-                novos.isNotEmpty() -> EtapaLeitura.Revisao
+                novos.isNotEmpty() || puladasLidas.isNotEmpty() -> EtapaLeitura.Revisao
                 lidas.all { it.falhou } -> EtapaLeitura.Erro(
-                    if (lidas.size == 1) "Não consegui abrir esse print. Tenta outro?" else "Não consegui abrir esses prints. Tenta outros?",
+                    if (lidas.size == 1) "Não consegui ler este print. Tenta outro?" else "Não consegui ler esses prints. Tenta outros?",
                 )
                 else -> EtapaLeitura.Vazio
             }
@@ -250,6 +270,7 @@ class LerPrintViewModel(
     fun recomecar() {
         if (ocupado) return
         itens.clear()
+        puladas.clear()
         imagens.clear()
         erroSalvar = null
         etapa = EtapaLeitura.Escolhendo
@@ -269,14 +290,30 @@ class LerPrintViewModel(
         etapa = EtapaLeitura.Revisao
     }
 
+    /** "Incluir" uma linha pulada: vira um cartão marcado (desmarcado se já existir no aparelho). */
+    fun incluir(p: ItemPulado) {
+        if (!puladas.remove(p)) return
+        val hoje = LocalDate.now(zona)
+        val v = DedupPrints.comparar(p.candidato, existentesLidos, hoje)
+        val item = ItemRevisao(
+            proximoId++, p.imagem, p.candidato, imagens.getOrNull(p.imagem)?.tipo ?: TipoPrint.DESCONHECIDO, v,
+            v.existenteId?.let { id -> existentesLidos.firstOrNull { it.id == id } }, prefs.personName, hoje,
+        )
+        if (v.duplicidade == Duplicidade.NOVO) item.marcado = true
+        item.expandido = true
+        itens.add(item)
+        etapa = EtapaLeitura.Revisao
+    }
+
     fun descartar(item: ItemRevisao) {
         itens.remove(item)
-        if (itens.isEmpty() && etapa == EtapaLeitura.Revisao) etapa = EtapaLeitura.Vazio
+        if (itens.isEmpty() && puladas.isEmpty() && etapa == EtapaLeitura.Revisao) etapa = EtapaLeitura.Vazio
     }
 
     val marcados: Int get() = itens.count { it.marcado }
 
-    fun salvar(onConcluido: (salvos: Int) -> Unit) {
+    /** [onConcluido] recebe quantos entraram e quantos já existiam (dedupKey repetida). */
+    fun salvar(onConcluido: (salvos: Int, jaExistiam: Int) -> Unit) {
         if (ocupado) return
         val escolhidos = itens.filter { it.marcado }
         if (escolhidos.isEmpty()) return
@@ -308,7 +345,31 @@ class LerPrintViewModel(
                 categoria = item.categoria,
             ) to item.data
         }
-        val chaves = DedupPrints.chaves(editados)
+        // marcado à mão sobre um "Já lançado"/"Parecido": ordinal novo na dedupKey (senão o banco descartaria)
+        val forcar = escolhidos.map { it.veredito.duplicidade != Duplicidade.NOVO }
+        etapa = EtapaLeitura.Salvando
+        viewModelScope.launch {
+            val chaves = try {
+                val ocupadas = editados.filterIndexed { i, _ -> forcar[i] }
+                    .map { (c, d) -> DedupPrints.base(c, d) + "|" }.distinct()
+                    .flatMap { repository.dedupKeysComPrefixo(it) }.toSet()
+                DedupPrints.chaves(editados, forcar, ocupadas)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "sem ordinais novos: ${e.javaClass.simpleName}")
+                DedupPrints.chaves(editados)
+            }
+            gravar(escolhidos, editados, chaves, onConcluido)
+        }
+    }
+
+    private suspend fun gravar(
+        escolhidos: List<ItemRevisao>,
+        editados: List<Pair<Candidato, LocalDate>>,
+        chaves: List<String>,
+        onConcluido: (salvos: Int, jaExistiam: Int) -> Unit,
+    ) {
         val entidades = escolhidos.indices.map { i ->
             val item = escolhidos[i]
             val (c, data) = editados[i]
@@ -326,22 +387,19 @@ class LerPrintViewModel(
                 note = item.nota,
             )
         }
-        etapa = EtapaLeitura.Salvando
-        viewModelScope.launch {
-            val salvos = try {
-                repository.addFromPrint(entidades)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "falha ao salvar: ${e.javaClass.simpleName}")
-                erroSalvar = "Não foi possível salvar. Tente de novo."
-                etapa = EtapaLeitura.Revisao
-                return@launch
-            }
-            apagarCopias()
-            // etapa continua Salvando: a tela está fechando e um segundo toque não pode duplicar
-            onConcluido(salvos)
+        val r = try {
+            repository.addFromPrint(entidades)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "falha ao salvar: ${e.javaClass.simpleName}")
+            erroSalvar = "Não foi possível salvar. Tente de novo."
+            etapa = EtapaLeitura.Revisao
+            return
         }
+        apagarCopias()
+        // etapa continua Salvando: a tela está fechando e um segundo toque não pode duplicar
+        onConcluido(r.entraram, r.jaExistiam)
     }
 
     private fun apagarCopias() {

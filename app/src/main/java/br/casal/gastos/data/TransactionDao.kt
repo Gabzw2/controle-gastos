@@ -45,6 +45,10 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE dedupKey = :dedupKey LIMIT 1")
     suspend fun getByDedupKey(dedupKey: String): TransactionEntity?
 
+    /** dedupKeys (inclusive de lápides) que começam com [prefixo]: ordinais já usados por um lançamento de print. */
+    @Query("SELECT dedupKey FROM transactions WHERE dedupKey LIKE :prefixo || '%'")
+    suspend fun dedupKeysComPrefixo(prefixo: String): List<String>
+
     /** Mudanças locais ainda não confirmadas pela nuvem (inclui lápides). */
     @Query("SELECT * FROM transactions WHERE syncPending = 1 ORDER BY updatedAtMillis ASC")
     suspend fun getPendingSync(): List<TransactionEntity>

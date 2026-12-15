@@ -7,29 +7,59 @@ import java.time.LocalDate
 /** Comprovante de Pix, transferência ou pagamento: sempre 1 candidato. */
 internal object ParserComprovante {
 
-    private val rotuloDestino = Regex("""^(destino|destinatario|favorecido|beneficiario|recebedor|para)(?![a-z])[\s:.\-]*""")
-    private val rotuloOrigem = Regex("""^(origem|pagador|remetente|de)(?![a-z])[\s:.\-]*""")
+    // "quem recebeu" / "dados do pagador" são rótulos de lado, nunca a direção do comprovante
+    private val rotuloDestino = Regex(
+        """^(dados de quem recebeu|dados do recebedor|dados do destino|dados do favorecido|quem recebeu|destino|""" +
+            """destinatario|favorecido|beneficiario|recebedor|para)(?![a-z])[\s:.\-]*""",
+    )
+    private val rotuloOrigem = Regex(
+        """^(dados de quem pagou|dados do pagador|dados da origem|quem pagou|quem enviou|origem|pagador|remetente|de)""" +
+            """(?![a-z])[\s:.\-]*""",
+    )
     private val rotuloNome = Regex("""^(nome|razao social)(?![a-z])[\s:.\-]*""")
     private val rotuloInstituicao = Regex("""^(instituicao|banco|inst\.)(?![a-z])[\s:.\-]*""")
     private val rotuloCampo = Regex(
         """^(cpf|cnpj|chave|instituicao|banco|agencia|conta|tipo|valor|data|hora|id |codigo|autenticacao|documento|""" +
             """cpf/cnpj|ispb|descricao|mensagem)""",
     )
-    private val recebido = Regex("""(?<![a-z])(recebido|recebida|recebeu|voce recebeu)(?![a-z])""")
+    /** Direção só pelo título: "Pix recebido", "Você recebeu", "Transferência recebida" (e o oposto, envio). */
+    private val tituloEntrada = Regex(
+        """(?<![a-z])(pix recebido|voce recebeu|transferencia recebida|ted recebida|doc recebido|deposito recebido)(?![a-z])""",
+    )
+    private val tituloSaida = Regex(
+        """(?<![a-z])(pix enviado|voce enviou|transferencia enviada|ted enviada|doc enviado|voce pagou|pix realizado|""" +
+            """transferencia realizada|pagamento (efetuado|realizado))(?![a-z])""",
+    )
+
+    /** true = entrada, false = saída, null = título sem direção. Linhas de rótulo de lado não contam. */
+    private fun direcaoPeloTitulo(ls: List<Linha>): Boolean? {
+        for (l in ls) {
+            val f = l.f.trimStart()
+            if (rotuloDestino.containsMatchIn(f) || rotuloOrigem.containsMatchIn(f)) continue
+            val e = tituloEntrada.find(f)
+            val sa = tituloSaida.find(f)
+            if (e != null || sa != null) return when {
+                sa == null -> true
+                e == null -> false
+                else -> e.range.first < sa.range.first
+            }
+        }
+        return null
+    }
 
     data class Lado(val nome: String?, val instituicao: String?)
 
     fun ler(ls: List<Linha>, hoje: LocalDate, nomesDoUsuario: List<String>): ResultadoPrint {
         val linhaValor = ls.firstOrNull { (it.f.contains("valor pago") || it.f.contains("valor total")) && PrintTexto.valores(it).isNotEmpty() }
             ?: ls.firstOrNull { it.f.contains("valor") && PrintTexto.valores(it).isNotEmpty() }
-            ?: ls.firstOrNull { !PrintParser.ignoravel(it) && PrintTexto.valores(it).isNotEmpty() }
+            ?: ls.firstOrNull { !PrintParser.ignoravel(it, hoje) && PrintTexto.valores(it).isNotEmpty() }
             ?: return ResultadoPrint(TipoPrint.COMPROVANTE, emptyList(), 0)
         val valor = PrintTexto.valores(linhaValor).first()
 
         val destino = lado(ls, rotuloDestino, rotuloOrigem, hoje)
         val origem = lado(ls, rotuloOrigem, rotuloDestino, hoje)
         val texto = ls.joinToString("\n") { it.f }
-        val entrada = recebido.containsMatchIn(texto) || (destino.nome != null && bateComUsuario(destino.nome, nomesDoUsuario))
+        val entrada = direcaoPeloTitulo(ls) ?: (destino.nome != null && bateComUsuario(destino.nome, nomesDoUsuario))
         val tipo = if (entrada) TransactionType.INCOME else TransactionType.EXPENSE
 
         val outro = if (entrada) origem else destino

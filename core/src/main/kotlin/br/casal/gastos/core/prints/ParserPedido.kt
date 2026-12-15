@@ -155,7 +155,7 @@ internal object ParserPedido {
         if (f.none { it.isLetter() }) return null
         if (PrintTexto.valores(l).isNotEmpty() || PrintTexto.datas(l, hoje).isNotEmpty()) return null
         if (cabecalho.containsMatchIn(f) || status.containsMatchIn(f) || quantidade.containsMatchIn(f)) return null
-        if (vendidoPor.containsMatchIn(f) || PrintParser.ignoravel(l)) return null
+        if (vendidoPor.containsMatchIn(f) || PrintParser.ignoravel(l, hoje)) return null
         if (naoEhNome.containsMatchIn(f)) return null
         return PrintTexto.limpar(l.n).ifEmpty { null }
     }

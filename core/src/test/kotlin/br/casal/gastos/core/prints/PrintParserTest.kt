@@ -370,3 +370,110 @@ class PrintParserListasDePixTest {
         assertEquals(listOf("Maria Lima", "Padaria Sol", "Compra no débito"), r.candidatos.map { it.descricao })
     }
 }
+
+class PrintParserRevisaoTest {
+    private val hoje = LocalDate.of(2026, 12, 15)
+    private fun parse(vararg linhas: String) = PrintParser.parse(linhas.toList(), hoje)
+
+    // ---------- revisão: direção do comprovante só pelo título ----------
+
+    @Test fun comprovanteDeEnvioComDadosDeQuemRecebeuContinuaGasto() {
+        val r = parse(
+            "Comprovante de Pix", "Pix enviado", "R$ 80,00", "12/12/2026 - 10:15",
+            "Dados de quem recebeu", "Nome  Maria Souza", "Instituição  ITAU UNIBANCO",
+            "Dados de quem pagou", "Nome  João Pereira", "Instituição  NU PAGAMENTOS - IP",
+        )
+        assertEquals(TipoPrint.COMPROVANTE, r.tipoPrint)
+        val c = r.candidatos.single()
+        assertEquals(EXPENSE, c.tipo)
+        assertEquals(8000L, c.valorCents)
+        assertEquals("Maria Souza", c.descricao)
+        assertEquals("Nubank", c.banco)
+    }
+
+    @Test fun comprovanteVoceRecebeuComQuemPagouViraGanho() {
+        val r = parse(
+            "Comprovante", "Você recebeu um Pix", "R$ 80,00", "12/12/2026 10:15",
+            "Quem pagou", "Maria Souza", "CPF ***.123.456-**",
+            "Quem recebeu", "João Pereira", "Instituição  NU PAGAMENTOS - IP",
+        )
+        val c = r.candidatos.single()
+        assertEquals(INCOME, c.tipo)
+        assertEquals("Maria Souza", c.descricao)
+        assertEquals("Nubank", c.banco)
+    }
+
+    @Test fun dadosDoRecebedorEDoPagadorSaoRotulosDeLado() {
+        val c = parse(
+            "Comprovante de transferência", "Transferência enviada", "Valor  R$ 45,00", "10/12/2026 08:00",
+            "Dados do recebedor", "Nome  Padaria Central", "Dados do pagador", "Nome  João Pereira",
+        ).candidatos.single()
+        assertEquals(EXPENSE, c.tipo)
+        assertEquals("Padaria Central", c.descricao)
+    }
+
+    // ---------- revisão: palavras de operação x nome do estabelecimento ----------
+
+    @Test fun compraNoDebitoEmDepositoDeBebidasEhGasto() {
+        val c = parse("Extrato", "12/12  Compra no débito · Depósito de Bebidas  45,90", "13/12  Mercado Bom  10,00").candidatos.first()
+        assertEquals(4590L, c.valorCents)
+        assertEquals(EXPENSE, c.tipo)
+    }
+
+    @Test fun palavraDeGanhoSoNaParteDeOperacao() {
+        assertEquals(EXPENSE, PrintParser.tipoPorPalavra(PrintTexto.preparar("Compra no débito · Depósito de Bebidas").f))
+        assertEquals(INCOME, PrintParser.tipoPorPalavra(PrintTexto.preparar("Depósito recebido · Fulano").f))
+        assertEquals(INCOME, PrintParser.tipoPorPalavra(PrintTexto.preparar("12/12 Salário ACME").f))
+        assertEquals(INCOME, PrintParser.tipoPorPalavra(PrintTexto.preparar("Cashback").f))
+        assertNull(PrintParser.tipoPorPalavra(PrintTexto.preparar("Bar Rendimento").f))
+        assertEquals(INCOME, PrintParser.tipoPorPalavra(PrintTexto.preparar("Estorno de compra").f))
+    }
+
+    // ---------- revisão: linhas puladas ----------
+
+    @Test fun emprestimoComDataEValorNaoEhPulado() {
+        val r = parse("Extrato", "12/12  Pix empréstimo Fulano  -50,00", "13/12  Mercado Bom  -10,00")
+        assertEquals(2, r.candidatos.size)
+        assertEquals(5000L, r.candidatos.first().valorCents)
+        assertEquals(0, r.ignoradas)
+    }
+
+    @Test fun ignorarTemFronteiraADireita() {
+        // "totalmente"/"limitesse" não são "total"/"limite"
+        val r = parse("Extrato", "12/12  Totalmente Natural  -30,00", "13/12  Mercado Bom  -10,00")
+        assertEquals(2, r.candidatos.size)
+        assertEquals(0, r.ignoradas)
+    }
+
+    @Test fun linhasPuladasComValorVoltamParaIncluir() {
+        val r = parse("Extrato", "12/12  Mercado Bom  -10,00", "Saldo do dia  R$ 1.204,33", "13/12  Padaria  -5,00")
+        assertEquals(2, r.candidatos.size)
+        assertEquals(1, r.ignoradas)
+        val p = r.puladas.single()
+        assertEquals(120433L, p.valorCents)
+        assertEquals(Confianca.BAIXA, p.confianca)
+        assertEquals(listOf(PrintParser.AVISO_PULADA), p.avisos)
+    }
+
+    // ---------- revisão: dois valores na linha ----------
+
+    @Test fun doisValoresSemSinalUsaOPrimeiroComConfiancaBaixa() {
+        val r = parse("Extrato", "12/12 PIX MARIA 50,00 1.234,56", "13/12 PIX JOAO 20,00 1.214,56")
+        val c = r.candidatos.first()
+        assertEquals(5000L, c.valorCents)
+        assertEquals(Confianca.BAIXA, c.confianca)
+        assertTrue(c.avisos.contains(PrintParser.AVISO_VALOR))
+    }
+
+    @Test fun doisValoresPrefereOComSinal() {
+        val c = parse("Extrato", "12/12 PIX MARIA 1.234,56 -50,00", "13/12 PIX JOAO -20,00").candidatos.first()
+        assertEquals(5000L, c.valorCents)
+        assertEquals(EXPENSE, c.tipo)
+        assertTrue(c.avisos.none { it == PrintParser.AVISO_VALOR })
+    }
+
+    @Test fun deVirgulaPorUsaOUltimo() {
+        val c = parse("Extrato", "12/12 Loja X de R$ 99,90 por R$ 79,90", "13/12 Loja Y 10,00").candidatos.first()
+        assertEquals(7990L, c.valorCents)
+    }
+}

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -64,11 +65,11 @@ import java.time.ZoneOffset
 /**
  * Tela "Ler print". Consome a [PrintsInbox] ao abrir; se ela estiver vazia, abre o seletor de fotos.
  * Lê no aparelho, mostra os lançamentos achados para revisar e grava os marcados.
- * [onConcluido] recebe quantos lançamentos entraram de fato (repetidos pela dedupKey não contam).
+ * [onConcluido] recebe quantos lançamentos entraram de fato e quantos já existiam (dedupKey repetida).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LerPrintScreen(onBack: () -> Unit, onConcluido: (salvos: Int) -> Unit) {
+fun LerPrintScreen(onBack: () -> Unit, onConcluido: (salvos: Int, jaExistiam: Int) -> Unit) {
     val appContext = LocalContext.current.applicationContext
     val vm = containerViewModel(key = "ler-print") { LerPrintViewModel(appContext, it.repository, it.prefs) }
 
@@ -295,6 +296,20 @@ private fun ListaRevisao(
             items(doPrint, key = { it.id }) { item ->
                 CartaoCandidato(item, onEscolherData = { onEscolherData(item) }, onDescartar = { vm.descartar(item) })
             }
+            val puladas = vm.puladas.filter { it.imagem == i }
+            if (puladas.isNotEmpty()) {
+                item(key = "puladas-$i") {
+                    Text(
+                        "Linhas que pulei (saldo, limite, totais). Se alguma for um lançamento, inclua:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                    )
+                }
+                items(puladas, key = { "p-" + it.id }) { p ->
+                    LinhaPulada(p, onIncluir = { vm.incluir(p) })
+                }
+            }
         }
         val naMao = grupos[-1].orEmpty()
         if (naMao.isNotEmpty()) {
@@ -322,7 +337,7 @@ private fun ListaRevisao(
 }
 
 @Composable
-private fun RodapeSalvar(vm: LerPrintViewModel, onConcluido: (Int) -> Unit) {
+private fun RodapeSalvar(vm: LerPrintViewModel, onConcluido: (Int, Int) -> Unit) {
     Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
             HorizontalDivider(Modifier.padding(bottom = 4.dp))
@@ -351,5 +366,23 @@ private fun RodapeSalvar(vm: LerPrintViewModel, onConcluido: (Int) -> Unit) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun LinhaPulada(p: ItemPulado, onIncluir: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            p.candidato.descricao + " · " + br.casal.gastos.core.MoneyParser.formatBRL(p.candidato.valorCents),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+        TextButton(onClick = onIncluir, modifier = Modifier.heightIn(min = 48.dp)) { Text("Incluir") }
     }
 }

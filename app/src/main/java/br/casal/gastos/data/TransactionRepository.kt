@@ -105,9 +105,15 @@ class TransactionRepository(private val dao: TransactionDao) {
     fun observeGastosSemMotivo(desdeMillis: Long, minCents: Long, pessoa: String): Flow<List<TransactionEntity>> =
         dao.observeGastosSemMotivo(desdeMillis, minCents, pessoa)
 
-    /** Grava como CONFIRMED/syncPending=1 com insertIgnore (dedupKey repetido é pulado). Devolve quantos entraram. */
-    suspend fun addFromPrint(entities: List<TransactionEntity>): Int {
-        if (entities.isEmpty()) return 0
+    /** dedupKeys já gravadas que começam com [prefixo] (para dar ordinal novo a um item marcado à mão). */
+    suspend fun dedupKeysComPrefixo(prefixo: String): List<String> = dao.dedupKeysComPrefixo(prefixo)
+
+    /** [entraram] gravados de fato; [jaExistiam] pulados porque o dedupKey (ou id) já estava no aparelho. */
+    data class ResultadoPrint(val entraram: Int, val jaExistiam: Int)
+
+    /** Grava como CONFIRMED/syncPending=1 com insertIgnore (dedupKey repetido é pulado). */
+    suspend fun addFromPrint(entities: List<TransactionEntity>): ResultadoPrint {
+        if (entities.isEmpty()) return ResultadoPrint(0, 0)
         val agora = System.currentTimeMillis()
         val entraram = escrita.withLock {
             entities.count { e ->
@@ -121,7 +127,7 @@ class TransactionRepository(private val dao: TransactionDao) {
             }
         }
         if (entraram > 0) notificar()
-        return entraram
+        return ResultadoPrint(entraram, entities.size - entraram)
     }
 
     // --- usados pelo HouseholdSync (nunca disparam onChanged: evita eco) ---

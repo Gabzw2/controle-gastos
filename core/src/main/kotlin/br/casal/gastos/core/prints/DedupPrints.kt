@@ -104,4 +104,22 @@ object DedupPrints {
             chave(c, d, ord)
         }
     }
+
+    /** Base da chave (sem o ordinal): "print|<tipo>|<valor>|<epochDay>|<descrição>". */
+    fun base(c: Candidato, dataEfetiva: LocalDate): String = chave(c, dataEfetiva, 0).substringBeforeLast('|')
+
+    /**
+     * Como [chaves], mas os itens com [forcarNovo] (marcados à mão sobre um "Já lançado"/"Parecido") pulam os
+     * ordinais já gravados em [ocupadas]: o lançamento entra de verdade em vez de ser descartado pela dedupKey.
+     */
+    fun chaves(itens: List<Pair<Candidato, LocalDate>>, forcarNovo: List<Boolean>, ocupadas: Set<String>): List<String> {
+        val normais = chaves(itens)
+        val usadas = HashSet<String>(ocupadas).apply { addAll(normais) }
+        return itens.mapIndexed { i, (c, d) ->
+            if (!forcarNovo.getOrElse(i) { false } || normais[i] !in ocupadas) return@mapIndexed normais[i]
+            var ord = 1
+            while (chave(c, d, ord) in usadas) ord++
+            chave(c, d, ord).also { usadas += it }
+        }
+    }
 }

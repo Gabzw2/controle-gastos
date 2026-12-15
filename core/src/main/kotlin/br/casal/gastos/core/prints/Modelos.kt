@@ -27,8 +27,16 @@ data class Candidato(
     val avisos: List<String>,
 )
 
-/** [ignoradas] = linhas com valor (ou rótulo) que foram puladas de propósito: saldo, limite, total, propaganda... */
-data class ResultadoPrint(val tipoPrint: TipoPrint, val candidatos: List<Candidato>, val ignoradas: Int)
+/**
+ * [ignoradas] = linhas com valor (ou rótulo) que foram puladas de propósito: saldo, limite, total, propaganda...
+ * [puladas] = as puladas que tinham valor, já como candidatos de confiança baixa (a revisão oferece "Incluir").
+ */
+data class ResultadoPrint(
+    val tipoPrint: TipoPrint,
+    val candidatos: List<Candidato>,
+    val ignoradas: Int,
+    val puladas: List<Candidato> = emptyList(),
+)
 
 /** Lançamento que já está no aparelho (confirmado ou na fila "A revisar"), visto pelo dedup. */
 data class Existente(

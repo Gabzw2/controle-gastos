@@ -40,6 +40,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import br.casal.gastos.core.treinador.RotaExterna
 import br.casal.gastos.data.TransactionRepository
 import br.casal.gastos.ui.screens.EditTransactionScreen
 import br.casal.gastos.ui.screens.MascotScreen
@@ -88,7 +89,7 @@ private object Routes {
     const val MASCOT = "mascote"
     const val ROTINA = "rotina"
     const val EDIT = "edit?id={id}"
-    fun edit(id: String?) = if (id == null) "edit" else "edit?id=$id"
+    fun edit(id: String?) = if (id == null) "edit" else "edit?id=${android.net.Uri.encode(id)}"
 
     // treinador (abertas pelo hub, pelo cartão do Resumo, pelas falas e pelas notificações)
     const val TREINADOR = "treinador"
@@ -105,11 +106,10 @@ private object Routes {
     /** Rotas que podem vir de fora (fala, notificação, extra `rota`): o resto é ignorado. */
     val EXTERNAS = setOf(TREINADOR, DIVIDAS, PLANO, METAS, LIMITES, CONTAS, DESEJOS, CONQUISTAS, PRINTS, SUMMARY, REVIEW)
 
-    /** "divida:<id>" (vindo de uma fala) vira a rota com argumento. */
-    fun resolver(rota: String): String? = when {
-        rota.startsWith("divida:") -> "divida?id=${rota.removePrefix("divida:")}"
-        rota in EXTERNAS -> rota
-        else -> null
+    /** "divida:<uuid>" (vindo de uma fala) vira a rota com argumento; nome fora de [EXTERNAS] é ignorado. */
+    fun resolver(rota: String): String? {
+        val (nome, id) = RotaExterna.validar(rota, EXTERNAS) ?: return null
+        return if (id != null) "divida?id=${android.net.Uri.encode(id)}" else nome
     }
 }
 
@@ -133,6 +133,7 @@ class RootViewModel(repository: TransactionRepository) : ViewModel() {
 @Composable
 fun AppNav(rotaExterna: String? = null, onRotaAberta: () -> Unit = {}) {
     val navController = rememberNavController()
+    val contexto = androidx.compose.ui.platform.LocalContext.current
     val rootVm = containerViewModel { RootViewModel(it.repository) }
     val pendingCount by rootVm.pendingCount.collectAsStateWithLifecycle()
     // um só treinador para o app inteiro (escopo da Activity): Resumo, hub e telas leem o mesmo painel
@@ -183,7 +184,7 @@ fun AppNav(rotaExterna: String? = null, onRotaAberta: () -> Unit = {}) {
 
     // "Compartilhar" de outro app: as imagens chegam na caixa e o app abre a leitura
     val printsPendentes by PrintsInbox.pendentes.collectAsStateWithLifecycle()
-    LaunchedEffect(printsPendentes.isNotEmpty()) {
+    LaunchedEffect(printsPendentes) {
         if (printsPendentes.isNotEmpty() && navController.currentDestination?.route != Routes.PRINTS) navegar(Routes.PRINTS)
     }
 
@@ -330,8 +331,13 @@ fun AppNav(rotaExterna: String? = null, onRotaAberta: () -> Unit = {}) {
             composable(Routes.PRINTS) { entry ->
                 LerPrintScreen(
                     onBack = { voltar(entry) },
-                    onConcluido = { n ->
+                    onConcluido = { n, jaExistiam ->
                         treinadorVm.printLido(n)
+                        val msg = when {
+                            jaExistiam == 0 -> if (n == 1) "1 lançamento salvo" else "$n lançamentos salvos"
+                            else -> "$n ${if (n == 1) "salvo" else "salvos"}, $jaExistiam já ${if (jaExistiam == 1) "existia" else "existiam"}"
+                        }
+                        android.widget.Toast.makeText(contexto, msg, android.widget.Toast.LENGTH_LONG).show()
                         voltar(entry)
                     },
                 )

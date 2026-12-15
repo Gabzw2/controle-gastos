@@ -5,6 +5,7 @@ import br.casal.gastos.core.TransactionType.EXPENSE
 import br.casal.gastos.core.TransactionType.INCOME
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -137,5 +138,23 @@ class DedupPrintsTest {
         assertEquals(listOf("0", "0", "1"), ks.map { it.substringAfterLast('|') })
         // reler o mesmo print gera as mesmas chaves
         assertEquals(ks, DedupPrints.chaves(listOf(cafe to hoje, cand() to hoje, cafe to hoje)))
+    }
+
+    @Test fun marcadoAMaoSobreDuplicadoGanhaOrdinalNovo() {
+        val cafe = cand(desc = "Café")
+        val ja = DedupPrints.chaves(listOf(cafe to hoje)).single()
+        // sem forçar: mesma chave (o banco descarta)
+        assertEquals(listOf(ja), DedupPrints.chaves(listOf(cafe to hoje), listOf(false), setOf(ja)))
+        // forçado: pula o ordinal ocupado
+        val nova = DedupPrints.chaves(listOf(cafe to hoje), listOf(true), setOf(ja)).single()
+        assertNotEquals(ja, nova)
+        assertEquals(DedupPrints.chave(cafe, hoje, 1), nova)
+        // dois forçados no mesmo lote com 0 e 1 ocupados
+        val ocup = setOf(DedupPrints.chave(cafe, hoje, 0), DedupPrints.chave(cafe, hoje, 1))
+        val ks = DedupPrints.chaves(listOf(cafe to hoje, cafe to hoje), listOf(true, true), ocup)
+        assertEquals(2, ks.toSet().size)
+        assertTrue(ks.none { it in ocup })
+        // forçado sem conflito fica como está
+        assertEquals(listOf(ja), DedupPrints.chaves(listOf(cafe to hoje), listOf(true), emptySet()))
     }
 }
