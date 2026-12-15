@@ -1,15 +1,19 @@
 package br.casal.gastos.notifications
 
 import android.app.Notification
+import android.content.ComponentName
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Log
 import br.casal.gastos.GastosApp
 import br.casal.gastos.core.BankApps
 import br.casal.gastos.core.BankNotification
 import br.casal.gastos.core.NotificationParser
+import br.casal.gastos.core.RecentNotificationFilter
 import br.casal.gastos.data.TransactionEntity
 import br.casal.gastos.data.TxSource
 import br.casal.gastos.data.TxStatus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,7 +24,46 @@ class BankNotificationListener : NotificationListenerService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    companion object {
+        private const val TAG = "BankNotifListener"
+
+        /** Na varredura inicial só entram notificações recentes (evita ressuscitar lançamentos apagados). */
+        private const val SCAN_MAX_AGE_MILLIS = 2 * 60 * 60_000L
+
+        // Memória de reposts da mesma notificação (sbn.key + hash do texto), compartilhada entre
+        // instâncias do serviço (o Android recria o serviço ao religar). Só guarda hash, nunca o texto.
+        private val recent = RecentNotificationFilter()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        process(sbn)
+    }
+
+    /** Ao conectar/religar, varre uma vez o que já está na barra (perdido enquanto o serviço estava fora). */
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        try {
+            val atuais = activeNotifications ?: return
+            val agora = System.currentTimeMillis()
+            for (sbn in atuais) {
+                if (agora - sbn.postTime > SCAN_MAX_AGE_MILLIS) continue
+                process(sbn)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "falha na varredura inicial: ${e.javaClass.simpleName}")
+        }
+    }
+
+    override fun onListenerDisconnected() {
+        try {
+            requestRebind(ComponentName(this, BankNotificationListener::class.java))
+        } catch (e: Exception) {
+            Log.w(TAG, "falha ao pedir rebind: ${e.javaClass.simpleName}")
+        }
+        super.onListenerDisconnected()
+    }
+
+    private fun process(sbn: StatusBarNotification?) {
         if (sbn == null) return
         val container = (applicationContext as? GastosApp)?.container ?: return
         val prefs = container.prefs
@@ -38,9 +81,13 @@ class BankNotificationListener : NotificationListenerService() {
             ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
         if (title.isBlank() && text.isBlank()) return
 
+        // Mesma notificação reapostada/atualizada (ou já vista na varredura): descarta antes do parser.
+        if (recent.isRepeat(sbn.key.orEmpty(), title, text, System.currentTimeMillis())) return
+
         val parsed = try {
             NotificationParser.parse(BankNotification(packageName, title, text, sbn.postTime))
         } catch (e: Exception) {
+            Log.w(TAG, "falha ao interpretar notificação: ${e.javaClass.simpleName}")
             null
         } ?: return
 
@@ -61,8 +108,11 @@ class BankNotificationListener : NotificationListenerService() {
                         dedupKey = parsed.dedupKey,
                     )
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                // não registrar conteúdo da notificação (dado sensível)
+                // só a classe da exceção: nada de conteúdo da notificação (dado sensível)
+                Log.w(TAG, "falha ao salvar lançamento: ${e.javaClass.simpleName}")
             }
         }
     }

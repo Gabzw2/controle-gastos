@@ -15,6 +15,7 @@ object BankApps {
         "br.com.bb.android" to "Banco do Brasil",
         "com.santander.app" to "Santander",
         "br.com.gabba.Caixa" to "Caixa",
+        "br.gov.caixa.tem" to "Caixa",
         "com.c6bank.app" to "C6 Bank",
         "com.picpay" to "PicPay",
         "com.mercadopago.wallet" to "Mercado Pago",

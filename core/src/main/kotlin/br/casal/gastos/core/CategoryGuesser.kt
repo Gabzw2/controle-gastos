@@ -27,7 +27,7 @@ object CategoryGuesser {
 
     private val incomeKeywords: List<Pair<String, List<String>>> = listOf(
         "Salário" to listOf("salario", "folha de pagamento", "pagamento de salario"),
-        "Reembolso" to listOf("reembolso", "estorno"),
+        "Reembolso" to listOf("reembolso", "estorn"),
         "Rendimentos" to listOf("rendimento", "dividendo", "juros", "cashback"),
         "Pix recebido" to listOf("pix", "transferencia"),
     )
