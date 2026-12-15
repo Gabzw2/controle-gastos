@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TileMode
@@ -35,6 +36,25 @@ import kotlin.math.roundToInt
  *   -> aura frontal -> efeitos da frente.
  * Nunca há rotação do personagem; virar = espelho (flip).
  */
+
+/**
+ * Desenho da malha direto no canvas nativo do Android, com arrays reaproveitados (sem criar Vertices/listas por quadro).
+ * Fica fora deste arquivo (ver PuppetMeshNativo.kt) porque usa android.*; o harness JVM não instala e cai no Compose.
+ * Mesmo resultado do `Canvas.drawVertices` do Compose no Android (que converte as listas nesses mesmos arrays e ignora o blendMode).
+ */
+interface MeshNativo {
+    /** Devolve false se não deu para desenhar (canvas não nativo): quem chama cai no caminho Compose. */
+    fun desenhar(canvas: androidx.compose.ui.graphics.Canvas, pos: FloatArray, tex: FloatArray, cores: IntArray, idx: ShortArray, paint: Paint): Boolean
+}
+
+/** Instalado pelo MascotView no Android; null no harness JVM. */
+@Volatile
+var puppetMeshNativo: MeshNativo? = null
+
+/** Gradiente unitário da sombra de contato (raio 1 em 0,0; o alfa vem do drawCircle): evita criar Brush a cada quadro. */
+private val SOMBRA_BRUSH: Brush = Brush.radialGradient(
+    0f to Color.Black, 0.55f to Color.Black.copy(alpha = 0.7f), 1f to Color.Transparent, center = Offset.Zero, radius = 1f,
+)
 
 /** Objetos de desenho de UM puppet (paints, shaders, listas da malha). Reaproveitados a cada quadro. */
 class PuppetPainter(val sprite: PuppetSprite) {
@@ -63,6 +83,17 @@ class PuppetPainter(val sprite: PuppetSprite) {
     internal val eyeTexList: List<Offset> = List(rig.eyeVertexCount) { Offset(rig.eyeTex[it * 2], rig.eyeTex[it * 2 + 1]) }
     internal val eyeIdxList: List<Int> = rig.eyeIndices.toList()
     internal val eyeWhites: List<Color> = List(rig.eyeVertexCount) { Color.White }
+
+    // arrays da malha para o desenho nativo (alocados uma vez; as posições são reescritas a cada quadro em pos/eyePos)
+    internal val coresBrancas = IntArray(rig.vertexCount) { -1 }
+    internal val idxShort = ShortArray(rig.indices.size) { rig.indices[it].toShort() }
+    internal val eyeCoresBrancas = IntArray(rig.eyeVertexCount) { -1 }
+    internal val eyeIdxShort = ShortArray(rig.eyeIndices.size) { rig.eyeIndices[it].toShort() }
+
+    // buffers do desenho dos olhos (reaproveitados)
+    internal val tmp2 = FloatArray(2)
+    internal val pathLinha = Path()
+    internal val centroOlhos: Pair<Float, Float>? = rig.eyeCenter()
 
     /** Tinta multiplicativa da luz do cenário (null = sem cenário). Só o sprite e os olhos; a aura não. */
     internal var tintFilter: ColorFilter? = null
@@ -172,11 +203,9 @@ fun DrawScope.drawPuppetShadow(g: PuppetGeometry, liftArt: Float, widthScale: Fl
     if (rx < 1f || alpha <= 0f) return
     val c = Offset(g.feetX, g.feetY)
     val a = 0.55f * k * k * alpha
-    withTransform({ scale(1f, 0.24f, pivot = c) }) {
-        drawCircle(
-            Brush.radialGradient(0f to Color.Black.copy(alpha = a), 0.55f to Color.Black.copy(alpha = a * 0.7f), 1f to Color.Transparent, center = c, radius = rx),
-            radius = rx, center = c,
-        )
+    // gradiente unitário em escala (elipse achatada): o alfa `a` vai no próprio drawCircle, igual ao gradiente antigo
+    withTransform({ translate(c.x, c.y); scale(rx, rx * 0.24f, pivot = Offset.Zero) }) {
+        drawCircle(SOMBRA_BRUSH, radius = 1f, center = Offset.Zero, alpha = a)
     }
 }
 
@@ -184,11 +213,23 @@ private fun Color.mul(o: Color) = Color(red * o.red, green * o.green, blue * o.b
 
 private fun LuzCena.comAlfa(a: Float) = if (a >= 1f) this else copy(intensidadeSombra = intensidadeSombra * a)
 
-private fun DrawScope.drawMesh(painter: PuppetPainter, positions: FloatArray, tex: List<Offset>, idx: List<Int>, whites: List<Color>, paint: Paint) {
+/** Malha do corpo (olhos = false) ou dos olhos (true). Nativo: arrays reaproveitados; senão a API do Compose (harness JVM). */
+private fun DrawScope.drawMesh(painter: PuppetPainter, olhos: Boolean, paint: Paint) {
+    val positions = if (olhos) painter.eyePos else painter.pos
+    val nativo = puppetMeshNativo
+    if (nativo != null) {
+        var ok = true
+        drawIntoCanvas { c ->
+            ok = if (olhos) nativo.desenhar(c, positions, painter.rig.eyeTex, painter.eyeCoresBrancas, painter.eyeIdxShort, paint)
+            else nativo.desenhar(c, positions, painter.rig.tex, painter.coresBrancas, painter.idxShort, paint)
+        }
+        if (ok) return
+    }
     val pl = ArrayList<Offset>(positions.size / 2)
     var i = 0
     while (i < positions.size) { pl.add(Offset(positions[i], positions[i + 1])); i += 2 }
-    val v = Vertices(VertexMode.Triangles, pl, tex, whites, idx)
+    val v = if (olhos) Vertices(VertexMode.Triangles, pl, painter.eyeTexList, painter.eyeWhites, painter.eyeIdxList)
+    else Vertices(VertexMode.Triangles, pl, painter.texList, painter.whites, painter.idxList)
     drawIntoCanvas { it.drawVertices(v, BlendMode.Modulate, paint) }
 }
 
@@ -197,7 +238,7 @@ private fun DrawScope.drawPuppetBody(painter: PuppetPainter, g: PuppetGeometry, 
     painter.body.colorFilter = painter.tintFilter
     if (painter.meshOk) {
         try {
-            drawMesh(painter, painter.pos, painter.texList, painter.idxList, painter.whites, painter.body)
+            drawMesh(painter, false, painter.body)
             return
         } catch (e: Throwable) {
             painter.meshOk = false
@@ -237,19 +278,20 @@ private fun DrawScope.drawPuppetEyes(painter: PuppetPainter, pose: PuppetPose, g
         // 1) cobre o olho com a cor da pele (máscara dos olhos tingida)...
         rig.buildEyePositions(pose, g, 0f, 0f, painter.eyePos)
         lid.alpha = (closed * 6f).coerceAtMost(1f) * a
-        drawMesh(painter, painter.eyePos, painter.eyeTexList, painter.eyeIdxList, painter.eyeWhites, lid)
+        drawMesh(painter, true, lid)
         // 2) ...e põe por cima o olho com altura reduzida (pálpebra descendo); fechado de vez vira uma linha
         if (closed < 0.97f) {
             rig.buildEyePositions(pose, g, closed, 0f, painter.eyePos)
             eyesPaint.alpha = a * (1f - ((closed - 0.8f) / 0.17f).coerceIn(0f, 1f))
-            drawMesh(painter, painter.eyePos, painter.eyeTexList, painter.eyeIdxList, painter.eyeWhites, eyesPaint)
+            drawMesh(painter, true, eyesPaint)
         }
         val line = ((closed - 0.7f) / 0.25f).coerceIn(0f, 1f)
         if (line > 0f) {
             val ew = (o.x1 - o.x0).toFloat()
             val ey = o.y0 + (o.y1 - o.y0) * 0.62f
-            val t = FloatArray(2)
-            val p = androidx.compose.ui.graphics.Path()
+            val t = painter.tmp2
+            val p = painter.pathLinha
+            p.reset()
             for (i in 0..4) {
                 val u = i / 4f
                 val ax = o.x0 + ew * (0.06f + 0.88f * u)
@@ -264,7 +306,7 @@ private fun DrawScope.drawPuppetEyes(painter: PuppetPainter, pose: PuppetPose, g
     } else if (grow > 0.01f) {
         rig.buildEyePositions(pose, g, 0f, grow, painter.eyePos)
         eyesPaint.alpha = a
-        drawMesh(painter, painter.eyePos, painter.eyeTexList, painter.eyeIdxList, painter.eyeWhites, eyesPaint)
+        drawMesh(painter, true, eyesPaint)
     }
 
     // brilho pulsante (Plus): o próprio recorte dos olhos somado + um halo suave da cor do olho
@@ -272,10 +314,10 @@ private fun DrawScope.drawPuppetEyes(painter: PuppetPainter, pose: PuppetPose, g
     if (glow > 0.02f) {
         rig.buildEyePositions(pose, g, closed, grow, painter.eyePos)
         glowPaint.alpha = (0.75f * glow * a).coerceIn(0f, 1f)
-        drawMesh(painter, painter.eyePos, painter.eyeTexList, painter.eyeIdxList, painter.eyeWhites, glowPaint)
-        val ec = painter.rig.eyeCenter()
+        drawMesh(painter, true, glowPaint)
+        val ec = painter.centroOlhos
         if (ec != null) {
-            val t = FloatArray(2)
+            val t = painter.tmp2
             rig.mapPoint(ec.first, ec.second, pose, g, t)
             val r = (0.055f + 0.05f * glow) * painter.sprite.meta.altura * g.scale
             val col = painter.fx.accent
@@ -296,7 +338,7 @@ fun DrawScope.drawPuppetRim(painter: PuppetPainter, color: Color, alpha: Float =
     if (!painter.meshOk || color.alpha <= 0f) return
     p.colorFilter = painter.cache.rimFilter(color)
     p.alpha = (color.alpha * alpha).coerceIn(0f, 1f)
-    drawMesh(painter, painter.pos, painter.texList, painter.idxList, painter.whites, p)
+    drawMesh(painter, false, p)
 }
 
 private fun DrawScope.drawPuppetGlow(painter: PuppetPainter, alpha: Float) {
@@ -305,7 +347,7 @@ private fun DrawScope.drawPuppetGlow(painter: PuppetPainter, alpha: Float) {
     p.colorFilter = painter.cache.glowFilter()
     p.blendMode = BlendMode.Plus
     p.alpha = alpha
-    drawMesh(painter, painter.pos, painter.texList, painter.idxList, painter.whites, p)
+    drawMesh(painter, false, p)
     p.colorFilter = null
     p.blendMode = BlendMode.SrcOver
 }

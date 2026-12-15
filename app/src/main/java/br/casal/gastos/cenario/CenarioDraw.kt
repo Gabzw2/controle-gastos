@@ -103,10 +103,12 @@ fun DrawScope.drawMundo(
     val ox = (size.width - CenarioGeom.ARTE * s) / 2f
     val oy = (size.height - CenarioGeom.ARTE * s) / 2f
     val tinta = CenarioCatalogo.tinta(periodo)
-    val filtro = ColorFilter.tint(tinta.multiplica, BlendMode.Modulate)
+    val filtro = filtroTinta(tinta.multiplica)
+    val pre = preDef(def)
     val tt = if (reduzido) ciclo * 0.37f else t
     val luzK = tinta.luzK
     val vivo = VCtx(tt, ciclo, luzK, reduzido, tinta.multiplica)
+    val vivoLuz = VCtx(tt, ciclo, luzK, reduzido)
 
     /** Janela em px de arte (origem no canto da janela), sem deslocamento de camada. */
     fun janela(bloco: DrawScope.() -> Unit) {
@@ -126,7 +128,7 @@ fun DrawScope.drawMundo(
             colorFilter = filtro, filterQuality = FilterQuality.Low,
         )
     // janela visível (em coordenadas da camada de cada plano) + folga, para cortar o que está fora
-    fun vis(fator: Float): FloatArray = floatArrayOf(camera.x * fator - 40f, camera.x * fator + CenarioGeom.ARTE + 40f)
+    fun vis(fator: Float): FloatArray = pre.vis.also { it[0] = camera.x * fator - 40f; it[1] = camera.x * fator + CenarioGeom.ARTE + 40f }
 
     if (!frente) {
         if (camadas == null) {
@@ -136,15 +138,15 @@ fun DrawScope.drawMundo(
         }
         plano(CenarioGeom.F_LONGE) {
             vivoLonge(def, vivo, vis(CenarioGeom.F_LONGE))
-            def.luzes.filter { it.plano == Plano.LONGE }.forEachIndexed { i, l -> luz(l, i, tt, ciclo, luzK, reduzido) }
+            for (i in pre.luzesLonge.indices) luz(pre.luzesLonge[i], i, tt, ciclo, luzK, reduzido, vivoLuz)
         }
         if (ganchoFundo != null) janela { ganchoFundo() }
         if (camadas != null) plano(CenarioGeom.F_FUNDO) { img(camadas.fundo) }
         plano(CenarioGeom.F_FUNDO) {
             val v = vis(CenarioGeom.F_FUNDO)
             vivoFundo(def, vivo, v)
-            def.luzes.filter { it.plano == Plano.FUNDO }.forEachIndexed { i, l -> if (l.x in v[0]..v[1]) luz(l, i + 40, tt, ciclo, luzK, reduzido) }
-            def.emissores.filter { !it.frente && it.plano == Plano.FUNDO }.forEach { particulas(it, tt, ciclo, luzK, reduzido, v) }
+            for (i in pre.luzesFundo.indices) { val l = pre.luzesFundo[i]; if (l.x in v[0]..v[1]) luz(l, i + 40, tt, ciclo, luzK, reduzido, vivoLuz) }
+            for (e in pre.emissoresFundo) particulas(e, tt, ciclo, luzK, reduzido, v)
         }
         if (camadas != null) {
             plano(CenarioGeom.F_CHAO) { img(camadas.chao) }
@@ -152,8 +154,8 @@ fun DrawScope.drawMundo(
         }
         plano(CenarioGeom.F_MEIO) {
             val v = vis(CenarioGeom.F_MEIO)
-            def.luzes.filter { it.plano == Plano.MEIO }.forEachIndexed { i, l -> if (l.x + l.raio >= v[0] && l.x - l.raio <= v[1]) luz(l, i + 80, tt, ciclo, luzK, reduzido) }
-            def.emissores.filter { !it.frente && it.plano == Plano.MEIO }.forEach { particulas(it, tt, ciclo, luzK, reduzido, v) }
+            for (i in pre.luzesMeio.indices) { val l = pre.luzesMeio[i]; if (l.x + l.raio >= v[0] && l.x - l.raio <= v[1]) luz(l, i + 80, tt, ciclo, luzK, reduzido, vivoLuz) }
+            for (e in pre.emissoresMeio) particulas(e, tt, ciclo, luzK, reduzido, v)
             vivoMeio(def, vivo, v)
         }
         estacoes?.meio(this, def.ambiente, camera, tt, ciclo, reduzido, periodo)
@@ -163,14 +165,52 @@ fun DrawScope.drawMundo(
         if (camadas != null) plano(CenarioGeom.F_FRENTE) { img(camadas.frente) }
         plano(CenarioGeom.F_MEIO) {
             val v = vis(CenarioGeom.F_MEIO)
-            def.emissores.filter { it.frente }.forEach { particulas(it, tt, ciclo, luzK, reduzido, v) }
+            for (e in pre.emissoresFrente) particulas(e, tt, ciclo, luzK, reduzido, v)
         }
         janela { vivoFrente(def, vivo) }
     }
 }
 
+private val LUZ_GRAD = GradienteUnitario(0.35f, 0.42f, fimPreto = true)
+
+/** Tinta do período como ColorFilter, reaproveitada enquanto a cor não muda (um por quadro, antes). */
+private class TintaPar(val cor: Color, val filtro: ColorFilter)
+@Volatile private var tintaPar: TintaPar? = null
+private fun filtroTinta(c: Color): ColorFilter {
+    val p = tintaPar
+    if (p != null && p.cor == c) return p.filtro
+    return ColorFilter.tint(c, BlendMode.Modulate).also { tintaPar = TintaPar(c, it) }
+}
+
+/** Luzes e emissores de um [CenarioDef] já separados por plano (antes: `.filter{}` novo a cada quadro). */
+private class PreDef(def: CenarioDef) {
+    val luzesLonge = def.luzes.filter { it.plano == Plano.LONGE }.toTypedArray()
+    val luzesFundo = def.luzes.filter { it.plano == Plano.FUNDO }.toTypedArray()
+    val luzesMeio = def.luzes.filter { it.plano == Plano.MEIO }.toTypedArray()
+    val emissoresFundo = def.emissores.filter { !it.frente && it.plano == Plano.FUNDO }.toTypedArray()
+    val emissoresMeio = def.emissores.filter { !it.frente && it.plano == Plano.MEIO }.toTypedArray()
+    val emissoresFrente = def.emissores.filter { it.frente }.toTypedArray()
+    /** Faixa x visível (min, max) do plano em desenho; reescrita a cada chamada de vis() (uso imediato, na thread de desenho). */
+    val vis = FloatArray(2)
+}
+
+private const val PRE_CAP = 8
+private val preDefs = arrayOfNulls<CenarioDef>(PRE_CAP)
+private val preDados = arrayOfNulls<PreDef>(PRE_CAP)
+private var preProx = 0
+
+/** PreDef do [def] (comparado por identidade; os defs vêm de caches e vivem a sessão toda). Poucas entradas, rodízio. */
+@Synchronized
+private fun preDef(def: CenarioDef): PreDef {
+    for (i in 0 until PRE_CAP) if (preDefs[i] === def) return preDados[i]!!
+    val n = PreDef(def)
+    preDefs[preProx] = def; preDados[preProx] = n
+    preProx = (preProx + 1) % PRE_CAP
+    return n
+}
+
 /** Brilho aditivo da luz (+ a chama animada para CHAMA). */
-private fun DrawScope.luz(l: LuzCenario, idx: Int, t: Float, ciclo: Float, luzK: Float, reduzido: Boolean) {
+private fun DrawScope.luz(l: LuzCenario, idx: Int, t: Float, ciclo: Float, luzK: Float, reduzido: Boolean, vivo: VCtx) {
     val h = hash(idx, 7) + hash((l.x * 10f).toInt(), 3)
     val f = if (reduzido) 0.85f else when (l.tipo) {
         TipoLuz.CHAMA, TipoLuz.CHAMA_COR -> 0.78f + 0.14f * sen(voltas(6.5f, ciclo) * t / ciclo + h) + 0.08f * sen(voltas(11f, ciclo) * t / ciclo + h * 2.3f)
@@ -179,18 +219,12 @@ private fun DrawScope.luz(l: LuzCenario, idx: Int, t: Float, ciclo: Float, luzK:
         TipoLuz.SOL -> 0.93f + 0.07f * sen(voltas(0.15f, ciclo) * t / ciclo + h)
     }
     val a = (l.forca * luzK * f).coerceIn(0f, 1f)
-    val c = Offset(l.x, l.y)
-    drawCircle(
-        brush = Brush.radialGradient(
-            0f to l.cor.a(a), 0.35f to l.cor.a(a * 0.42f), 1f to Color.Transparent,
-            center = c, radius = l.raio,
-        ),
-        radius = l.raio, center = c, blendMode = BlendMode.Plus,
-    )
+    // brilho aditivo com gradiente unitário em cache por cor (alfa no drawCircle): sem Brush novo por luz por quadro
+    discoRadial(LUZ_GRAD, l.x, l.y, l.raio, l.cor, a, BlendMode.Plus)
     if (l.tipo == TipoLuz.CHAMA) {
-        chamaViva(VCtx(t, ciclo, luzK, reduzido), l.x, l.y + 1.5f, 6.5f + l.raio * 0.05f, 4.4f, h * 7f, 0.9f)
+        chamaViva(vivo, l.x, l.y + 1.5f, 6.5f + l.raio * 0.05f, 4.4f, h * 7f, 0.9f)
     } else if (l.tipo == TipoLuz.CHAMA_COR) {
-        chamaViva(VCtx(t, ciclo, luzK, reduzido), l.x, l.y + 1.5f, 6.5f + l.raio * 0.05f, 4.4f, h * 7f, 0.9f, cor = l.cor, miolo = Color.White)
+        chamaViva(vivo, l.x, l.y + 1.5f, 6.5f + l.raio * 0.05f, 4.4f, h * 7f, 0.9f, cor = l.cor, miolo = Color.White)
     }
 }
 

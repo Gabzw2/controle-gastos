@@ -13,6 +13,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import br.casal.gastos.core.cenario.Ambiente
 import br.casal.gastos.core.cenario.Estacao
 import br.casal.gastos.core.cenario.PeriodoDia
@@ -48,15 +51,19 @@ fun MascotBackgroundView(
     var revFade by remember { mutableIntStateOf(0) }
     // troca de estação: fade de ~0,6 s (na hora com movimento reduzido); a primeira vez entra direto
     cena.fade.alvo(estacao, imediato = reduzirMovimento || camadas == null)
-    LaunchedEffect(reduzirMovimento) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(reduzirMovimento, lifecycle) {
         if (reduzirMovimento) return@LaunchedEffect
-        var ant = 0L
-        while (true) {
-            withFrameNanos { ns ->
-                // relógio global (mesmo valor para fundo e frente no mesmo quadro)
-                t = ((ns / 1_000_000_000.0) % CENARIO_CICLO_S).toFloat()
-                if (ant != 0L && cena.fade.atualizar((ns - ant) / 1e9f)) revFade++
-                ant = ns
+        // só anima com o app visível (STARTED): em segundo plano o laço de quadros fica suspenso, sem gastar bateria/CPU
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var ant = 0L
+            while (true) {
+                withFrameNanos { ns ->
+                    // relógio global (mesmo valor para fundo e frente no mesmo quadro)
+                    t = ((ns / 1_000_000_000.0) % CENARIO_CICLO_S).toFloat()
+                    if (ant != 0L && cena.fade.atualizar((ns - ant) / 1e9f)) revFade++
+                    ant = ns
+                }
             }
         }
     }

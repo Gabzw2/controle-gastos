@@ -39,6 +39,31 @@ import kotlin.math.sqrt
 
 private const val DOIS_PI = (2 * PI).toFloat()
 
+// malha da bandeira (13 pontos: x/y de cima e de baixo)
+private val BAND_TX = FloatArray(13)
+private val BAND_TY = FloatArray(13)
+private val BAND_BX = FloatArray(13)
+private val BAND_BY = FloatArray(13)
+private val BAND_SHADE = FloatArray(13)
+
+// tabelas constantes dos ganchos (antes recriadas a cada quadro)
+private val ANEIS_CX = floatArrayOf(210f, 512f, 814f)
+private val NUVENS_LONGE = arrayOf(Triple(70f, 0.6f, 2.2f), Triple(170f, 0.85f, 3.4f), Triple(250f, 1.1f, 5f))
+private val NUVENS_FUNDO = arrayOf(Triple(50f, 0.9f, 7f), Triple(150f, 1.2f, 10f), Triple(230f, 1.5f, 14f))
+private val CRISTAIS = arrayOf(Offset(190f, 346f), Offset(212f, 358f), Offset(820f, 350f), Offset(796f, 358f), Offset(668f, 315f))
+private val LAREIRA_DX = floatArrayOf(-30f, 0f, 30f)
+private val CASA_CENTROS = floatArrayOf(60f, 250f, 540f, 735f)
+private val NUVEM_PUFFS = arrayOf(
+    Triple(-0.30f, 0.05f, 0.20f), Triple(-0.10f, -0.08f, 0.27f), Triple(0.12f, -0.04f, 0.24f), Triple(0.32f, 0.04f, 0.18f), Triple(0.0f, 0.06f, 0.32f),
+)
+
+// Paths reaproveitados (o desenho roda numa thread só e o canvas copia o Path ao gravar): sem Path novo por quadro.
+// Dois, para os desenhos que precisam de dois ao mesmo tempo (ex.: contorno e faixa da bandeira).
+private val PATH_A = Path()
+private val PATH_B = Path()
+internal fun caminhoA(): Path = PATH_A.also { it.reset() }
+internal fun caminhoB(): Path = PATH_B.also { it.reset() }
+
 internal class VCtx(val t: Float, val ciclo: Float, val luzK: Float, val reduzido: Boolean, val tinta: Color = Color.White) {
     /** Escurece/esfria uma cor de arte pelo período do dia (para o que é desenhado em SrcOver, como o resto do cenário). */
     fun tingir(c: Color): Color = Color(c.red * tinta.red, c.green * tinta.green, c.blue * tinta.blue, c.alpha)
@@ -99,15 +124,11 @@ private fun mixC(a: Color, b: Color, k: Float): Color = Color(
 /** Bolha de luz/fumaça macia (gradiente radial). */
 internal fun DrawScope.puff(x: Float, y: Float, r: Float, c: Color, alfa: Float, plus: Boolean = false, sy: Float = 1f) {
     if (alfa < 0.01f || r < 0.3f) return
-    val br = Brush.radialGradient(0f to c.a(alfa), 0.55f to c.a(alfa * 0.5f), 1f to c.a(0f), center = Offset(x, y), radius = r)
-    if (sy == 1f) {
-        drawCircle(br, r, Offset(x, y), blendMode = if (plus) BlendMode.Plus else BlendMode.SrcOver)
-    } else {
-        withTransform({ translate(0f, y * (1f - sy)); scale(1f, sy, Offset(0f, 0f)) }) {
-            drawCircle(br, r, Offset(x, y), blendMode = if (plus) BlendMode.Plus else BlendMode.SrcOver)
-        }
-    }
+    // gradiente unitário em cache por cor (ver GradienteUnitario): sem Brush novo por bolha, por quadro
+    discoRadial(PUFF_GRAD, x, y, r, c, alfa, if (plus) BlendMode.Plus else BlendMode.SrcOver, sy)
 }
+
+private val PUFF_GRAD = GradienteUnitario(0.55f, 0.5f)
 
 /**
  * Chama viva: 3 línguas sobrepostas (laranja, amarela, núcleo claro) que tremem de forma orgânica, mais brilho aditivo.
@@ -124,7 +145,7 @@ internal fun DrawScope.chamaViva(c: VCtx, x: Float, y: Float, h: Float, w: Float
     val nuc = if (cor == null) Color(0xFFFFF4C0) else mixC(miolo ?: Color.White, Color.White, 0.7f)
     puff(x, y - hh * 0.45f, max(h, w) * 1.9f, cor ?: Color(0xFFFF8A30), 0.30f * k * min(1.3f, c.luzK), plus = true)
     fun lingua(ww: Float, alt: Float, sw: Float, c0: Color, c1: Color, c2: Color) {
-        val p = Path()
+        val p = caminhoA()
         p.moveTo(x - ww * 0.5f, y)
         p.cubicTo(x - ww * 0.62f, y - alt * 0.35f, x + sw * 0.5f - ww * 0.25f, y - alt * 0.72f, x + sw, y - alt)
         p.cubicTo(x + sw * 0.5f + ww * 0.3f, y - alt * 0.66f, x + ww * 0.62f, y - alt * 0.32f, x + ww * 0.5f, y)
@@ -264,7 +285,7 @@ private fun DrawScope.trabalhoFundo(c: VCtx, v: FloatArray) {
         val x0 = k * 192f
         if (!vx(v, x0 + 150f, 130f)) continue
         val br = 0.7f + 0.35f * c.org(7f + k, 0.4f)
-        val beam = Path().apply {
+        val beam = caminhoA().apply {
             moveTo(x0 + 130f, 70f); lineTo(x0 + 174f, 70f); lineTo(x0 + 250f, 330f); lineTo(x0 + 60f, 330f); close()
         }
         drawPath(
@@ -289,7 +310,8 @@ private fun DrawScope.trabalhoFundo(c: VCtx, v: FloatArray) {
 
 private fun DrawScope.trabalhoMeio(c: VCtx, v: FloatArray) {
     // anéis rúnicos do piso: cometas de luz
-    for ((i, cx) in floatArrayOf(210f, 512f, 814f).withIndex()) {
+    for (i in ANEIS_CX.indices) {
+        val cx = ANEIS_CX[i]
         if (vx(v, cx, 80f)) aneloCometa(c, cx, 393f, 62f, 13f, Color(0xFF8FF0FF), i * 0.31f)
     }
     // esfera armilar: dois anéis que giram (largura da elipse = cos do ângulo) + núcleo pulsando
@@ -331,7 +353,7 @@ private fun DrawScope.lazerLonge(c: VCtx, v: FloatArray) {
             val len = 220f + 120f * h01(i, 51)
             val wd = 0.06f + 0.05f * h01(i, 52)
             val k = 0.5f + 0.5f * c.osc(0.35f, h01(i, 53))
-            val p = Path().apply {
+            val p = caminhoA().apply {
                 moveTo(sx, sy)
                 lineTo(sx + cos(ang - wd) * len, sy + sin(ang - wd) * len)
                 lineTo(sx + cos(ang + wd) * len, sy + sin(ang + wd) * len)
@@ -345,8 +367,8 @@ private fun DrawScope.lazerLonge(c: VCtx, v: FloatArray) {
         }
     }
     // nuvens distantes (lentas) e pássaros
-    for ((f, fx) in listOf(Triple(70f, 0.6f, 2.2f), Triple(170f, 0.85f, 3.4f), Triple(250f, 1.1f, 5f)).withIndex()) {
-        val (yBase, esc, vel) = fx
+    for (f in NUVENS_LONGE.indices) {
+        val (yBase, esc, vel) = NUVENS_LONGE[f]
         for (i in 0 until 4) {
             val span = 760f
             val u = c.lin(vel, span, h01(i, 60 + f) + i.toFloat() / 4)
@@ -359,8 +381,8 @@ private fun DrawScope.lazerLonge(c: VCtx, v: FloatArray) {
 
 private fun DrawScope.lazerFundo(c: VCtx, v: FloatArray) {
     // bancos de nuvem do plano médio, mais rápidos que os de longe, e pássaros
-    for ((f, fx) in listOf(Triple(50f, 0.9f, 7f), Triple(150f, 1.2f, 10f), Triple(230f, 1.5f, 14f)).withIndex()) {
-        val (yBase, esc, vel) = fx
+    for (f in NUVENS_FUNDO.indices) {
+        val (yBase, esc, vel) = NUVENS_FUNDO[f]
         for (i in 0 until 4) {
             val span = 1100f
             val u = c.lin(vel, span, h01(i, 160 + f) + i.toFloat() / 4)
@@ -387,9 +409,7 @@ private fun DrawScope.nuvem(x: Float, y: Float, larg: Float, c: VCtx, alfa: Floa
     val top = c.tingir(Color(0xFFFFD6B8))
     val base = c.tingir(Color(0xFFD27090))
     val a = alfa * (0.55f + 0.45f * sol)
-    val puffs = listOf(
-        Triple(-0.30f, 0.05f, 0.20f), Triple(-0.10f, -0.08f, 0.27f), Triple(0.12f, -0.04f, 0.24f), Triple(0.32f, 0.04f, 0.18f), Triple(0.0f, 0.06f, 0.32f),
-    )
+    val puffs = NUVEM_PUFFS
     for ((dx, dy, r) in puffs) {
         puff(x + dx * larg, y + dy * larg * 0.5f, r * larg * 1.15f, base, a * 0.8f, sy = 0.5f)
     }
@@ -401,7 +421,7 @@ private fun DrawScope.nuvem(x: Float, y: Float, larg: Float, c: VCtx, alfa: Floa
 private fun DrawScope.passaro(x: Float, y: Float, s: Float, dir: Float, ph: Float, cor: Color) {
     val flap = sin(DOIS_PI * ph)
     val tipY = -s * (1.6f * flap + 0.4f)
-    val p = Path().apply {
+    val p = caminhoA().apply {
         moveTo(x - dir * s * 4f, y + tipY)
         quadraticBezierTo(x - dir * s * 2f, y - s * 1.2f + tipY * 0.2f, x, y)
         quadraticBezierTo(x + dir * s * 2f, y - s * 1.2f + tipY * 0.2f, x + dir * s * 4f, y + tipY)
@@ -418,7 +438,8 @@ private fun DrawScope.lazerMeio(c: VCtx, v: FloatArray) {
     if (vx(v, 954f, 60f)) bandeira(c, 952f, 58f, -1f, 0.37f)
     if (vx(v, 512f, 60f)) bandeira(c, 514f, 292f, 1f, 0.71f)
     // brilho vivo dos cristais âmbar e do monolito
-    for ((i, p) in listOf(Offset(190f, 346f), Offset(212f, 358f), Offset(820f, 350f), Offset(796f, 358f), Offset(668f, 315f)).withIndex()) {
+    for (i in CRISTAIS.indices) {
+        val p = CRISTAIS[i]
         if (!vx(v, p.x, 30f)) continue
         val k = c.org(i * 3f + 1f, 0.9f)
         puff(p.x, p.y, 20f + 8f * k, Color(0xFFFFB040), (0.18f + 0.25f * k) * c.luzK, plus = true)
@@ -433,9 +454,8 @@ private fun DrawScope.bandeira(c: VCtx, px: Float, py: Float, fl: Float, fase: F
     val comp = 36f
     val altura = 30f
     val vento = 0.75f + 0.25f * c.org(fase * 9f + 4f, 0.4f)
-    val top = ArrayList<Offset>(cols + 1)
-    val bot = ArrayList<Offset>(cols + 1)
-    val shade = FloatArray(cols + 1)
+    val tx = BAND_TX; val ty = BAND_TY; val qx = BAND_BX; val qy = BAND_BY
+    val shade = BAND_SHADE
     for (i in 0..cols) {
         val s = i.toFloat() / cols
         val w = c.osc(0.55f, fase - s * 0.95f) * 4.5f * s * vento + c.osc(1.35f, fase * 2f - s * 1.7f) * 1.4f * s
@@ -443,33 +463,33 @@ private fun DrawScope.bandeira(c: VCtx, px: Float, py: Float, fl: Float, fase: F
         val x = px + fl * (s * comp * (1f - 0.04f * abs(w)))
         val yt = py + 2f * s + w
         val yb = py + altura - 5f * s + w * 1.05f
-        top.add(Offset(x, yt)); bot.add(Offset(x, yb))
+        tx[i] = x; ty[i] = yt; qx[i] = x; qy[i] = yb
         shade[i] = (dw * 9f).coerceIn(-1f, 1f)
     }
     // contorno: borda de cima, entalhe (rabo de andorinha) e borda de baixo
-    val rabo = Path()
-    rabo.moveTo(top[0].x, top[0].y)
-    for (i in 1..cols) rabo.lineTo(top[i].x, top[i].y)
-    val notch = Offset(top[cols].x - fl * comp * 0.22f, (top[cols].y + bot[cols].y) * 0.5f)
+    val rabo = caminhoA()
+    rabo.moveTo(tx[0], ty[0])
+    for (i in 1..cols) rabo.lineTo(tx[i], ty[i])
+    val notch = Offset(tx[cols] - fl * comp * 0.22f, (ty[cols] + qy[cols]) * 0.5f)
     rabo.lineTo(notch.x, notch.y)
-    rabo.lineTo(bot[cols].x, bot[cols].y)
-    for (i in cols - 1 downTo 0) rabo.lineTo(bot[i].x, bot[i].y)
+    rabo.lineTo(qx[cols], qy[cols])
+    for (i in cols - 1 downTo 0) rabo.lineTo(qx[i], qy[i])
     rabo.close()
     val corBase = c.tingir(Color(0xFFA81E34))
     drawPath(rabo, corBase)
     // sombreado por faixa (luz passando pelas dobras)
     for (i in 0 until cols) {
         val sh = shade[i]
-        val p = Path().apply {
-            moveTo(top[i].x, top[i].y); lineTo(top[i + 1].x, top[i + 1].y); lineTo(bot[i + 1].x, bot[i + 1].y); lineTo(bot[i].x, bot[i].y); close()
+        val p = caminhoB().apply {
+            moveTo(tx[i], ty[i]); lineTo(tx[i + 1], ty[i + 1]); lineTo(qx[i + 1], qy[i + 1]); lineTo(qx[i], qy[i]); close()
         }
         if (sh > 0f) drawPath(p, c.tingir(Color(0xFFFF8A60)).a(0.40f * sh * c.luzK.coerceAtMost(1.2f))) else drawPath(p, Color(0xFF30060E).a(-0.5f * sh))
     }
     // faixa dourada e losango
     val mid = cols / 3
-    drawLine(c.tingir(Color(0xFFE0B050)), Offset((top[1].x + bot[1].x) / 2f, (top[1].y + bot[1].y) / 2f - 1f), Offset((top[cols - 2].x + bot[cols - 2].x) / 2f, (top[cols - 2].y + bot[cols - 2].y) / 2f - 1f), strokeWidth = 1.1f)
-    val d = Offset((top[mid].x + bot[mid].x) / 2f, (top[mid].y + bot[mid].y) / 2f)
-    val dm = Path().apply { moveTo(d.x, d.y - 5f); lineTo(d.x + 3.5f, d.y); lineTo(d.x, d.y + 5f); lineTo(d.x - 3.5f, d.y); close() }
+    drawLine(c.tingir(Color(0xFFE0B050)), Offset((tx[1] + qx[1]) / 2f, (ty[1] + qy[1]) / 2f - 1f), Offset((tx[cols - 2] + qx[cols - 2]) / 2f, (ty[cols - 2] + qy[cols - 2]) / 2f - 1f), strokeWidth = 1.1f)
+    val d = Offset((tx[mid] + qx[mid]) / 2f, (ty[mid] + qy[mid]) / 2f)
+    val dm = caminhoB().apply { moveTo(d.x, d.y - 5f); lineTo(d.x + 3.5f, d.y); lineTo(d.x, d.y + 5f); lineTo(d.x - 3.5f, d.y); close() }
     drawPath(dm, c.tingir(Color(0xFFF0C860)))
     puff(d.x, d.y, 16f, Color(0xFFFF6A30), 0.18f * c.luzK, plus = true)
 }
@@ -478,8 +498,9 @@ private fun DrawScope.bandeira(c: VCtx, px: Float, py: Float, fl: Float, fase: F
 
 private fun DrawScope.casaFundo(c: VCtx, v: FloatArray) {
     // reflexos nos cristais da parede: brilhos que acendem em momentos diferentes
-    val centros = floatArrayOf(60f, 250f, 540f, 735f)
-    for ((j, cx) in centros.withIndex()) {
+    val centros = CASA_CENTROS
+    for (j in centros.indices) {
+        val cx = centros[j]
         if (!vx(v, cx, 90f)) continue
         for (i in 0 until 5) {
             val u = c.cic(4.5f + 3.5f * h01(i + j * 7, 81), h01(i + j * 7, 82))
@@ -498,7 +519,7 @@ private fun DrawScope.casaFundo(c: VCtx, v: FloatArray) {
 /** Estrela de 4 pontas (brilho de cristal). */
 private fun DrawScope.sparkle(x: Float, y: Float, r: Float, cor: Color) {
     val k = r * 0.16f
-    val p = Path().apply {
+    val p = caminhoA().apply {
         moveTo(x, y - r); lineTo(x + k, y - k); lineTo(x + r, y); lineTo(x + k, y + k); lineTo(x, y + r); lineTo(x - k, y + k); lineTo(x - r, y); lineTo(x - k, y - k); close()
     }
     drawPath(p, cor, blendMode = BlendMode.Plus)
@@ -575,15 +596,15 @@ private fun DrawScope.comerMeio(c: VCtx, v: FloatArray) {
             }
         }
         puff(cx, cy, 70f, Color(0xFF90E060), (0.14f + 0.16f * c.org(8f, 1.5f)) * c.luzK, plus = true, sy = 0.5f)
-        for ((i, dx) in floatArrayOf(-30f, 0f, 30f).withIndex()) chamaViva(c, cx + dx, 372f, 12f, 11f, 6.2f + i * 1.5f, 0.8f)
+        for (i in LAREIRA_DX.indices) chamaViva(c, cx + LAREIRA_DX[i], 372f, 12f, 11f, 6.2f + i * 1.5f, 0.8f)
     }
     // reflexo da luz da lareira varrendo o tampo da mesa
     if (vx(v, 380f, 400f)) {
         val u = c.cic(7f, 0.2f)
         val xs = 100f + 680f * u
-        val mesa = Path().apply { moveTo(120f, 324f); lineTo(760f, 324f); lineTo(760f, 340f); lineTo(120f, 340f); close() }
+        val mesa = caminhoA().apply { moveTo(120f, 324f); lineTo(760f, 324f); lineTo(760f, 340f); lineTo(120f, 340f); close() }
         clipPath(mesa) {
-            val g = Path().apply { moveTo(xs, 322f); lineTo(xs + 30f, 322f); lineTo(xs + 14f, 342f); lineTo(xs - 16f, 342f); close() }
+            val g = caminhoB().apply { moveTo(xs, 322f); lineTo(xs + 30f, 322f); lineTo(xs + 14f, 342f); lineTo(xs - 16f, 342f); close() }
             drawPath(g, Brush.horizontalGradient(0f to Color(0xFFFFE0A0).a(0f), 0.5f to Color(0xFFFFE0A0).a(0.25f * c.luzK), 1f to Color(0xFFFFE0A0).a(0f), startX = xs - 16f, endX = xs + 30f), blendMode = BlendMode.Plus)
         }
     }

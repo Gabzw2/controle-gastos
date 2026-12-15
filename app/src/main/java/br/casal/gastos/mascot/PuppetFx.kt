@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import br.casal.gastos.cenario.GradienteUnitario
+import br.casal.gastos.cenario.discoRadial
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -49,7 +51,7 @@ class PuppetFxCtx(val rig: PuppetRig, val accent: Color) {
     private val tmp = FloatArray(2)
 
     internal val meta get() = rig.meta
-    private val eye: Pair<Float, Float> get() = rig.eyeCenter() ?: (meta.centroX + 0.12f * meta.caixa.width to meta.caixa.y0 + 0.25f * meta.altura)
+    private val eye: Pair<Float, Float> = rig.eyeCenter() ?: (meta.centroX + 0.12f * meta.caixa.width to meta.caixa.y0 + 0.25f * meta.altura)
 
     val u: Float get() = g.scale
     val h: Float get() = meta.altura.toFloat()
@@ -136,10 +138,8 @@ internal object PuppetFx {
 
     private fun DrawScope.glow(center: Offset, r: Float, color: Color, a: Float) {
         if (a <= 0.01f || r < 0.5f) return
-        drawCircle(
-            Brush.radialGradient(listOf(color.copy(alpha = a), color.copy(alpha = a * 0.35f), Color.Transparent), center, r),
-            radius = r, center = center, blendMode = BlendMode.Plus,
-        )
+        // brilho aditivo: 3 paradas (a, a*0,35, transparente) como gradiente unitário em cache (sem Brush novo por quadro)
+        discoRadial(GLOW_GRAD, center.x, center.y, r, color, a, BlendMode.Plus)
     }
 
     private fun DrawScope.star(c: PuppetFxCtx, center: Offset, r: Float, rot: Float, color: Color, edge: Color, a: Float) {
@@ -481,7 +481,7 @@ internal object PuppetFx {
             drawCircle(INK.copy(alpha = 0.55f), rr + 0.006f * c.h * c.u, p)
             drawCircle(Color.White.copy(alpha = 0.93f), rr, p)
         }
-        val offs = arrayOf(floatArrayOf(-0.55f, 0.1f, 0.62f), floatArrayOf(-0.1f, -0.30f, 0.72f), floatArrayOf(0.42f, -0.18f, 0.66f), floatArrayOf(0.55f, 0.22f, 0.5f), floatArrayOf(0f, 0.22f, 0.7f))
+        val offs = NUVEM_OFFS
         for (pass in 0 until 2) for (o in offs) {
             val p = Offset(center.x + o[0] * r, center.y + o[1] * r)
             val rr = o[2] * r + if (pass == 0) 0.007f * c.h * c.u else 0f
@@ -643,6 +643,11 @@ internal object PuppetFx {
 }
 
 /** Cor temática derivada da cor dos olhos: viva e clara o bastante para brilhar com BlendMode.Plus. */
+private val GLOW_GRAD = GradienteUnitario(0.5f, 0.35f, fimPreto = true)
+
+/** Bolas da nuvem de pensamento (dx, dy, raio relativos): constante, fora do laço de desenho. */
+private val NUVEM_OFFS = arrayOf(floatArrayOf(-0.55f, 0.1f, 0.62f), floatArrayOf(-0.1f, -0.30f, 0.72f), floatArrayOf(0.42f, -0.18f, 0.66f), floatArrayOf(0.55f, 0.22f, 0.5f), floatArrayOf(0f, 0.22f, 0.7f))
+
 fun puppetAccent(eye: Color): Color {
     val mx = max(eye.red, max(eye.green, eye.blue)).coerceAtLeast(0.01f)
     val k = 1f / mx

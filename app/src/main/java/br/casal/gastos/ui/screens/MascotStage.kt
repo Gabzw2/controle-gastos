@@ -28,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -199,13 +201,17 @@ fun MascotStage(
     val idsPendentes = remember(pendentes) { pendentes.map { it.id } }
     LaunchedEffect(idsPendentes) { diretor.recomecarFalas() }
     LaunchedEffect(monthKey) { diretor.recomecarFalas() }
-    LaunchedEffect(reduzido) {
-        var ultimo = 0L
-        while (true) {
-            val ns = withFrameNanos { it }
-            val dt = if (ultimo == 0L) 0f else ((ns - ultimo) / 1_000_000_000f).coerceIn(0f, 0.1f)
-            ultimo = ns
-            diretor.quadro(dt, reduzido, falasAtuais.value, autoAvancar.value)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(reduzido, lifecycle) {
+        // o diretor só roda com o app visível (STARTED); ao voltar, o primeiro quadro não soma o tempo parado
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var ultimo = 0L
+            while (true) {
+                val ns = withFrameNanos { it }
+                val dt = if (ultimo == 0L) 0f else ((ns - ultimo) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                ultimo = ns
+                diretor.quadro(dt, reduzido, falasAtuais.value, autoAvancar.value)
+            }
         }
     }
 

@@ -1,6 +1,11 @@
 package br.casal.gastos.ui.screens
 
+import android.app.ActivityManager
+import android.content.ComponentCallbacks2
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.produceState
@@ -52,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -464,22 +470,66 @@ private fun AuraSwatch(cor: AuraCor, selected: Boolean, enabled: Boolean, onClic
     }
 }
 
-/** Miniatura da skin: o PNG do puppet (mascotes/sprites/<especie>/<skin>.png), decodificado pela metade em segundo plano. */
+/** Lado da miniatura da skin no seletor, em dp. */
+private const val MINIATURA_DP = 64
+
+/**
+ * Cache LRU (por bytes) das miniaturas do seletor: rolar a lista não decodifica o PNG de novo. Pequeno (≈ 1/64 do
+ * `memoryClass`, entre 2 e 6 MB) e esvaziado em onTrimMemory (app em segundo plano) / onLowMemory.
+ */
+private object MiniaturasSkin {
+    private var lru: LruCache<String, ImageBitmap>? = null
+
+    @Synchronized
+    fun cache(app: Context): LruCache<String, ImageBitmap> {
+        lru?.let { return it }
+        val am = app.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val bytes = ((am?.memoryClass ?: 64) * 1024L * 1024L / 64L).coerceIn(2L * 1024 * 1024, 6L * 1024 * 1024).toInt()
+        val c = object : LruCache<String, ImageBitmap>(bytes) {
+            override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
+        }
+        app.registerComponentCallbacks(object : ComponentCallbacks2 {
+            override fun onTrimMemory(level: Int) {
+                if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) c.evictAll()
+            }
+            override fun onLowMemory() = c.evictAll()
+            override fun onConfigurationChanged(newConfig: Configuration) {}
+        })
+        lru = c
+        return c
+    }
+
+    /** Decodifica [caminho] já reduzido (potência de 2) para ficar com pelo menos [alvoPx] de lado; fora da thread principal. */
+    fun carregar(app: Context, caminho: String, alvoPx: Int): ImageBitmap? {
+        val c = cache(app)
+        val chave = "$caminho@$alvoPx"
+        c.get(chave)?.let { return it }
+        val limites = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        app.assets.open(caminho).use { BitmapFactory.decodeStream(it, null, limites) }
+        var amostra = 1
+        val lado = minOf(limites.outWidth, limites.outHeight)
+        while (lado > 0 && lado / (amostra * 2) >= alvoPx) amostra *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = amostra }
+        val bmp = app.assets.open(caminho).use { BitmapFactory.decodeStream(it, null, opts) }?.asImageBitmap() ?: return null
+        c.put(chave, bmp)
+        return bmp
+    }
+}
+
+/** Miniatura da skin: o PNG do puppet (mascotes/sprites/<especie>/<skin>.png), decodificado já no tamanho da miniatura, em segundo plano, com cache. */
 @Composable
 private fun SkinThumb(skin: MascotSkin) {
     val context = LocalContext.current
-    val bmp by produceState<ImageBitmap?>(null, skin.sprites) {
+    val alvoPx = (MINIATURA_DP * LocalDensity.current.density).toInt().coerceAtLeast(1)
+    val bmp by produceState<ImageBitmap?>(null, skin.sprites, alvoPx) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val ps = PuppetPaths.speciesAndSkin(skin.sprites) ?: return@runCatching null
-                val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-                context.applicationContext.assets.open(PuppetPaths.body(ps.first, ps.second)).use {
-                    BitmapFactory.decodeStream(it, null, opts)?.asImageBitmap()
-                }
+                MiniaturasSkin.carregar(context.applicationContext, PuppetPaths.body(ps.first, ps.second), alvoPx)
             }.getOrNull()
         }
     }
-    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(MINIATURA_DP.dp), contentAlignment = Alignment.Center) {
         val b = bmp
         if (b != null) {
             Image(b, contentDescription = skin.nome, modifier = Modifier.fillMaxSize(), filterQuality = FilterQuality.None)
