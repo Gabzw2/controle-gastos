@@ -349,8 +349,6 @@ private fun MascotScene(
                 val frameNanos = withFrameNanos { it }
                 dt = if (last == 0L) 0f else (frameNanos - last) / 1_000_000_000f
                 last = frameNanos
-                // mesmo relógio do MascotBackgroundView, para a luz do dragão acompanhar a do cenário
-                draw.luzT = ((frameNanos / 1_000_000_000.0) % CENARIO_CICLO_S).toFloat()
             }
             var dirty = false
 
@@ -583,6 +581,8 @@ private fun MascotPuppetScene(
                 val frameNanos = withFrameNanos { it }
                 dt = if (last == 0L) 0f else (frameNanos - last) / 1_000_000_000f
                 last = frameNanos
+                // mesmo relógio do MascotBackgroundView, para a luz do dragão acompanhar a do cenário
+                draw.luzT = ((frameNanos / 1_000_000_000.0) % CENARIO_CICLO_S).toFloat()
             }
             var dirty = !reducedMotion
             val p = animator.update(dt)
