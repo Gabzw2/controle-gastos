@@ -76,7 +76,7 @@ class MascotClipPlayerExpressionTest {
             MascotEvent.BIG_EXPENSE to MascotClipNames.SURPRISED,
             MascotEvent.INCOME to MascotClipNames.CELEBRATE,
             MascotEvent.GOAL_REACHED to MascotClipNames.CELEBRATE,
-            MascotEvent.BUDGET_EXCEEDED to MascotClipNames.ANGRY,
+            MascotEvent.BUDGET_EXCEEDED to MascotClipNames.THINK, // sem bronca: pensa em vez de bravo
             MascotEvent.NAME_REVIEW to MascotClipNames.THINK,
         )
         for ((ev, clip) in cases) {
