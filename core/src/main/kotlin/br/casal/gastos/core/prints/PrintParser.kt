@@ -1,0 +1,248 @@
+package br.casal.gastos.core.prints
+
+import br.casal.gastos.core.CategoryGuesser
+import br.casal.gastos.core.TransactionType
+import br.casal.gastos.core.prints.PrintTexto.Linha
+import java.time.LocalDate
+
+/**
+ * Lê as linhas visuais de UM print e devolve os lançamentos candidatos.
+ *
+ * Os formatos de banco e loja foram inferidos (sem prints reais): o parser erra para o lado seguro. Na dúvida,
+ * confiança BAIXA (a tela pede "Confira"); saldo, limite, total, propaganda e afins são pulados e contados em
+ * [ResultadoPrint.ignoradas].
+ */
+object PrintParser {
+    /** No máximo isso de candidatos por imagem (print de rolagem enorme não trava a tela de revisão). */
+    const val MAX_CANDIDATOS = 60
+
+    const val AVISO_PARCELA = "Compra parcelada: se o total já foi lançado na compra, não importe"
+
+    fun parse(linhas: List<String>, hoje: LocalDate, nomesDoUsuario: List<String> = emptyList()): ResultadoPrint {
+        val ls = linhas.map { PrintTexto.preparar(it) }.filter { it.n.isNotBlank() }
+        if (ls.isEmpty()) return ResultadoPrint(TipoPrint.DESCONHECIDO, emptyList(), 0)
+        return when (val tipo = detectarTipo(ls, hoje)) {
+            TipoPrint.COMPROVANTE -> ParserComprovante.ler(ls, hoje, nomesDoUsuario)
+            TipoPrint.PEDIDO_DELIVERY, TipoPrint.PEDIDO_LOJA -> ParserPedido.ler(ls, tipo, hoje)
+            else -> lista(ls, tipo, hoje)
+        }
+    }
+
+    // ---------- tipo do print ----------
+
+    private val pixDirecao = Regex("""pix (enviado|recebido|realizado)""")
+    private val rotulosDePessoa = listOf(
+        "destino", "destinatario", "favorecido", "recebedor", "beneficiario", "pagador", "origem",
+        "id da transacao", "autenticacao",
+    )
+
+    internal fun detectarTipo(ls: List<Linha>, hoje: LocalDate): TipoPrint {
+        val t = ls.joinToString("\n") { it.f }
+        fun tem(vararg p: String) = p.any { t.contains(it) }
+        val linhaDePessoa = ls.any { val x = it.f.trimStart(); x.startsWith("de ") || x.startsWith("para ") }
+        // comprovante tem um valor (às vezes mais um, de tarifa); lista com "Ver comprovante" ou "Para Fulano" não é
+        val linhasComValor = ls.count { !ignoravel(it) && PrintTexto.valores(it).isNotEmpty() }
+        val umValor = linhasComValor <= 2
+        if (umValor && (tem("comprovante") || (pixDirecao.containsMatchIn(t) && (rotulosDePessoa.any { t.contains(it) } || linhaDePessoa)))) {
+            return TipoPrint.COMPROVANTE
+        }
+        if (tem("taxa de entrega", "entregador") || (tem("pedido") && tem("itens"))) return TipoPrint.PEDIDO_DELIVERY
+        if (tem("pedido", "compra") && tem("frete", "vendido por", "total do pedido", "unidade")) return TipoPrint.PEDIDO_LOJA
+        if (tem("fatura") && tem("vencimento", "fechamento", "limite")) return TipoPrint.FATURA_CARTAO
+        if (tem("extrato", "saldo do dia", "historico", "movimentacoes")) return TipoPrint.EXTRATO
+        val linhasDeData = ls.count { l ->
+            val d = PrintTexto.datas(l, hoje)
+            PrintTexto.dataNoComeco(l, d) != null
+        }
+        return if (linhasDeData >= 2) TipoPrint.EXTRATO else TipoPrint.DESCONHECIDO
+    }
+
+    // ---------- modo lista (extrato, fatura, desconhecido) ----------
+
+    private val ignorar = Regex(
+        """(?<![a-z])(saldo|limite|total|subtotal|pagamento minimo|vencimento|fechamento|pagamento recebido|""" +
+            """pagamento de fatura|pagamento da fatura|aplicacao|resgate|rdb|emprestimo|oferta|ate r\$|""" +
+            """frete|desconto|taxa de entrega)""",
+    )
+
+    private val operacoesGenericas = setOf(
+        "pix", "pix enviado", "pix recebido", "pix realizado", "pix agendado",
+        "transferencia", "transferencia enviada", "transferencia recebida", "transferencia realizada",
+        "ted", "ted enviada", "ted recebida", "doc", "compra", "compra no debito", "compra no credito",
+        "compra debito", "compra credito", "compra aprovada", "pagamento", "pagamento efetuado", "pagamento de boleto",
+        "pagamento realizado", "boleto", "boleto pago", "debito", "credito", "deposito", "deposito recebido",
+        "saque", "estorno", "lancamento",
+    )
+
+    private val palavrasDeGanho = listOf(
+        "recebid", "deposito", "salario", "rendimento", "estorno", "reembolso", "credito em conta", "cashback",
+    )
+    private val palavrasDeGasto = listOf("enviad", "compra", "pagamento", "debito", "saque", "tarifa", "boleto")
+    private val estornoRegex = Regex("""(?<![a-z])(estornad[oa]|estorno)(\s+de)?(?![a-z])""")
+
+    internal fun ignoravel(l: Linha) = ignorar.containsMatchIn(l.f)
+
+    internal fun generica(desc: String): Boolean {
+        val n = PrintTexto.normalizarDescricao(desc)
+        return n.isEmpty() || n in operacoesGenericas
+    }
+
+    private fun tipoPorPalavra(f: String): TransactionType? = when {
+        palavrasDeGanho.any { f.contains(it) } -> TransactionType.INCOME
+        palavrasDeGasto.any { f.contains(it) } -> TransactionType.EXPENSE
+        else -> null
+    }
+
+    private enum class Origem { PROPRIA, ADIANTE, NENHUMA }
+
+    private fun lista(ls: List<Linha>, tipo: TipoPrint, hoje: LocalDate): ResultadoPrint {
+        val fatura = tipo == TipoPrint.FATURA_CARTAO
+        val algumNegativo = ls.any { l -> !ignoravel(l) && PrintTexto.valores(l).any { it.sinal == '-' } }
+        val candidatos = mutableListOf<Candidato>()
+        val soltas = mutableListOf<Linha>()
+        var dataAtual: LocalDate? = null
+        var ignoradas = 0
+        var i = 0
+        while (i < ls.size) {
+            val l = ls[i]
+            i++
+            if (ignoravel(l)) {
+                ignoradas++
+                soltas.clear()
+                continue
+            }
+            val datas = PrintTexto.datas(l, hoje)
+            val hora = PrintTexto.hora(l)
+            val comeco = PrintTexto.dataNoComeco(l, datas)
+            val valores = PrintTexto.valores(l)
+            if (valores.isEmpty()) {
+                if (PrintTexto.soData(l, datas, hora)) {
+                    dataAtual = datas.first().data
+                    soltas.clear()
+                } else {
+                    if (comeco != null) dataAtual = comeco.data
+                    soltas += l
+                }
+                continue
+            }
+            if (candidatos.size >= MAX_CANDIDATOS) break
+
+            // a coluna de valor fica à direita: com dois valores ("de R$ 99,90 por R$ 79,90"), vale o último
+            val v = valores.last()
+            if (comeco != null) dataAtual = comeco.data
+            val data = comeco?.data ?: datas.firstOrNull()?.data ?: dataAtual
+            val parcela = PrintTexto.parcela(l, comeco)
+            val remover = valores.map { it.range } + datas.map { it.range } +
+                listOfNotNull(hora?.range, parcela?.range)
+            var propria = PrintTexto.descricao(l, remover)
+
+            // tipo: sinal > palavra (da própria linha, depois das soltas mais recentes) > regra do print
+            val contexto = listOf(l.f) + soltas.asReversed().map { it.f }
+            val palavra = contexto.firstNotNullOfOrNull { tipoPorPalavra(it) }
+            var estorno = false
+            val tipoTx: TransactionType
+            var tipoConfiavel = true
+            var tipoChute = false
+            if (fatura) {
+                estorno = estornoRegex.containsMatchIn(l.f)
+                tipoTx = when {
+                    estorno -> TransactionType.INCOME
+                    // na fatura o valor negativo é crédito (estorno, ajuste), nunca compra
+                    v.sinal == '-' -> TransactionType.INCOME
+                    palavra == TransactionType.INCOME -> TransactionType.INCOME
+                    else -> TransactionType.EXPENSE
+                }
+                tipoConfiavel = estorno || v.sinal != null || palavra != null
+            } else {
+                tipoTx = when {
+                    v.sinal == '-' -> TransactionType.EXPENSE
+                    v.sinal == '+' -> TransactionType.INCOME
+                    palavra != null -> palavra
+                    algumNegativo -> { tipoConfiavel = false; TransactionType.INCOME }
+                    else -> { tipoConfiavel = false; tipoChute = true; TransactionType.EXPENSE }
+                }
+            }
+            if (estorno) propria = PrintTexto.limpar(propria.replace(Regex("""(?i)estornad[oa](\s+de)?|estorno(\s+de)?"""), " "))
+
+            // descrição: a própria linha; senão a última solta que não seja operação; senão 1 linha à frente
+            var origem = Origem.PROPRIA
+            var desc = semPrefixoDePessoa(propria).takeUnless { generica(it) }
+            if (desc == null) {
+                desc = soltas.asReversed()
+                    .map { semPrefixoDePessoa(PrintTexto.descricao(it, PrintTexto.datas(it, hoje).map { d -> d.range })) }
+                    .firstOrNull { !generica(it) && !ignoravelTexto(it) }
+            }
+            if (desc == null) {
+                val prox = ls.getOrNull(i)
+                if (prox != null && podeSerSubtitulo(prox, hoje)) {
+                    val t = semPrefixoDePessoa(PrintTexto.descricao(prox, emptyList()))
+                    if (!generica(t)) {
+                        desc = t
+                        origem = Origem.ADIANTE
+                        i++
+                    }
+                }
+            }
+            if (desc == null) {
+                origem = Origem.NENHUMA
+                desc = propria.ifBlank {
+                    soltas.lastOrNull()?.let { PrintTexto.descricao(it, emptyList()) }.orEmpty()
+                }.ifBlank { if (tipoTx == TransactionType.INCOME) "Entrada" else "Saída" }
+            }
+
+            val operacoes = (listOf(propria) + soltas.map { it.n }).joinToString(" ")
+            val categoria = when {
+                estorno -> "Reembolso"
+                else -> categoria(desc, operacoes, tipoTx)
+            }
+            val avisos = mutableListOf<String>()
+            if (parcela != null && (parcela.atual != null || fatura)) avisos += AVISO_PARCELA
+
+            val confianca = when {
+                tipo == TipoPrint.DESCONHECIDO -> Confianca.BAIXA
+                origem == Origem.NENHUMA || tipoChute -> Confianca.BAIXA
+                data != null && origem == Origem.PROPRIA && tipoConfiavel -> Confianca.ALTA
+                else -> Confianca.MEDIA
+            }
+            candidatos += Candidato(
+                valorCents = v.cents,
+                tipo = tipoTx,
+                descricao = desc,
+                data = data,
+                hora = hora?.hora,
+                parcelaAtual = parcela?.atual,
+                parcelaTotal = parcela?.total,
+                categoria = categoria,
+                banco = null,
+                confianca = confianca,
+                avisos = avisos,
+            )
+            soltas.clear()
+        }
+        return ResultadoPrint(tipo, candidatos, ignoradas)
+    }
+
+    private val prefixoDePessoa = Regex("""^(?i)(para|de|pix para|pix de|enviado para|recebido de)\s+(?=\p{L})""")
+    private val linkDeComprovante = Regex("""(?<![a-z])(ver comprovante|ver detalhes|comprovante)(?![a-z])""")
+
+    /** "Para Fulano" / "De Ciclano" (listas de Pix) => "Fulano" / "Ciclano". */
+    private fun semPrefixoDePessoa(s: String): String = s.replace(prefixoDePessoa, "")
+
+    private fun ignoravelTexto(s: String): Boolean = linkDeComprovante.containsMatchIn(PrintTexto.dobrar(s))
+
+    private fun podeSerSubtitulo(l: Linha, hoje: LocalDate): Boolean {
+        if (ignoravel(l) || PrintTexto.valores(l).isNotEmpty()) return false
+        val d = PrintTexto.datas(l, hoje)
+        return d.isEmpty() && !ignoravelTexto(l.n)
+    }
+
+    /** Categoria pela descrição; se cair no "Outros", tenta pelas linhas de operação ("Pix enviado" => Transferências). */
+    internal fun categoria(desc: String, operacoes: String, tipo: TransactionType): String {
+        val c = CategoryGuesser.guess(desc, tipo)
+        if (!eOutros(c)) return c
+        val c2 = CategoryGuesser.guess(operacoes, tipo)
+        return if (eOutros(c2)) c else c2
+    }
+
+    internal fun eOutros(c: String) = c == "Outros" || c == "Outros ganhos"
+}
