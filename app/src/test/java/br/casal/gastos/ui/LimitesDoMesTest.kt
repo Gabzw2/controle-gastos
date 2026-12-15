@@ -13,7 +13,7 @@ class LimitesDoMesTest {
     @Test fun mesesConsecutivosNaoSeSobrepoem() {
         val (iniJan, fimJan) = limitesDoMes(YearMonth.of(2026, 1), sp)
         val (iniFev, _) = limitesDoMes(YearMonth.of(2026, 2), sp)
-        assertEquals(iniFev - 1, fimJan)
+        assertEquals(iniFev, fimJan)
         assertTrue(iniJan < fimJan)
     }
 

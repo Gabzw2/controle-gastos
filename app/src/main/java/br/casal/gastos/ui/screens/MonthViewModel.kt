@@ -19,14 +19,13 @@ import java.time.ZoneId
 data class MesCarregado(val mes: YearMonth, val itens: List<TransactionEntity>)
 
 /**
- * Limites do mês para a consulta do DAO: início do mês e o ÚLTIMO instante do mês (início do mês seguinte - 1 ms).
- * O DAO está sendo ajustado para incluir o último milissegundo (limite superior inclusivo); por isso o segundo
- * valor é o último instante do mês, e não o início do mês seguinte (que contaria o lançamento da meia-noite duas vezes).
+ * Limites do mês para a consulta do DAO, que usa intervalo SEMIABERTO [início, fim): devolve o início do mês e o
+ * início do mês seguinte. Assim o último milissegundo do mês entra e a meia-noite do dia 1 seguinte não conta duas vezes.
  */
 fun limitesDoMes(mes: YearMonth, zona: ZoneId): Pair<Long, Long> {
     val inicio = mes.atDay(1).atStartOfDay(zona).toInstant().toEpochMilli()
     val proximo = mes.plusMonths(1).atDay(1).atStartOfDay(zona).toInstant().toEpochMilli()
-    return inicio to (proximo - 1)
+    return inicio to proximo
 }
 
 /** Mês selecionado + lançamentos confirmados desse mês. Usado por Resumo e Lançamentos. */
