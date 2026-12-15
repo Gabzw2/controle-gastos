@@ -39,6 +39,7 @@ import br.casal.gastos.sync.JoinResult
 import br.casal.gastos.sync.LeaveResult
 import br.casal.gastos.sync.SyncState
 import br.casal.gastos.ui.containerViewModel
+import br.casal.gastos.update.SecaoAtualizacao
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -269,6 +270,10 @@ fun SettingsScreen(onOpenMascot: () -> Unit = {}, onOpenRotina: () -> Unit = {})
 
         SectionCard("Bancos") {
             Text("Os gastos entram pelas notificações dos apps dos bancos e por lançamento manual, sem nenhum custo. Importar extratos OFX/CSV está nos próximos passos.")
+        }
+
+        SectionCard("Atualizações") {
+            SecaoAtualizacao()
         }
     }
 
