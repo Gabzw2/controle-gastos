@@ -97,6 +97,33 @@ class TransactionRepository(private val dao: TransactionDao) {
         if (alterou) notificar()
     }
 
+    /** Todos os não apagados (CONFIRMED e PENDING_REVIEW) em [fromMillis, toMillis). Para o dedup dos prints. */
+    suspend fun getAtivosEntre(fromMillis: Long, toMillis: Long): List<TransactionEntity> =
+        dao.getAtivosEntre(fromMillis, toMillis)
+
+    /** Gastos grandes do próprio usuário sem motivo (até 3, mais recentes primeiro). */
+    fun observeGastosSemMotivo(desdeMillis: Long, minCents: Long, pessoa: String): Flow<List<TransactionEntity>> =
+        dao.observeGastosSemMotivo(desdeMillis, minCents, pessoa)
+
+    /** Grava como CONFIRMED/syncPending=1 com insertIgnore (dedupKey repetido é pulado). Devolve quantos entraram. */
+    suspend fun addFromPrint(entities: List<TransactionEntity>): Int {
+        if (entities.isEmpty()) return 0
+        val agora = System.currentTimeMillis()
+        val entraram = escrita.withLock {
+            entities.count { e ->
+                val novo = e.copy(
+                    status = TxStatus.CONFIRMED,
+                    updatedAtMillis = agora,
+                    deleted = false,
+                    syncPending = true,
+                )
+                dao.insertIgnore(novo) != -1L
+            }
+        }
+        if (entraram > 0) notificar()
+        return entraram
+    }
+
     // --- usados pelo HouseholdSync (nunca disparam onChanged: evita eco) ---
 
     suspend fun getAllConfirmed(): List<TransactionEntity> = dao.getAllConfirmed()

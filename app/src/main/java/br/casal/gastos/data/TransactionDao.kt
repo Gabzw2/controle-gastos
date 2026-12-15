@@ -56,4 +56,20 @@ interface TransactionDao {
     /** Ao entrar/criar uma casa: sobe tudo que está confirmado, uma única vez. */
     @Query("UPDATE transactions SET syncPending = 1 WHERE status = 'CONFIRMED' AND deleted = 0")
     suspend fun markAllConfirmedPending()
+
+    /** Todos os não apagados (CONFIRMED e PENDING_REVIEW) em [fromMillis, toMillis). Para o dedup dos prints. */
+    @Query(
+        "SELECT * FROM transactions WHERE deleted = 0 " +
+            "AND occurredAtMillis >= :fromMillis AND occurredAtMillis < :toMillis ORDER BY occurredAtMillis DESC"
+    )
+    suspend fun getAtivosEntre(fromMillis: Long, toMillis: Long): List<TransactionEntity>
+
+    /** Gastos grandes do próprio usuário ainda sem motivo respondido (pergunta do treinador). */
+    @Query(
+        "SELECT t.* FROM transactions t LEFT JOIN tx_motivos m ON m.txId = t.id " +
+            "WHERE t.status='CONFIRMED' AND t.deleted=0 AND t.type='EXPENSE' AND t.person=:pessoa " +
+            "AND t.amountCents>=:minCents AND t.occurredAtMillis>=:desdeMillis AND m.txId IS NULL " +
+            "ORDER BY t.occurredAtMillis DESC LIMIT 3"
+    )
+    fun observeGastosSemMotivo(desdeMillis: Long, minCents: Long, pessoa: String): Flow<List<TransactionEntity>>
 }

@@ -7,11 +7,50 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import br.casal.gastos.data.treinador.CheckinDao
+import br.casal.gastos.data.treinador.CheckinEntity
+import br.casal.gastos.data.treinador.ConfigDao
+import br.casal.gastos.data.treinador.ConfigEntity
+import br.casal.gastos.data.treinador.ConquistaDao
+import br.casal.gastos.data.treinador.ConquistaEntity
+import br.casal.gastos.data.treinador.ContaFixaDao
+import br.casal.gastos.data.treinador.ContaFixaEntity
+import br.casal.gastos.data.treinador.DesejoDao
+import br.casal.gastos.data.treinador.DesejoEntity
+import br.casal.gastos.data.treinador.DividaDao
+import br.casal.gastos.data.treinador.DividaEntity
+import br.casal.gastos.data.treinador.LimiteDao
+import br.casal.gastos.data.treinador.LimiteEntity
+import br.casal.gastos.data.treinador.MetaDao
+import br.casal.gastos.data.treinador.MetaEntity
+import br.casal.gastos.data.treinador.MovimentoDao
+import br.casal.gastos.data.treinador.MovimentoEntity
+import br.casal.gastos.data.treinador.TxMotivoDao
+import br.casal.gastos.data.treinador.TxMotivoEntity
 
-@Database(entities = [TransactionEntity::class], version = 2, exportSchema = true)
+@Database(
+    entities = [
+        TransactionEntity::class,
+        DividaEntity::class, MetaEntity::class, MovimentoEntity::class, LimiteEntity::class,
+        ContaFixaEntity::class, DesejoEntity::class, ConfigEntity::class,
+        CheckinEntity::class, TxMotivoEntity::class, ConquistaEntity::class,
+    ],
+    version = 3,
+    exportSchema = true,
+)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
+    abstract fun dividaDao(): DividaDao
+    abstract fun metaDao(): MetaDao
+    abstract fun movimentoDao(): MovimentoDao
+    abstract fun limiteDao(): LimiteDao
+    abstract fun contaFixaDao(): ContaFixaDao
+    abstract fun desejoDao(): DesejoDao
+    abstract fun configDao(): ConfigDao
+    abstract fun checkinDao(): CheckinDao
+    abstract fun txMotivoDao(): TxMotivoDao
+    abstract fun conquistaDao(): ConquistaDao
 
     companion object {
         /**
@@ -30,9 +69,52 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v2 -> v3: tabelas do treinador. Só cria tabelas (nenhum ALTER em transactions). O SQL é o que o Room gera
+         * para as entidades de data/treinador (sem defaultValue; índice só em movimentos.alvoId): qualquer diferença
+         * derruba o app na abertura com "Migration didn't properly handle".
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `dividas` (`id` TEXT NOT NULL, `nome` TEXT NOT NULL, `saldoInicialCents` INTEGER NOT NULL, `saldoBaseCents` INTEGER NOT NULL, `saldoBaseEmMillis` INTEGER NOT NULL, `jurosCentesimosPctMes` INTEGER NOT NULL, `parcelaMinCents` INTEGER NOT NULL, `diaVencimento` INTEGER NOT NULL, `criadaEmMillis` INTEGER NOT NULL, `quitadaEmMillis` INTEGER, `updatedAtMillis` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, `syncPending` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `metas` (`id` TEXT NOT NULL, `nome` TEXT NOT NULL, `tipo` TEXT NOT NULL, `alvoCents` INTEGER NOT NULL, `aporteMensalCents` INTEGER NOT NULL, `prazoEpochDay` INTEGER, `criadaEmMillis` INTEGER NOT NULL, `concluidaEmMillis` INTEGER, `updatedAtMillis` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, `syncPending` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `movimentos` (`id` TEXT NOT NULL, `alvoTipo` TEXT NOT NULL, `alvoId` TEXT NOT NULL, `valorCents` INTEGER NOT NULL, `quandoMillis` INTEGER NOT NULL, `pessoa` TEXT NOT NULL, `txId` TEXT, `updatedAtMillis` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, `syncPending` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_movimentos_alvoId` ON `movimentos` (`alvoId`)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `limites` (`id` TEXT NOT NULL, `categoria` TEXT NOT NULL, `limiteCents` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, `syncPending` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `contas_fixas` (`id` TEXT NOT NULL, `nome` TEXT NOT NULL, `valorCents` INTEGER NOT NULL, `diaVencimento` INTEGER NOT NULL, `categoria` TEXT NOT NULL, `ativa` INTEGER NOT NULL, `pagaMes` TEXT, `updatedAtMillis` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, `syncPending` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `desejos` (`id` TEXT NOT NULL, `nome` TEXT NOT NULL, `valorCents` INTEGER NOT NULL, `criadoEmMillis` INTEGER NOT NULL, `lembrarEmMillis` INTEGER NOT NULL, `estado` TEXT NOT NULL, `decididoEmMillis` INTEGER, `pessoa` TEXT NOT NULL, `updatedAtMillis` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, `syncPending` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `config_casa` (`id` TEXT NOT NULL, `valor` TEXT NOT NULL, `updatedAtMillis` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, `syncPending` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `checkins` (`dia` INTEGER NOT NULL, `tipo` TEXT NOT NULL, `semGasto` INTEGER, `criadoEmMillis` INTEGER NOT NULL, PRIMARY KEY(`dia`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `tx_motivos` (`txId` TEXT NOT NULL, `motivo` TEXT NOT NULL, `respondidoEmMillis` INTEGER NOT NULL, PRIMARY KEY(`txId`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `conquistas` (`codigo` TEXT NOT NULL, `desbloqueadaEmMillis` INTEGER NOT NULL, `vista` INTEGER NOT NULL, PRIMARY KEY(`codigo`))"
+                )
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "gastos.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

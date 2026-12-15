@@ -5,6 +5,7 @@ service cloud.firestore {
     // Modelo de dados
     //   households/{casa}                 id longo (20 caracteres); members (máx. 2 uids), createdAt, joinInvite
     //   households/{casa}/transactions/{id}  lançamentos (exclusão = lápide deleted=true; nunca delete físico)
+    //   households/{casa}/treinador/{tipo}_{id}  dívidas, metas, movimentos, limites, contas, desejos, config
     //   invites/{convite}                 código curto (10 caracteres) -> householdId; expira em 24 h; uso único
 
     function signedIn() {
@@ -122,6 +123,17 @@ service cloud.firestore {
               || request.resource.data.updatedAtMillis >= resource.data.get('updatedAtMillis', 0));
 
         // sem delete físico: a exclusão é uma lápide (deleted=true), para não ressuscitar
+        allow delete: if false;
+      }
+
+      // treinador: dívidas, metas, movimentos, limites, contas fixas, desejos e config da casa ({tipo}_{id})
+      match /treinador/{docId} {
+        allow read: if isMemberOf(code);
+        allow create, update: if isMemberOf(code)
+          && request.resource.data.tipo in ['divida','meta','movimento','limite','conta','desejo','config']
+          && request.resource.data.updatedAtMillis is int && request.resource.data.deleted is bool
+          && request.resource.data.updatedAt == request.time && request.resource.data.keys().size() <= 24
+          && (resource == null || request.resource.data.updatedAtMillis >= resource.data.get('updatedAtMillis', 0));
         allow delete: if false;
       }
     }

@@ -22,6 +22,7 @@ class UserPrefs(context: Context) {
         set(value) {
             val e = prefs.edit()
                 .remove(KEY_SYNC_CURSOR)
+                .remove(KEY_SYNC_CURSOR_TREINADOR)
                 .remove(KEY_INVITE)
                 .remove(KEY_INVITE_EXPIRES)
             if (value == null) e.remove(KEY_HOUSEHOLD) else e.putString(KEY_HOUSEHOLD, value)
@@ -95,6 +96,60 @@ class UserPrefs(context: Context) {
             else prefs.edit().putString(KEY_MASCOT_ROTINA, value).apply()
         }
 
+    // ---------------------------------------------------------------- treinador (tudo local do aparelho)
+
+    /** Cursor da escuta de households/{casa}/treinador (zerado junto com [syncCursorMillis] ao trocar de casa). */
+    var syncCursorTreinadorMillis: Long
+        get() = prefs.getLong(KEY_SYNC_CURSOR_TREINADOR, 0L)
+        set(value) = prefs.edit().putLong(KEY_SYNC_CURSOR_TREINADOR, value).apply()
+
+    /** A partir de quanto um gasto é "grande" (pergunta do motivo). Padrão R$ 150,00. */
+    var gastoGrandeCents: Long
+        get() = prefs.getLong(KEY_GASTO_GRANDE, 15000L)
+        set(value) = prefs.edit().putLong(KEY_GASTO_GRANDE, value).apply()
+
+    var resumoDomingoAtivo: Boolean
+        get() = prefs.getBoolean(KEY_RESUMO_DOMINGO, true)
+        set(value) = prefs.edit().putBoolean(KEY_RESUMO_DOMINGO, value).apply()
+
+    /** Lembretes de conta fixa vencendo. */
+    var lembretesAtivos: Boolean
+        get() = prefs.getBoolean(KEY_LEMBRETES, true)
+        set(value) = prefs.edit().putBoolean(KEY_LEMBRETES, value).apply()
+
+    /** Notificação "Bom dia, hoje dá R$ X" (desligada por padrão: o padrão é a fala no app). */
+    var bomDiaAtivo: Boolean
+        get() = prefs.getBoolean(KEY_BOM_DIA, false)
+        set(value) = prefs.edit().putBoolean(KEY_BOM_DIA, value).apply()
+
+    /** epochDay do último resumo semanal enviado (0 = nunca). */
+    var ultimoResumoSemanalEpochDay: Long
+        get() = prefs.getLong(KEY_ULTIMO_RESUMO, 0L)
+        set(value) = prefs.edit().putLong(KEY_ULTIMO_RESUMO, value).apply()
+
+    /** epochDay da última fala/notificação "pode gastar" da manhã (0 = nunca). */
+    var ultimoPodeGastarDia: Long
+        get() = prefs.getLong(KEY_ULTIMO_PODE_GASTAR, 0L)
+        set(value) = prefs.edit().putLong(KEY_ULTIMO_PODE_GASTAR, value).apply()
+
+    /** Avisos de envelope já dados, chave "2026-12|Mercado|80" (as de outros meses podem ser limpas). */
+    var avisosEnvelope: Set<String>
+        get() = prefs.getStringSet(KEY_AVISOS_ENVELOPE, null)?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet(KEY_AVISOS_ENVELOPE, HashSet(value)).apply()
+
+    /**
+     * Extras que o usuário já tinha antes das conquistas (nunca são tirados). Hoje vazio: skins e estações seguem
+     * livres e as conquistas só liberam extras novos (títulos, molduras, emblemas).
+     */
+    var recompensasLegado: Set<String>
+        get() = prefs.getStringSet(KEY_RECOMPENSAS_LEGADO, null)?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet(KEY_RECOMPENSAS_LEGADO, HashSet(value)).apply()
+
+    /** Já pediu POST_NOTIFICATIONS uma vez (Android 13+). */
+    var notificacaoPedida: Boolean
+        get() = prefs.getBoolean(KEY_NOTIFICACAO_PEDIDA, false)
+        set(value) = prefs.edit().putBoolean(KEY_NOTIFICACAO_PEDIDA, value).apply()
+
     /** Ouvintes de mudança (o ouvinte deve ser mantido por quem registra: o SharedPreferences só guarda referência fraca). */
     fun registrarOuvinte(l: SharedPreferences.OnSharedPreferenceChangeListener) =
         prefs.registerOnSharedPreferenceChangeListener(l)
@@ -103,6 +158,16 @@ class UserPrefs(context: Context) {
         prefs.unregisterOnSharedPreferenceChangeListener(l)
 
     private companion object {
+        const val KEY_SYNC_CURSOR_TREINADOR = "sync_cursor_treinador_millis"
+        const val KEY_GASTO_GRANDE = "treinador_gasto_grande_cents"
+        const val KEY_RESUMO_DOMINGO = "treinador_resumo_domingo"
+        const val KEY_LEMBRETES = "treinador_lembretes"
+        const val KEY_BOM_DIA = "treinador_bom_dia"
+        const val KEY_ULTIMO_RESUMO = "treinador_ultimo_resumo_epoch_day"
+        const val KEY_ULTIMO_PODE_GASTAR = "treinador_ultimo_pode_gastar_dia"
+        const val KEY_AVISOS_ENVELOPE = "treinador_avisos_envelope"
+        const val KEY_RECOMPENSAS_LEGADO = "treinador_recompensas_legado"
+        const val KEY_NOTIFICACAO_PEDIDA = "treinador_notificacao_pedida"
         const val KEY_MASCOT_ROTINA = "mascot_rotina"
         const val KEY_MASCOT_ESTACAO = "mascot_estacao"
         const val KEY_MASCOT_AMBIENTE = "mascot_ambiente"

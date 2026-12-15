@@ -24,5 +24,11 @@ class GastosApp : Application() {
         } catch (e: Exception) {
             Log.w("GastosApp", "sincronização não iniciada: ${e.javaClass.simpleName}")
         }
+        // lembretes do treinador (WorkManager): idempotente; falha aqui não pode impedir o app de abrir
+        try {
+            br.casal.gastos.treinador.TreinadorAgenda.agendar(this)
+        } catch (e: Exception) {
+            Log.w("GastosApp", "lembretes não agendados: ${e.javaClass.simpleName}")
+        }
     }
 }

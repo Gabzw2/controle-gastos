@@ -8,6 +8,7 @@ import br.casal.gastos.data.TransactionRepository
 import br.casal.gastos.data.TxSource
 import br.casal.gastos.data.TxStatus
 import br.casal.gastos.data.UserPrefs
+import br.casal.gastos.data.treinador.TreinadorRepository
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.Timestamp
@@ -61,6 +62,7 @@ class HouseholdSync(
     context: Context,
     private val repository: TransactionRepository,
     private val prefs: UserPrefs,
+    private val treinador: TreinadorRepository? = null,
 ) {
     val isConfigured: Boolean = try {
         FirebaseApp.getApps(context.applicationContext).isNotEmpty()
@@ -72,6 +74,16 @@ class HouseholdSync(
 
     /** Estado do sincronismo, para os Ajustes. */
     val state: StateFlow<SyncState> = _state.asStateFlow()
+
+    /** Dívidas, metas, limites, contas, desejos e config (households/{casa}/treinador). */
+    private val treinadorSync: TreinadorSync? = treinador?.let { TreinadorSync(it, prefs) }
+
+    /**
+     * true quando o Firestore negou o treinador: as regras publicadas no console ainda não têm `match /treinador`.
+     * Os Ajustes mostram "metas e dívidas ainda não sincronizam: atualize as regras".
+     */
+    val regrasTreinadorDesatualizadas: StateFlow<Boolean> =
+        treinadorSync?.regrasDesatualizadas ?: MutableStateFlow(false).asStateFlow()
 
     private val lock = Any()
     private var scope: CoroutineScope? = null
@@ -117,6 +129,7 @@ class HouseholdSync(
             Log.w(TAG, "convite inicial não criado: ${e.javaClass.simpleName}")
         }
         repository.markAllConfirmedPending()
+        treinador?.markAllPending()
         startListening()
     }
 
@@ -178,6 +191,7 @@ class HouseholdSync(
             }
             prefs.householdCode = householdId
             repository.markAllConfirmedPending()
+            treinador?.markAllPending()
             startListening()
             JoinResult.OK
         } catch (e: CancellationException) {
@@ -259,6 +273,8 @@ class HouseholdSync(
                         Log.w(TAG, "escrita negada pelas regras: doc ${e.id}")
                     }
                 }
+                // treinador: rede fora sobe daqui (nova tentativa com backoff); regras antigas só são logadas
+                treinadorSync?.flush(db, casa)
                 falhasEnvio = 0
             } catch (ex: CancellationException) {
                 throw ex
@@ -314,12 +330,14 @@ class HouseholdSync(
         var tentativa = 0
         while (currentCoroutineContext().isActive && prefs.householdCode == casa) {
             var registro: ListenerRegistration? = null
+            var registroTreinador: ListenerRegistration? = null
             val falha = CompletableDeferred<Throwable>()
             val saudavel = AtomicBoolean(false)
             val erro: Throwable = try {
                 _state.value = SyncState.CONECTANDO
                 ensureSignedIn()
                 registro = abrirEscuta(casa, falha, saudavel)
+                registroTreinador = abrirEscutaTreinador(casa)
                 requestFlush()
                 falha.await()
             } catch (e: CancellationException) {
@@ -328,6 +346,7 @@ class HouseholdSync(
                 e
             } finally {
                 registro?.remove()
+                registroTreinador?.remove()
             }
             Log.w(TAG, "escuta caiu: ${erro.javaClass.simpleName}")
             _state.value = estadoPara(erro)
@@ -335,6 +354,15 @@ class HouseholdSync(
             delay(Backoff.atrasoMs(tentativa++))
         }
     }
+
+    /** Falha ao abrir a escuta do treinador não derruba a dos lançamentos. */
+    private fun abrirEscutaTreinador(casa: String): ListenerRegistration? =
+        try {
+            treinadorSync?.abrirEscuta(db, casa, snapshotExecutor)
+        } catch (e: Exception) {
+            Log.w(TAG, "escuta do treinador não abriu: ${e.javaClass.simpleName}")
+            null
+        }
 
     private fun abrirEscuta(
         casa: String,
@@ -432,7 +460,8 @@ class HouseholdSync(
         "category" to e.category.take(MAX_CURTO),
         "person" to e.person.take(MAX_CURTO),
         "bankName" to e.bankName?.take(MAX_CURTO),
-        "source" to e.source.name,
+        // PRINT sobe como MANUAL: as regras publicadas só aceitam MANUAL, NOTIFICATION e BANK_SYNC
+        "source" to (if (e.source == TxSource.PRINT) TxSource.MANUAL else e.source).name,
         "status" to e.status.name,
         "occurredAtMillis" to e.occurredAtMillis,
         "createdAtMillis" to e.createdAtMillis,
