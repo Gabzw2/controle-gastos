@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Seção "Treinador" dos Ajustes: renda mensal (sincronizada com o casal), valor de "gasto grande" e lembretes (locais do
- * aparelho), mais o aviso de que metas e dívidas só sincronizam depois de republicar as regras do Firebase.
+ * aparelho), mais o aviso (só quando o Firebase negou o treinador) de que é preciso republicar as regras.
  */
 @Composable
 fun SecaoTreinadorAjustes(casaConectada: Boolean, onAbrirTreinador: () -> Unit) {
@@ -41,6 +41,7 @@ fun SecaoTreinadorAjustes(casaConectada: Boolean, onAbrirTreinador: () -> Unit) 
     val escopo = rememberCoroutineScope()
     val fluxoConfig = remember(container) { container.treinador.observeConfig() }
     val config by fluxoConfig.collectAsState(initial = ConfigCasa())
+    val regrasDesatualizadas by container.sync.regrasTreinadorDesatualizadas.collectAsState()
 
     var editarRenda by rememberSaveable { mutableStateOf(false) }
     var editarGrande by rememberSaveable { mutableStateOf(false) }
@@ -70,12 +71,14 @@ fun SecaoTreinadorAjustes(casaConectada: Boolean, onAbrirTreinador: () -> Unit) 
             "Desligados, os avisos continuam aparecendo como fala do mascote no app.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (casaConectada) {
+        // só quando o Firestore de fato negou o treinador (regras publicadas sem `match /treinador`)
+        if (casaConectada && regrasDesatualizadas) {
             HorizontalDivider()
             Text(
-                "Metas, dívidas, limites e contas sincronizam com o outro celular depois que as regras do Firebase forem " +
-                    "atualizadas (docs/firestore.rules). Até lá, elas ficam salvas neste aparelho.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                "Metas, dívidas, limites e contas ainda não sincronizam: o Firebase recusou. Para corrigir, publique de novo " +
+                    "o arquivo docs/firestore.rules no console do Firebase (Firestore > Regras > Publicar). " +
+                    "Até lá, tudo fica salvo neste aparelho.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
             )
         }
     }

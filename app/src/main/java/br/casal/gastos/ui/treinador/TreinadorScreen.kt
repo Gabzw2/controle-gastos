@@ -39,6 +39,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -101,6 +102,9 @@ fun TreinadorScreen(
     val dividas by vm.dividas.collectAsStateWithLifecycle()
     val desejos by vm.desejos.collectAsStateWithLifecycle()
     val contas by vm.contas.collectAsStateWithLifecycle()
+    val repetidos by vm.repetidos.collectAsStateWithLifecycle()
+    val conferirRepetidos by vm.conferirRepetidos.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.atualizarConferirRepetidos() }
     var editarRenda by rememberSaveable { mutableStateOf(false) }
 
     TelaTreinador("Treinador", onBack) {
@@ -113,6 +117,35 @@ fun TreinadorScreen(
                 )
             }
             return@TelaTreinador
+        }
+        if (conferirRepetidos && repetidos.isNotEmpty()) {
+            item(key = "repetidos") {
+                CartaoSecao("Confiram itens repetidos") {
+                    Text(
+                        "Ao juntar os dois celulares, apareceram itens com o mesmo nome e valor. " +
+                            "Vejam se são o mesmo e apaguem um deles; eu não apago nada sozinho.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    repetidos.forEach { grupo ->
+                        val tipo = when (grupo.first().tipo) {
+                            "divida" -> "Dívida"
+                            "conta" -> "Conta fixa"
+                            else -> "Meta"
+                        }
+                        Text(
+                            "$tipo: ${grupo.first().nome} · ${brl(grupo.first().valorCents)} (${grupo.size}x)",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(Espaco.s)) {
+                        val tipos = repetidos.map { it.first().tipo }.toSet()
+                        if ("divida" in tipos) TextButton(onClick = { onAbrir("dividas") }) { Text("Ver dívidas") }
+                        if ("conta" in tipos) TextButton(onClick = { onAbrir("contas") }) { Text("Ver contas") }
+                        if ("meta" in tipos) TextButton(onClick = { onAbrir("metas") }) { Text("Ver metas") }
+                    }
+                    TextButton(onClick = { vm.dispensarRepetidos() }) { Text("Já conferimos") }
+                }
+            }
         }
         item(key = "pode") {
             CartaoPodeGastar(

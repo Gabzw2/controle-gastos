@@ -82,8 +82,8 @@ class OcrLeitor(context: Context) : Closeable {
         return entrada.use { stream ->
             val decodificador = novoDecodificador(stream) ?: throw IOException("imagem não decodifica")
             // faixa larga demais (tablet, print de PC): reduz a largura na decodificação
-            val amostra = amostra(largura)
-            val opcoes = BitmapFactory.Options().apply { inSampleSize = amostra }
+            val fator = amostra(largura)
+            val opcoes = BitmapFactory.Options().apply { inSampleSize = fator }
             try {
                 val linhas = mutableListOf<LinhaOcr>()
                 var topo = 0
@@ -98,7 +98,7 @@ class OcrLeitor(context: Context) : Closeable {
                         // cada faixa "é dona" do meio da sobra: a linha na emenda entra uma vez só
                         val donaDe = if (primeira) 0 else SOBRA / 2
                         val donaAte = if (ultima) Int.MAX_VALUE else (base - topo) - SOBRA / 2
-                        linhasDe(texto, 0).map { escalar(it, amostra, 0) }.filter { l ->
+                        linhasDe(texto, 0).map { escalar(it, fator, 0) }.filter { l ->
                             val centro = (l.topo + l.base) / 2
                             centro >= donaDe && centro < donaAte
                         }.mapTo(linhas) { it.copy(topo = it.topo + topo, base = it.base + topo) }

@@ -190,6 +190,8 @@ class HouseholdSync(
                 }).await()
             }
             prefs.householdCode = householdId
+            // os dois celulares podem ter cadastrado a mesma dívida/conta/meta: o treinador pede para conferir
+            prefs.conferirRepetidos = true
             repository.markAllConfirmedPending()
             treinador?.markAllPending()
             startListening()
@@ -358,7 +360,7 @@ class HouseholdSync(
     /** Falha ao abrir a escuta do treinador não derruba a dos lançamentos. */
     private fun abrirEscutaTreinador(casa: String): ListenerRegistration? =
         try {
-            treinadorSync?.abrirEscuta(db, casa, snapshotExecutor)
+            scope?.let { treinadorSync?.abrirEscuta(db, casa, snapshotExecutor, it) }
         } catch (e: Exception) {
             Log.w(TAG, "escuta do treinador não abriu: ${e.javaClass.simpleName}")
             null

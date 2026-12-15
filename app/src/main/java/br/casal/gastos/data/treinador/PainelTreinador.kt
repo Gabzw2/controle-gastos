@@ -84,9 +84,15 @@ class PainelTreinador(
         }
     }.distinctUntilChanged()
 
-    /** Muda quando alguma preferência muda (nome, gasto grande, avisos). */
+    /**
+     * Muda quando uma preferência que o painel usa muda (nome, gasto grande, avisos). O cursor da sincronização e
+     * as outras chaves mudam o tempo todo e não pedem recálculo. Chave null = prefs limpas (Android 11+).
+     */
     private fun prefsMudou(): Flow<Unit> = callbackFlow {
-        val ouvinte = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> trySend(Unit) }
+        val usadas = prefs.chavesDoPainel
+        val ouvinte = SharedPreferences.OnSharedPreferenceChangeListener { _, chave ->
+            if (chave == null || chave in usadas) trySend(Unit)
+        }
         prefs.registrarOuvinte(ouvinte)
         trySend(Unit)
         awaitClose { prefs.removerOuvinte(ouvinte) }

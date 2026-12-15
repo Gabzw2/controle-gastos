@@ -1,6 +1,7 @@
 package br.casal.gastos.sync
 
 import android.util.Log
+import br.casal.gastos.core.treinador.NegacaoSync
 import br.casal.gastos.data.UserPrefs
 import br.casal.gastos.data.treinador.AlvoTipo
 import br.casal.gastos.data.treinador.ConfigEntity
@@ -24,7 +25,12 @@ import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,8 +44,8 @@ import java.util.concurrent.Executor
  * households/{casa}/treinador/{tipo}_{id}. Mesmo padrão dos lançamentos (carimbo, lápide, syncPending, cursor),
  * chamado pelo [HouseholdSync] (mesmo scope, mesmo estado).
  *
- * Regras antigas (sem `match /treinador`) negam leitura e escrita: loga, segue, a linha fica pendente (sem laço de
- * reenvio) e [regrasDesatualizadas] vira true para os Ajustes avisarem "atualize as regras".
+ * Regras antigas (sem `match /treinador`) negam leitura e escrita: a linha fica pendente (sem laço de reenvio),
+ * [regrasDesatualizadas] vira true para os Ajustes avisarem "republique as regras" e a escuta tenta voltar sozinha.
  */
 class TreinadorSync(
     private val repo: TreinadorRepository,
@@ -51,23 +57,26 @@ class TreinadorSync(
     val regrasDesatualizadas: StateFlow<Boolean> = _regrasDesatualizadas.asStateFlow()
 
     /**
-     * Envia as linhas pendentes. Falha de rede sobe para o chamador (que agenda nova tentativa); PERMISSION_DENIED é
-     * só logado. Depois de [MAX_NEGADAS_SEGUIDAS] negativas seguidas desiste desta rodada (regras desatualizadas).
+     * Envia as linhas pendentes. Falha de rede sobe para o chamador (que agenda nova tentativa).
+     * PERMISSION_DENIED tem dois motivos, distinguidos relendo o doc remoto:
+     * - versão velha (a nuvem já tem uma mais nova): aplica a remota e tira a pendência, e segue o laço;
+     * - regras sem `match /treinador` (a leitura também é negada): marca [regrasDesatualizadas] e para, porque todas
+     *   as outras linhas seriam negadas do mesmo jeito.
+     * Uma escrita aceita depois de uma negação reabre a escuta (que tinha caído por PERMISSION_DENIED).
      */
     suspend fun flush(db: FirebaseFirestore, casa: String) {
-        var negadasSeguidas = 0
         for (e in repo.getPendingSync()) {
+            val ref = colecao(db, casa).document(docId(e))
             try {
-                colecao(db, casa).document(docId(e)).set(toMap(e), SetOptions.merge()).await()
+                ref.set(toMap(e), SetOptions.merge()).await()
                 repo.markSynced(e)
-                negadasSeguidas = 0
-                _regrasDesatualizadas.value = false
+                regrasOk()
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: FirebaseFirestoreException) {
                 if (ex.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw ex
-                Log.w(TAG, "escrita do treinador negada pelas regras: ${tipoDe(e)}")
-                if (++negadasSeguidas >= MAX_NEGADAS_SEGUIDAS) {
+                if (!resolverNegada(ref, e)) {
+                    Log.w(TAG, "treinador negado pelas regras (sem match /treinador): ${tipoDe(e)}")
                     _regrasDesatualizadas.value = true
                     return
                 }
@@ -76,21 +85,133 @@ class TreinadorSync(
     }
 
     /**
-     * Escuta incremental (cursor [UserPrefs.syncCursorTreinadorMillis]). Um erro aqui NÃO derruba a escuta dos
-     * lançamentos: o listener morre (o Firestore o encerra) e volta na próxima reabertura do [HouseholdSync].
+     * Escrita negada: relê o doc. true = negação explicada (versão velha, resolvida aplicando a remota; ou dado fora
+     * do esquema, que fica pendente sem travar as outras); false = leitura também negada (regras ausentes).
      */
-    fun abrirEscuta(db: FirebaseFirestore, casa: String, executor: Executor): ListenerRegistration {
+    private suspend fun resolverNegada(ref: com.google.firebase.firestore.DocumentReference, local: Sincronizavel): Boolean {
+        val remoto = try {
+            ref.get(Source.SERVER).await()
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: FirebaseFirestoreException) {
+            if (ex.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) return false
+            throw ex
+        }
+        regrasOk()
+        val versaoRemota = remoto.getLong("updatedAtMillis")
+        if (NegacaoSync.versaoVelha(remoto.exists(), versaoRemota, local.updatedAtMillis)) {
+            // a nuvem tem uma versão mais nova (ou igual): ela vence; a linha local deixa de ser pendente
+            fromDoc(remoto)?.let { repo.aplicarRemoto(it) }
+            repo.markSynced(local)
+            Log.w(TAG, "escrita do treinador era de versão velha; aplicada a da nuvem: ${tipoDe(local)}")
+        } else {
+            Log.w(TAG, "escrita do treinador negada (fora do esquema?): ${tipoDe(local)}")
+        }
+        return true
+    }
+
+    /** As regras deixaram passar: some o aviso e, se a escuta tinha caído por negação, reabre agora. */
+    private fun regrasOk() {
+        _regrasDesatualizadas.value = false
+        escuta?.reabrirSeNegada()
+    }
+
+    @Volatile private var escuta: EscutaReabrivel? = null
+
+    /**
+     * Escuta incremental (cursor [UserPrefs.syncCursorTreinadorMillis]). Um erro aqui NÃO derruba a escuta dos
+     * lançamentos. Se cair por PERMISSION_DENIED (regras antigas), tenta de novo sozinha em 1, 5 e 15 min (depois a
+     * cada 15) e reabre na hora quando um envio do treinador passa. Outros erros: volta na próxima reabertura do
+     * [HouseholdSync].
+     */
+    fun abrirEscuta(db: FirebaseFirestore, casa: String, executor: Executor, scope: CoroutineScope): ListenerRegistration {
+        escuta?.remove()
+        return EscutaReabrivel(db, casa, executor, scope).also {
+            escuta = it
+            it.abrir()
+        }
+    }
+
+    private inner class EscutaReabrivel(
+        private val db: FirebaseFirestore,
+        private val casa: String,
+        private val executor: Executor,
+        private val scope: CoroutineScope,
+    ) : ListenerRegistration {
+        private var atual: ListenerRegistration? = null
+        private var removida = false
+        private var negada = false
+        private var tentativa = 0
+        private var timer: Job? = null
+
+        @Synchronized
+        fun abrir() {
+            if (removida) return
+            atual?.remove()
+            negada = false
+            atual = abrirConsulta(db, casa, executor, onNegada = { negadaAgora() }, onOk = { okAgora() })
+        }
+
+        @Synchronized
+        private fun negadaAgora() {
+            if (removida) return
+            negada = true
+            if (timer?.isActive == true) return
+            val espera = NegacaoSync.esperaReabrirMs(tentativa++)
+            timer = scope.launch {
+                delay(espera)
+                abrir()
+            }
+        }
+
+        @Synchronized
+        private fun okAgora() {
+            tentativa = 0
+        }
+
+        @Synchronized
+        fun reabrirSeNegada() {
+            if (removida || !negada) return
+            timer?.cancel()
+            timer = null
+            abrir()
+        }
+
+        @Synchronized
+        override fun remove() {
+            removida = true
+            timer?.cancel()
+            timer = null
+            atual?.remove()
+            atual = null
+            if (escuta === this) escuta = null
+        }
+    }
+
+    private fun abrirConsulta(
+        db: FirebaseFirestore,
+        casa: String,
+        executor: Executor,
+        onNegada: () -> Unit,
+        onOk: () -> Unit,
+    ): ListenerRegistration {
         var consulta: Query = colecao(db, casa)
         val desde = Mescla.inicioConsulta(prefs.syncCursorTreinadorMillis)
         if (desde > 0L) consulta = consulta.whereGreaterThan("updatedAt", Timestamp(Date(desde)))
         return consulta.addSnapshotListener(executor, MetadataChanges.EXCLUDE) { snapshot, error ->
             if (error != null) {
-                if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) _regrasDesatualizadas.value = true
                 Log.w(TAG, "escuta do treinador caiu: ${error.code}")
+                if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                    _regrasDesatualizadas.value = true
+                    onNegada()
+                }
                 return@addSnapshotListener
             }
             if (snapshot == null) return@addSnapshotListener
-            if (!snapshot.metadata.isFromCache) _regrasDesatualizadas.value = false
+            if (!snapshot.metadata.isFromCache) {
+                _regrasDesatualizadas.value = false
+                onOk()
+            }
             try {
                 runBlocking { processar(snapshot) }
             } catch (e: Exception) {
@@ -293,6 +414,5 @@ class TreinadorSync(
         const val HOUSEHOLDS = "households"
         const val TREINADOR = "treinador"
         const val MAX_TEXTO = 200
-        const val MAX_NEGADAS_SEGUIDAS = 3
     }
 }

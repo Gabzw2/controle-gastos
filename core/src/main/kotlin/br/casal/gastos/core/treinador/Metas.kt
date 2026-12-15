@@ -55,3 +55,21 @@ object MetasCalc {
     /** Retirada limitada ao que está guardado: devolve o valor (positivo) que pode sair. */
     fun retiradaPermitida(guardadoCents: Long, pedidoCents: Long): Long = minOf(maxOf(0L, pedidoCents), maxOf(0L, guardadoCents))
 }
+
+/** Médias de gasto dos meses fechados (sugestão de reserva e de limites). */
+data class MediasGasto(val mensalCents: Long, val porCategoria: Map<String, Long>)
+
+object MediaGastos {
+    /**
+     * [gastos] = (mês, categoria, centavos) dos meses fechados olhados; [mesesComDados] = quantos desses meses têm
+     * algum lançamento. Divide só por eles (como o MontarPainel): quem começou há 1 mês não tem a média dividida por 3.
+     */
+    fun calcular(gastos: List<Triple<java.time.YearMonth, String, Long>>, mesesComDados: Int): MediasGasto {
+        val meses = maxOf(mesesComDados, gastos.map { it.first }.distinct().size)
+        if (meses == 0) return MediasGasto(0, emptyMap())
+        return MediasGasto(
+            gastos.sumOf { it.third } / meses,
+            gastos.groupBy { it.second }.mapValues { (_, v) -> v.sumOf { it.third } / meses },
+        )
+    }
+}

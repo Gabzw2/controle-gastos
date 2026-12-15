@@ -16,6 +16,10 @@ import br.casal.gastos.mascot.MascotEventBus
 import br.casal.gastos.treinador.TreinadorAgenda
 import br.casal.gastos.ui.screens.limitesDoMes
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +42,7 @@ enum class ModoContaPaga { LANCAR_GASTO, JA_LANCADO, SO_MARCAR }
 /** Mês corrente em números brutos (para a "conta aberta" do pode gastar). */
 data class MesBruto(val ganhosCents: Long, val gastosCents: Long)
 
-/** Médias dos 3 meses fechados anteriores: total por mês e por categoria (sugestões de reserva e de limites). */
+/** Médias dos 3 meses fechados anteriores (só os com dados): total por mês e por categoria (sugestões de reserva e de limites). */
 data class Medias(val gastoMensalCents: Long, val porCategoria: Map<String, Long>)
 
 /** O que aconteceu nesta sessão e vira fala/comemoração (não persiste). */
@@ -94,27 +98,55 @@ class TreinadorViewModel(private val container: AppContainer) : ViewModel() {
         .map { lista -> lista.associate { LocalDate.ofEpochDay(it.dia) to it.tipo } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    val mesBruto: StateFlow<MesBruto> = run {
-        val (de, ate) = limitesDoMes(YearMonth.now(zona), zona)
+    /** Mês do painel (vira junto com ele na virada do mês, mesmo com o app aberto). */
+    private val mesAtual: Flow<YearMonth> = painel
+        .map { p -> YearMonth.from(p?.hoje ?: LocalDate.now(zona)) }
+        .distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val mesBruto: StateFlow<MesBruto> = mesAtual.flatMapLatest { mes ->
+        val (de, ate) = limitesDoMes(mes, zona)
         container.repository.observeConfirmed(de, ate).map { itens ->
             MesBruto(
                 itens.filter { it.type == TransactionType.INCOME }.sumOf { it.amountCents },
                 itens.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountCents },
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MesBruto(0, 0))
-    }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MesBruto(0, 0))
 
-    val medias: StateFlow<Medias> = run {
-        val atual = YearMonth.now(zona)
+    /** Médias dos 3 meses fechados, divididas só pelos meses com dados (como o painel). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val medias: StateFlow<Medias> = mesAtual.flatMapLatest { atual ->
         val de = limitesDoMes(atual.minusMonths(3), zona).first
         val ate = limitesDoMes(atual, zona).first
         container.repository.observeConfirmed(de, ate).map { itens ->
-            val gastos = itens.filter { it.type == TransactionType.EXPENSE }
-            Medias(
-                gastos.sumOf { it.amountCents } / 3,
-                gastos.groupBy { it.category }.mapValues { (_, v) -> v.sumOf { it.amountCents } / 3 },
+            val mesDe = { t: TransactionEntity -> YearMonth.from(Instant.ofEpochMilli(t.occurredAtMillis).atZone(zona)) }
+            val m = MediaGastos.calcular(
+                itens.filter { it.type == TransactionType.EXPENSE }.map { Triple(mesDe(it), it.category, it.amountCents) },
+                itens.map(mesDe).distinct().size,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Medias(0, emptyMap()))
+            Medias(m.mensalCents, m.porCategoria)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Medias(0, emptyMap()))
+
+    /** Dívidas, contas e metas com o mesmo nome e valor (depois de entrar numa casa). Nada é apagado sozinho. */
+    val repetidos: StateFlow<List<List<ItemCasa>>> = combine(dividas, contas, metas) { ds, cs, ms ->
+        Repetidos.grupos(
+            ds.map { ItemCasa("divida", it.id, it.nome, it.saldoInicialCents) } +
+                cs.map { ItemCasa("conta", it.id, it.nome, it.valorCents) } +
+                ms.map { ItemCasa("meta", it.id, it.nome, it.alvoCents) },
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _conferirRepetidos = MutableStateFlow(prefs.conferirRepetidos)
+    val conferirRepetidos: StateFlow<Boolean> = _conferirRepetidos.asStateFlow()
+
+    /** Relê a marca (pode ter mudado ao entrar numa casa com o app aberto). */
+    fun atualizarConferirRepetidos() { _conferirRepetidos.value = prefs.conferirRepetidos }
+
+    fun dispensarRepetidos() {
+        prefs.conferirRepetidos = false
+        _conferirRepetidos.value = false
     }
 
     private val _sessao = MutableStateFlow(SessaoTreinador())

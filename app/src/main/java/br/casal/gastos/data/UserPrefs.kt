@@ -151,6 +151,14 @@ class UserPrefs(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_NOTIFICACAO_PEDIDA, value).apply()
 
     /** Ouvintes de mudança (o ouvinte deve ser mantido por quem registra: o SharedPreferences só guarda referência fraca). */
+    /** Entrou numa casa: o treinador mostra "Confiram itens repetidos" (se houver) até o casal dispensar. */
+    var conferirRepetidos: Boolean
+        get() = prefs.getBoolean(KEY_CONFERIR_REPETIDOS, false)
+        set(value) = prefs.edit().putBoolean(KEY_CONFERIR_REPETIDOS, value).apply()
+
+    /** Chaves que o painel do treinador lê (nome, gasto grande, avisos): só elas pedem recálculo. */
+    val chavesDoPainel: Set<String> get() = setOf(KEY_PERSON, KEY_GASTO_GRANDE, KEY_AVISOS_ENVELOPE)
+
     fun registrarOuvinte(l: SharedPreferences.OnSharedPreferenceChangeListener) =
         prefs.registerOnSharedPreferenceChangeListener(l)
 
@@ -168,6 +176,7 @@ class UserPrefs(context: Context) {
         const val KEY_AVISOS_ENVELOPE = "treinador_avisos_envelope"
         const val KEY_RECOMPENSAS_LEGADO = "treinador_recompensas_legado"
         const val KEY_NOTIFICACAO_PEDIDA = "treinador_notificacao_pedida"
+        const val KEY_CONFERIR_REPETIDOS = "treinador_conferir_repetidos"
         const val KEY_MASCOT_ROTINA = "mascot_rotina"
         const val KEY_MASCOT_ESTACAO = "mascot_estacao"
         const val KEY_MASCOT_AMBIENTE = "mascot_ambiente"

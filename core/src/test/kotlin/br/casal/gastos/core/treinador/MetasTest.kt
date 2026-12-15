@@ -47,4 +47,18 @@ class MetasTest {
         assertEquals(999L, MetasCalc.concluidaEm(null, 12000, 10000, 999L))
         assertNull(MetasCalc.concluidaEm(null, 500, 0, 999L))
     }
+
+    @Test fun mediaDivideSoPelosMesesComDados() {
+        val nov = java.time.YearMonth.of(2026, 11)
+        val out = java.time.YearMonth.of(2026, 10)
+        // começou em novembro: só 1 mês com dados (não divide por 3)
+        val m = MediaGastos.calcular(listOf(Triple(nov, "Mercado", 90000L), Triple(nov, "Lazer", 30000L)), 1)
+        assertEquals(120000L, m.mensalCents)
+        assertEquals(90000L, m.porCategoria["Mercado"])
+        val dois = MediaGastos.calcular(listOf(Triple(nov, "Mercado", 90000L), Triple(out, "Mercado", 30000L)), 2)
+        assertEquals(60000L, dois.mensalCents)
+        // mês só com ganhos também conta como mês com dados
+        assertEquals(30000L, MediaGastos.calcular(listOf(Triple(nov, "Mercado", 90000L)), 3).mensalCents)
+        assertEquals(0L, MediaGastos.calcular(emptyList(), 0).mensalCents)
+    }
 }
