@@ -78,6 +78,8 @@ O Firebase é opcional para testar o app, mas necessário para sincronizar os do
 7. Na aba **Regras** do Firestore, substitua o conteúdo pelas regras do arquivo `docs/firestore.rules` e clique em **Publicar**.
 8. Rode o app novamente no Android Studio (Sync e Run). O aviso de sincronização desaparece.
 
+**Atualizando de uma versão anterior:** o treinador (dívidas, metas, limites, contas fixas e desejos) usa uma coleção nova, `households/{casa}/treinador`. Copie de novo o conteúdo de `docs/firestore.rules` na aba **Regras** e clique em **Publicar**. Até isso, esses dados ficam só no celular (os lançamentos continuam sincronizando normalmente) e os Ajustes mostram um aviso.
+
 Observação: o arquivo `google-services.json` identifica o seu projeto Firebase. Ele não contém senhas, mas não deve ser publicado em repositórios públicos. Por isso ele não é versionado (verifique o `.gitignore` antes de commitar).
 
 ## Como rodar os testes do :core
@@ -102,6 +104,8 @@ Essa opção não inclui o módulo `:app` no build, então o plugin Android e o 
 - O **texto bruto** da notificação não sai do aparelho. Ele é usado para extrair valor, estabelecimento e banco, e não é enviado para a nuvem.
 - Só os **lançamentos confirmados** vão para o Firestore da casa, e apenas os membros da casa (os dois celulares com o mesmo código) conseguem lê-los. As regras do Firestore limitam o acesso a esses membros.
 - Lançamentos "a revisar" ficam apenas no celular que recebeu a notificação.
+- Do treinador, sobem para a casa só dívidas, metas, limites, contas fixas, desejos e a renda/estratégia. Check-ins, o motivo de cada gasto (necessário, planejado, impulso) e as conquistas ficam só no seu celular.
+- O texto e a imagem dos prints lidos nunca saem do aparelho.
 - A autenticação é anônima: o app não pede e-mail, telefone ou senha.
 
 ## Próximos passos

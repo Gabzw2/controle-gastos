@@ -136,3 +136,31 @@ O app precisa compilar e rodar **sem** google-services.json (sync desativado, `i
   `createHousehold()` lança exceção se sem Firebase/sem rede; `joinHousehold()` devolve false se o código não existe ou sem rede.
   `start()` é idempotente; criar/entrar numa casa reinicia a escuta automaticamente.
 - `UserPrefs.householdCode: String?` existe. Regras do Firestore em `docs/firestore.rules`.
+
+## Treinador financeiro (v3 do banco) — pacote A
+
+Lógica pura em `br.casal.gastos.core.treinador` (`PodeGastarHoje`, `Plano`, `Sequencia`, `GatilhosCalc`, `Envelopes`,
+`MetasCalc`, `Saude`, `Conquistas`, `PrevisaoMes`, `SemGasto`, `ContasCalc` e `MontarPainel`, que junta tudo num `Painel`).
+Dados em `br.casal.gastos.data.treinador` (Room v3, `MIGRATION_2_3` só cria tabelas).
+
+```kotlin
+// AppContainer
+val treinador: TreinadorRepository     // dívidas, metas, movimentos, limites, contas, desejos, config, check-ins, motivos, conquistas
+val painel: PainelTreinador            // observe(zona): Flow<Painel>; agora(zona): Painel; marcarAvisosDados(avisos)
+
+// TransactionRepository (acréscimos)
+suspend fun getAtivosEntre(fromMillis: Long, toMillis: Long): List<TransactionEntity>   // CONFIRMED + PENDING_REVIEW, sem apagados
+suspend fun addFromPrint(entities: List<TransactionEntity>): Int                       // CONFIRMED, insertIgnore por dedupKey
+fun observeGastosSemMotivo(desdeMillis: Long, minCents: Long, pessoa: String): Flow<List<TransactionEntity>>
+
+// TxSource ganhou PRINT (sobe para o Firestore como "MANUAL": as regras publicadas só aceitam os 3 antigos)
+// HouseholdSync(context, repository, prefs, treinador) ganhou
+val regrasTreinadorDesatualizadas: StateFlow<Boolean>   // Ajustes: "metas e dívidas ainda não sincronizam: atualize as regras"
+```
+
+- Sincronizado (`households/{casa}/treinador/{tipo}_{id}`): dívidas, metas, movimentos, limites, contas fixas, desejos e
+  config (renda, estratégia, extra). Só no aparelho: check-ins, motivos, conquistas, prefs e prints.
+- No documento da meta, o `tipo` da entidade (RESERVA/META) vai como `tipoMeta` (o `tipo` do documento é o discriminador).
+- Conquistas liberam só extras novos (`titulo:`, `moldura:`, `emblema:`); skins e estações continuam livres
+  (`Conquistas.bloqueio` devolve null para elas).
+- É preciso **republicar `docs/firestore.rules`** no console para o treinador sincronizar.

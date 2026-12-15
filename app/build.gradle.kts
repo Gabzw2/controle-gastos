@@ -23,6 +23,10 @@ android {
         // no CI, cada execução ganha um número novo (o Android só instala por cima se o versionCode não diminuir)
         versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)
         versionName = "0.2.0"
+        // o modelo do ML Kit traz .so por ABI: só os celulares de verdade (corta alguns MB por ABI)
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     // Chave fixa de assinatura (segredos do GitHub Actions). Sem ela, o release usa a chave de debug da máquina.
@@ -92,7 +96,11 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.auth)
-    implementation(libs.kotlinx.coroutines.play.services)
+    implementation(libs.kotlinx.coroutines.play.services) // Task.await() (Firestore e ML Kit)
+
+    // treinador: OCR dos prints (pacote B) e lembretes (pacote C)
+    implementation(libs.mlkit.text.recognition)
+    implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(libs.junit)
     // o android.jar dos testes JVM só tem stubs de org.json (lançam "not mocked"); usa a implementação real

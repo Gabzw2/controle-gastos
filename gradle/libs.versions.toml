@@ -12,6 +12,10 @@ junit = "4.13.2"
 firebaseBom = "34.4.0"
 googleServices = "4.4.4"
 coroutinesPlayServices = "1.10.2"
+# OCR dos prints: modelo latino empacotado no APK (funciona offline, sem Play Services). Confirmar no primeiro build do CI.
+mlkitTextRecognition = "16.0.1"
+# Lembretes do treinador. 2.12.0 = estável mais recente (release notes de 23/09/2026; minSdk 24, o app é 26).
+work = "2.12.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -33,6 +37,8 @@ firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.r
 firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore" }
 firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }
 kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version.ref = "coroutinesPlayServices" }
+mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
+androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
