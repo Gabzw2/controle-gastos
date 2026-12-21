@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "488431424310",
+    "project_id": "gastos-do-casal-b13a3",
+    "storage_bucket": "gastos-do-casal-b13a3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:488431424310:android:6cc3165e2543c5742d9997",
+        "android_client_info": {
+          "package_name": "br.casal.gastos"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAIIsVIHNDTcgXEbsb_d_jPtBKLlH4yhjs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
