@@ -8,6 +8,7 @@ import android.util.Log
 import br.casal.gastos.GastosApp
 import br.casal.gastos.core.BankApps
 import br.casal.gastos.core.BankNotification
+import br.casal.gastos.core.NameQuality
 import br.casal.gastos.core.NotificationParser
 import br.casal.gastos.core.RecentNotificationFilter
 import br.casal.gastos.data.TransactionEntity
@@ -94,18 +95,20 @@ class BankNotificationListener : NotificationListenerService() {
         val person = prefs.personName
         scope.launch {
             try {
+                val lembrado = container.nomes.buscar(parsed.description, parsed.type)
                 container.repository.addFromNotification(
                     TransactionEntity(
                         amountCents = parsed.amountCents,
                         type = parsed.type,
-                        description = parsed.description,
-                        category = parsed.category,
+                        description = lembrado?.nome ?: NameQuality.prettify(parsed.description),
+                        category = lembrado?.categoria ?: parsed.category,
                         person = person,
                         bankName = parsed.bankName,
                         source = TxSource.NOTIFICATION,
                         status = TxStatus.PENDING_REVIEW,
                         occurredAtMillis = parsed.occurredAtMillis,
                         dedupKey = parsed.dedupKey,
+                        nomeOriginal = parsed.description,
                     )
                 )
             } catch (e: CancellationException) {

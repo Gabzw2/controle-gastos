@@ -55,6 +55,7 @@ import androidx.lifecycle.viewModelScope
 import br.casal.gastos.core.CategoryGuesser
 import br.casal.gastos.core.TransactionType
 import br.casal.gastos.core.treinador.GastoRecorrente
+import br.casal.gastos.data.NomesLembrados
 import br.casal.gastos.data.TransactionEntity
 import br.casal.gastos.data.TransactionRepository
 import br.casal.gastos.data.TxSource
@@ -81,6 +82,7 @@ class EditViewModel(
     private val repository: TransactionRepository,
     private val prefs: UserPrefs,
     private val treinador: TreinadorRepository,
+    private val nomes: NomesLembrados,
     private val id: String?,
 ) : ViewModel() {
     var type by mutableStateOf(TransactionType.EXPENSE)
@@ -250,6 +252,7 @@ class EditViewModel(
             ),
         )
         if (o.status == TxStatus.PENDING_REVIEW) repository.confirm(o.id)
+        nomes.lembrar(o.nomeOriginal, type, description, category)
         return o.id
     }
 }
@@ -258,7 +261,7 @@ class EditViewModel(
 @Composable
 fun EditTransactionScreen(transactionId: String?, onClose: () -> Unit) {
     val vm = containerViewModel(key = "edit-${transactionId ?: "new"}") {
-        EditViewModel(it.repository, it.prefs, it.treinador, transactionId)
+        EditViewModel(it.repository, it.prefs, it.treinador, it.nomes, transactionId)
     }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val focoValor = remember { FocusRequester() }
