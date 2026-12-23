@@ -228,7 +228,7 @@ private fun DrawScope.luz(l: LuzCenario, idx: Int, t: Float, ciclo: Float, luzK:
     }
 }
 
-private fun DrawScope.particulas(e: Emissor, t: Float, ciclo: Float, luzK: Float, reduzido: Boolean, v: FloatArray) {
+internal fun DrawScope.particulas(e: Emissor, t: Float, ciclo: Float, luzK: Float, reduzido: Boolean, v: FloatArray) {
     val noite = min(1.3f, 0.75f + luzK * 0.3f)
     for (i in 0 until e.n) {
         val h1 = hash(i, e.tipo.ordinal * 31 + 1)
