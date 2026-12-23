@@ -40,6 +40,7 @@ import br.casal.gastos.sync.JoinResult
 import br.casal.gastos.sync.LeaveResult
 import br.casal.gastos.sync.SyncState
 import br.casal.gastos.ui.containerViewModel
+import br.casal.gastos.ui.preparo.DialogoAcessoBanco
 import br.casal.gastos.ui.treinador.SecaoTreinadorAjustes
 import br.casal.gastos.update.SecaoAtualizacao
 import kotlinx.coroutines.flow.StateFlow
@@ -175,6 +176,8 @@ fun SettingsScreen(onOpenMascot: () -> Unit = {}, onOpenRotina: () -> Unit = {},
     }
     var showJoin by rememberSaveable { mutableStateOf(false) }
     var showLeave by rememberSaveable { mutableStateOf(false) }
+    var explicarAcesso by rememberSaveable { mutableStateOf(false) }
+    if (explicarAcesso) DialogoAcessoBanco(onFechar = { explicarAcesso = false; accessEnabled = NotificationAccess.isEnabled(context) })
     val syncState by vm.syncState.collectAsState()
 
     Column(
@@ -196,41 +199,11 @@ fun SettingsScreen(onOpenMascot: () -> Unit = {}, onOpenRotina: () -> Unit = {},
             )
         }
 
-        SectionCard("Treinador") {
-            SecaoTreinadorAjustes(casaConectada = vm.syncConfigured && vm.householdCode != null, onAbrirTreinador = onOpenTreinador)
-        }
-
-        SectionCard("Mascote") {
-            Text("Escolha o mascote que acompanha você no Resumo.")
-            OutlinedButton(onClick = onOpenMascot) { Text("Mascote") }
-        }
-
-        SectionCard("Minha rotina") {
-            Text("Minha rotina — horários de trabalho, lazer, refeições e casa. O cenário do mascote muda junto.")
-            OutlinedButton(onClick = onOpenRotina) { Text("Minha rotina") }
-        }
-
-        SectionCard("Notificações dos bancos") {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Ler notificações dos bancos", Modifier.weight(1f))
-                Switch(checked = vm.captureEnabled, onCheckedChange = vm::onCaptureEnabled)
-            }
-            HorizontalDivider()
-            Text(
-                if (accessEnabled) "Permissão concedida." else "Permissão de acesso às notificações não concedida.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (accessEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-            )
-            if (!accessEnabled) {
-                Button(onClick = { NotificationAccess.openSettings(context) }) { Text("Dar permissão") }
-            }
-        }
-
-        SectionCard("Casal") {
+        SectionCard("Conectar os dois celulares") {
             if (!vm.syncConfigured) {
                 Text("Sincronização desligada: falta configurar o Firebase (veja o README)")
             } else if (vm.householdCode == null) {
-                Text("Crie uma casa e passe o código para sua esposa, ou entre com o código que ela criou.")
+                Text("Num celular, toque em \"Criar casa\". No outro, em \"Entrar com código\" e digite o código que apareceu.")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = vm::createHousehold, enabled = !vm.busy) { Text("Criar casa") }
                     OutlinedButton(onClick = { showJoin = true }, enabled = !vm.busy) { Text("Entrar com código") }
@@ -272,6 +245,36 @@ fun SettingsScreen(onOpenMascot: () -> Unit = {}, onOpenRotina: () -> Unit = {},
                 }
             }
             vm.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+
+        SectionCard("Ler avisos do banco") {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Ler notificações dos bancos", Modifier.weight(1f))
+                Switch(checked = vm.captureEnabled, onCheckedChange = vm::onCaptureEnabled)
+            }
+            HorizontalDivider()
+            Text(
+                if (accessEnabled) "Permissão concedida." else "Permissão de acesso às notificações não concedida.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (accessEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            )
+            if (!accessEnabled) {
+                Button(onClick = { explicarAcesso = true }) { Text("Dar permissão") }
+            }
+        }
+
+        SectionCard("Planejar e lembretes") {
+            SecaoTreinadorAjustes(casaConectada = vm.syncConfigured && vm.householdCode != null, onAbrirTreinador = onOpenTreinador)
+        }
+
+        SectionCard("Mascote") {
+            Text("Escolha o mascote que acompanha você no Resumo.")
+            OutlinedButton(onClick = onOpenMascot) { Text("Mascote") }
+        }
+
+        SectionCard("Minha rotina") {
+            Text("Minha rotina — horários de trabalho, lazer, refeições e casa. O cenário do mascote muda junto.")
+            OutlinedButton(onClick = onOpenRotina) { Text("Minha rotina") }
         }
 
         SectionCard("Bancos") {

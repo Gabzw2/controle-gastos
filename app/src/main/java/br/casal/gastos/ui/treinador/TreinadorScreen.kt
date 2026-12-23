@@ -67,6 +67,7 @@ import br.casal.gastos.ui.theme.Espaco
 import br.casal.gastos.ui.theme.gastos
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
 
 /** Nome gentil de cada faixa do índice. */
 fun nomeFaixa(f: FaixaSaude): String = when (f.name) {
@@ -87,11 +88,10 @@ fun corFaixa(f: FaixaSaude): Color {
     }
 }
 
-/** Hub do treinador: pode gastar, índice, sequência, previsão, gatilhos e os atalhos para cada parte. */
+/** Aba "Planejar" (hub do treinador): pode gastar, os atalhos para cada parte e, abaixo, índice, sequência, previsão e gatilhos. */
 @Composable
 fun TreinadorScreen(
     vm: TreinadorViewModel,
-    onBack: () -> Unit,
     onAbrir: (String) -> Unit,
     onCheckin: () -> Unit,
 ) {
@@ -107,7 +107,7 @@ fun TreinadorScreen(
     LaunchedEffect(Unit) { vm.atualizarConferirRepetidos() }
     var editarRenda by rememberSaveable { mutableStateOf(false) }
 
-    TelaTreinador("Treinador", onBack) {
+    TelaTreinador("Planejar", onBack = null) {
         val p = painel
         if (p == null) {
             item(key = "carregando") {
@@ -153,12 +153,19 @@ fun TreinadorScreen(
                 onEditarRenda = { editarRenda = true },
             )
         }
-        item(key = "saude") { CartaoSaude(p.saude) }
-        item(key = "sequencia") { CartaoSequencia(p.sequencia, p.hoje, checkins, onCheckin) }
-        p.previsao?.let { prev -> item(key = "previsao") { CartaoPrevisao(prev) } }
-        if (p.gatilhos.amostraSuficiente) item(key = "gatilhos") { CartaoGatilhos(p.gatilhos) }
         item(key = "atalhos") {
             Column(verticalArrangement = Arrangement.spacedBy(Espaco.s)) {
+                val fixas = contas.filter { it.ativa }
+                val aPagar = fixas.filter { !ContaPaga.pagaEm(it.pagaMes, YearMonth.from(p.hoje)) }.sumOf { it.valorCents }
+                Atalho(
+                    Icons.Filled.Event, "Contas fixas",
+                    when {
+                        contas.isEmpty() -> "O que você paga todo mês: eu lembro antes"
+                        fixas.isEmpty() -> "Todas pausadas"
+                        aPagar > 0 -> "Falta pagar ${brl(aPagar)} neste mês"
+                        else -> "Tudo pago neste mês ✓"
+                    },
+                ) { onAbrir("contas") }
                 val ativas = p.dividas.filter { it.saldoAtualCents > 0 }
                 Atalho(
                     Icons.Filled.CreditCard, "Sair do vermelho",
@@ -177,10 +184,6 @@ fun TreinadorScreen(
                     if (p.envelopes.isEmpty()) "Combine um valor por categoria" else "${p.envelopes.count { it.pct < 100 }} de ${p.envelopes.size} dentro do limite",
                 ) { onAbrir("limites") }
                 Atalho(
-                    Icons.Filled.Event, "Contas fixas",
-                    if (contas.isEmpty()) "Luz, aluguel, internet: eu lembro antes de vencer" else "${contas.count { it.ativa }} ativas",
-                ) { onAbrir("contas") }
-                Atalho(
                     Icons.Filled.ShoppingCart, "Quero comprar",
                     desejos.count { it.estado.name == "ESPERANDO" }.let { n -> if (n == 0) "Espere 24 h antes de decidir" else "$n na lista de espera" },
                 ) { onAbrir("desejos") }
@@ -190,6 +193,10 @@ fun TreinadorScreen(
                 ) { onAbrir("conquistas") }
             }
         }
+        item(key = "saude") { CartaoSaude(p.saude) }
+        item(key = "sequencia") { CartaoSequencia(p.sequencia, p.hoje, checkins, onCheckin) }
+        p.previsao?.let { prev -> item(key = "previsao") { CartaoPrevisao(prev) } }
+        if (p.gatilhos.amostraSuficiente) item(key = "gatilhos") { CartaoGatilhos(p.gatilhos) }
     }
 
     if (editarRenda) {

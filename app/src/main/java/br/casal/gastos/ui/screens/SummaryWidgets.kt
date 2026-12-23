@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,7 +77,14 @@ data class LinhaTx(
 @Immutable
 data class PessoaFatia(val nome: String, val centavos: Long)
 
-/** Cartão base: fundo de superfície, linha fina e sombra bem leve. */
+/** Como cartões e títulos se adaptam quando há um cenário atrás deles (Resumo). */
+@Immutable
+class SobreCenario(val alfaCartao: Float, val texto: Color)
+
+/** null = tela com fundo liso (o normal). */
+val LocalSobreCenario = compositionLocalOf<SobreCenario?> { null }
+
+/** Cartão base: fundo de superfície, linha fina e sombra bem leve. Sobre um cenário fica levemente translúcido. */
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
@@ -85,16 +93,20 @@ fun AppCard(
 ) {
     val shape = MaterialTheme.shapes.large
     val border = BorderStroke(1.dp, MaterialTheme.gastos.hairline)
+    val cenario = LocalSobreCenario.current
+    val cor = MaterialTheme.colorScheme.surface.copy(alpha = cenario?.alfaCartao ?: 1f)
+    // a sombra apareceria por dentro do cartão translúcido
+    val sombra = if (cenario == null) 2.dp else 0.dp
     val inner: @Composable () -> Unit = { Column(Modifier.fillMaxWidth(), content = content) }
     if (onClick != null) {
         Surface(
-            onClick = onClick, modifier = modifier, shape = shape, color = MaterialTheme.colorScheme.surface,
-            border = border, shadowElevation = 2.dp, tonalElevation = 0.dp,
+            onClick = onClick, modifier = modifier, shape = shape, color = cor, contentColor = MaterialTheme.colorScheme.onSurface,
+            border = border, shadowElevation = sombra, tonalElevation = 0.dp,
         ) { inner() }
     } else {
         Surface(
-            modifier = modifier, shape = shape, color = MaterialTheme.colorScheme.surface,
-            border = border, shadowElevation = 2.dp, tonalElevation = 0.dp,
+            modifier = modifier, shape = shape, color = cor, contentColor = MaterialTheme.colorScheme.onSurface,
+            border = border, shadowElevation = sombra, tonalElevation = 0.dp,
         ) { inner() }
     }
 }
@@ -106,9 +118,11 @@ fun SectionHeader(titulo: String, modifier: Modifier = Modifier, acao: String? =
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(titulo, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+        Text(titulo, style = MaterialTheme.typography.titleMedium, color = LocalSobreCenario.current?.texto ?: MaterialTheme.colorScheme.onBackground)
         if (acao != null) {
-            TextButton(onClick = onAcao) { Text(acao, style = MaterialTheme.typography.labelLarge) }
+            TextButton(onClick = onAcao) {
+                Text(acao, style = MaterialTheme.typography.labelLarge, color = LocalSobreCenario.current?.texto ?: MaterialTheme.colorScheme.primary)
+            }
         }
     }
 }
@@ -126,23 +140,27 @@ fun SaldoCard(saldo: Long, ganhos: Long, gastos: Long, mesTxt: String, modifier:
     val g = MaterialTheme.gastos
     AppCard(modifier) {
         Column(Modifier.padding(Espaco.l), verticalArrangement = Arrangement.spacedBy(Espaco.m)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Saldo de $mesTxt", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Espaco.s)) {
+                Text("Saldo de $mesTxt", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (ganhos > 0 || gastos > 0) {
                     val ok = saldo >= 0
+                    // sem nenhum ganho lançado o saldo negativo só diz que falta anotar o que entrou
+                    val faltaGanho = !ok && ganhos == 0L
                     Row(
-                        Modifier.clip(CircleShape).background(if (ok) g.incomeSoft else g.expenseSoft)
+                        Modifier.clip(CircleShape)
+                            .background(if (ok) g.incomeSoft else if (faltaGanho) MaterialTheme.colorScheme.surfaceVariant else g.expenseSoft)
                             .padding(start = 6.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val tinta = if (ok) g.income else if (faltaGanho) MaterialTheme.colorScheme.onSurfaceVariant else g.expense
                         Icon(
-                            if (ok) Icons.Filled.Check else Icons.Filled.Warning, contentDescription = null,
-                            tint = if (ok) g.income else g.expense, modifier = Modifier.size(14.dp),
+                            if (ok) Icons.Filled.Check else if (faltaGanho) Icons.Filled.Info else Icons.Filled.Warning, contentDescription = null,
+                            tint = tinta, modifier = Modifier.size(14.dp),
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            if (ok) "No azul" else "No vermelho",
-                            style = MaterialTheme.typography.labelMedium, color = if (ok) g.income else g.expense,
+                            if (ok) "No azul" else if (faltaGanho) "Faltam os ganhos" else "No vermelho",
+                            style = MaterialTheme.typography.labelMedium, color = tinta,
                         )
                     }
                 }

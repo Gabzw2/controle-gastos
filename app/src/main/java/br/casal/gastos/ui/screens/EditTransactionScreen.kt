@@ -424,7 +424,7 @@ private fun CaixaRecorrente(vm: EditViewModel) {
                 Text("Repete todo mês", style = MaterialTheme.typography.bodyLarge)
                 Text(
                     when {
-                        vm.recorrente -> "Eu lembro você antes do dia. Fica em Treinador › Contas fixas."
+                        vm.recorrente -> "Eu lembro você antes do dia. Fica em Planejar › Contas fixas."
                         vm.eraRecorrente -> "Ao salvar, os próximos meses param. O que já foi lançado continua."
                         else -> "Aluguel, escola, internet: marque para não esquecer."
                     },
