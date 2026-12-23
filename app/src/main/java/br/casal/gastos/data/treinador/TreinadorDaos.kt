@@ -102,6 +102,9 @@ interface ContaFixaDao {
     @Query("SELECT * FROM contas_fixas WHERE deleted = 0")
     fun observeAtivos(): Flow<List<ContaFixaEntity>>
 
+    @Query("SELECT * FROM contas_fixas WHERE deleted = 0")
+    suspend fun getAtivos(): List<ContaFixaEntity>
+
     @Query("SELECT * FROM contas_fixas WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): ContaFixaEntity?
 

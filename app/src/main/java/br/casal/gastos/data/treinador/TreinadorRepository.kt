@@ -2,10 +2,13 @@ package br.casal.gastos.data.treinador
 
 import android.util.Log
 import br.casal.gastos.core.treinador.ContaPaga
+import br.casal.gastos.core.treinador.ContaRecorrente
 import br.casal.gastos.core.treinador.Estrategia
+import br.casal.gastos.core.treinador.GastoRecorrente
 import br.casal.gastos.core.treinador.MetasCalc
 import br.casal.gastos.core.treinador.Motivo
 import br.casal.gastos.core.treinador.Plano
+import br.casal.gastos.core.treinador.Recorrencia
 import br.casal.gastos.core.treinador.TipoDia
 import br.casal.gastos.data.AppDatabase
 import br.casal.gastos.data.UserPrefs
@@ -18,6 +21,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import java.time.YearMonth
+import java.util.UUID
 
 /** Renda, estratégia e extra das dívidas: sincronizados entre os dois celulares (tabela config_casa). */
 data class ConfigCasa(
@@ -296,6 +300,45 @@ class TreinadorRepository(db: AppDatabase, private val prefs: UserPrefs) {
         }
         if (alterou) notificar()
     }
+
+    /** Conta fixa de um gasto (vinculada a ele ou de mesmo nome), inclusive pausada. */
+    suspend fun contaDoGasto(txId: String, descricao: String, valorCents: Long): ContaFixaEntity? =
+        Recorrencia.contaDo(txId, descricao, valorCents, contaDao.getAtivos()) { it.recorrente() }
+
+    /**
+     * "Repete todo mês" marcado no lançamento: cria, reativa ou atualiza a conta fixa. [contaId] = conta que o
+     * formulário já mostrava; [antes] = o gasto antes desta edição (null = gasto novo).
+     */
+    suspend fun marcarRecorrente(contaId: String?, antes: GastoRecorrente?, gasto: GastoRecorrente, dia: Int, mesAtual: YearMonth) {
+        val alterou = escrita.withLock {
+            val atual = contaId?.let { contaDao.getById(it) }?.takeUnless { it.deleted }
+                ?: Recorrencia.contaDo(gasto.txId, gasto.descricao, gasto.valorCents, contaDao.getAtivos()) { it.recorrente() }
+            val nova = Recorrencia.aoMarcar(atual?.recorrente(), UUID.randomUUID().toString(), antes, gasto, dia, mesAtual)
+            if (nova == atual?.recorrente()) return@withLock false
+            contaDao.upsert(
+                ContaFixaEntity(
+                    id = nova.id, nome = nova.nome, valorCents = nova.valorCents, diaVencimento = nova.diaVencimento,
+                    categoria = nova.categoria, ativa = nova.ativa, pagaMes = nova.pagaMes,
+                    updatedAtMillis = carimbo(atual), deleted = false, syncPending = true,
+                )
+            )
+            true
+        }
+        if (alterou) notificar()
+    }
+
+    /** "Repete todo mês" desmarcado: a conta fica pausada; os lançamentos já feitos não mudam. */
+    suspend fun pausarConta(id: String) {
+        val alterou = escrita.withLock {
+            val atual = contaDao.getById(id)
+            if (atual == null || atual.deleted || !atual.ativa) return@withLock false
+            contaDao.upsert(atual.copy(ativa = false, updatedAtMillis = carimbo(atual), syncPending = true))
+            true
+        }
+        if (alterou) notificar()
+    }
+
+    private fun ContaFixaEntity.recorrente() = ContaRecorrente(id, nome, valorCents, diaVencimento, categoria, ativa, pagaMes)
 
     suspend fun salvarDesejo(d: DesejoEntity) {
         escrita.withLock {
