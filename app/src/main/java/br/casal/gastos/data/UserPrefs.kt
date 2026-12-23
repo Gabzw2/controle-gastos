@@ -150,6 +150,11 @@ class UserPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_NOTIFICACAO_PEDIDA, false)
         set(value) = prefs.edit().putBoolean(KEY_NOTIFICACAO_PEDIDA, value).apply()
 
+    /** Passos do cartão "Falta ligar" que a pessoa dispensou (nomes de PassoPreparo); seguem disponíveis nos Ajustes. */
+    var preparoDispensado: Set<String>
+        get() = prefs.getStringSet(KEY_PREPARO_DISPENSADO, null)?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet(KEY_PREPARO_DISPENSADO, HashSet(value)).apply()
+
     /** Ouvintes de mudança (o ouvinte deve ser mantido por quem registra: o SharedPreferences só guarda referência fraca). */
     /** Entrou numa casa: o treinador mostra "Confiram itens repetidos" (se houver) até o casal dispensar. */
     var conferirRepetidos: Boolean
@@ -177,6 +182,7 @@ class UserPrefs(context: Context) {
         const val KEY_RECOMPENSAS_LEGADO = "treinador_recompensas_legado"
         const val KEY_NOTIFICACAO_PEDIDA = "treinador_notificacao_pedida"
         const val KEY_CONFERIR_REPETIDOS = "treinador_conferir_repetidos"
+        const val KEY_PREPARO_DISPENSADO = "preparo_dispensado"
         const val KEY_MASCOT_ROTINA = "mascot_rotina"
         const val KEY_MASCOT_ESTACAO = "mascot_estacao"
         const val KEY_MASCOT_AMBIENTE = "mascot_ambiente"

@@ -58,12 +58,12 @@ import br.casal.gastos.ui.theme.gastos
 
 fun brl(centavos: Long): String = MoneyParser.formatBRL(centavos)
 
-/** Tela com barra de topo (voltar) e lista que rola. [conteudo] monta os itens. */
+/** Tela com barra de topo (voltar; sem a seta quando [onBack] é null, ex.: aba) e lista que rola. [conteudo] monta os itens. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelaTreinador(
     titulo: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     acoes: @Composable RowScope.() -> Unit = {},
     fab: @Composable () -> Unit = {},
     conteudo: LazyListScope.() -> Unit,
@@ -73,7 +73,9 @@ fun TelaTreinador(
             TopAppBar(
                 title = { Text(titulo, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
+                    }
                 },
                 actions = acoes,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),

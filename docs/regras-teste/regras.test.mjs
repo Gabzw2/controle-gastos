@@ -105,7 +105,7 @@ const TIPOS = {
   meta: { nome: 'Reserva', tipoMeta: 'RESERVA', alvoCents: 1, aporteMensalCents: 0, prazoEpochDay: null, criadaEmMillis: 1, concluidaEmMillis: 5 },
   movimento: { alvoTipo: 'DIVIDA', alvoId: 'd1', valorCents: 100, quandoMillis: 1, pessoa: 'Ana', txId: null },
   limite: { categoria: 'Lazer/Bar', limiteCents: 5000 },
-  conta: { nome: 'Luz', valorCents: 1, diaVencimento: 5, categoria: 'Casa', ativa: true, pagaMes: '2026-12' },
+  conta: { nome: 'Luz', valorCents: 1, diaVencimento: 5, categoria: 'Casa', ativa: true, pagaMes: '2026-12|tx:3f2b8c1e-5d47-4a90-9e1b-7c6a0d8f2b35' },
   desejo: { nome: 'Fone', valorCents: 1, criadoEmMillis: 1, lembrarEmMillis: 2, estado: 'ESPERANDO', decididoEmMillis: null, pessoa: 'Ana' },
   config: { valor: 'AVALANCHE' },
 };

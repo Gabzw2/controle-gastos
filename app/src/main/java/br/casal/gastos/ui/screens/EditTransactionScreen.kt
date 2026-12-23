@@ -4,9 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -14,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -49,11 +54,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.casal.gastos.core.CategoryGuesser
 import br.casal.gastos.core.TransactionType
+import br.casal.gastos.core.treinador.GastoRecorrente
 import br.casal.gastos.data.TransactionEntity
 import br.casal.gastos.data.TransactionRepository
 import br.casal.gastos.data.TxSource
 import br.casal.gastos.data.TxStatus
 import br.casal.gastos.data.UserPrefs
+import br.casal.gastos.data.treinador.TreinadorRepository
 import br.casal.gastos.mascot.MascotEventBus
 import br.casal.gastos.mascot.MascotEvents
 import br.casal.gastos.ui.CategoryDropdown
@@ -61,16 +68,19 @@ import br.casal.gastos.ui.centsToInput
 import br.casal.gastos.ui.containerViewModel
 import br.casal.gastos.ui.formatBR
 import br.casal.gastos.ui.parseAmountCents
+import br.casal.gastos.ui.treinador.CampoNumero
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZoneOffset
 
 class EditViewModel(
     private val repository: TransactionRepository,
     private val prefs: UserPrefs,
+    private val treinador: TreinadorRepository,
     private val id: String?,
 ) : ViewModel() {
     var type by mutableStateOf(TransactionType.EXPENSE)
@@ -92,7 +102,23 @@ class EditViewModel(
     var saving by mutableStateOf(false)
         private set
 
+    /** "Repete todo mês": o gasto vira (ou continua sendo) uma conta fixa. */
+    var recorrente by mutableStateOf(false)
+    private var diaDigitado by mutableStateOf<String?>(null)
+
+    /** Dia do mês da conta; enquanto ninguém mexe, acompanha a data do lançamento. */
+    var diaRecorrente: String
+        get() = diaDigitado ?: date.dayOfMonth.toString()
+        set(value) { diaDigitado = value.take(2) }
+
+    /** Conta fixa ativa deste gasto quando a tela abriu (null = não era recorrente). */
+    private var contaId: String? = null
+    val eraRecorrente: Boolean get() = contaId != null
+
     private var original: TransactionEntity? = null
+
+    /** Gasto como estava ao abrir (para a conta fixa só receber o que mudou). */
+    private var gastoAntes: GastoRecorrente? = null
     private var time: LocalTime = LocalTime.now()
     private val zone = ZoneId.systemDefault()
 
@@ -112,6 +138,14 @@ class EditViewModel(
                     val dt = Instant.ofEpochMilli(tx.occurredAtMillis).atZone(zone)
                     date = dt.toLocalDate()
                     time = dt.toLocalTime()
+                    if (tx.type == TransactionType.EXPENSE) {
+                        gastoAntes = GastoRecorrente(tx.id, tx.description, tx.amountCents, tx.category, YearMonth.from(date))
+                        treinador.contaDoGasto(tx.id, tx.description, tx.amountCents)?.takeIf { it.ativa }?.let { c ->
+                            contaId = c.id
+                            recorrente = true
+                            diaDigitado = c.diaVencimento.toString()
+                        }
+                    }
                 }
                 loading = false
             }
@@ -150,12 +184,27 @@ class EditViewModel(
             error = "Informe uma descrição"
             return
         }
+        val repete = recorrente && type == TransactionType.EXPENSE
+        val dia = diaRecorrente.toIntOrNull()?.takeIf { it in 1..31 }
+        if (repete && dia == null) {
+            error = "Informe o dia do mês, de 1 a 31"
+            return
+        }
         error = null
         saving = true
         val millis = date.atTime(time).atZone(zone).toInstant().toEpochMilli()
         viewModelScope.launch {
             try {
-                gravar(cents, millis)
+                val txId = gravar(cents, millis)
+                if (repete && dia != null) {
+                    val gasto = GastoRecorrente(txId, description, cents, category, YearMonth.from(date))
+                    treinador.marcarRecorrente(contaId, gastoAntes, gasto, dia, YearMonth.now(zone))
+                } else {
+                    // desmarcou (ou virou ganho): os próximos meses param, o histórico fica
+                    contaId?.let { treinador.pausarConta(it) }
+                }
+                // o mascote do Resumo reage ao voltar: ganho -> comemora, gasto alto -> assusta
+                MascotEventBus.post(MascotEvents.forTransaction(type == TransactionType.INCOME, cents))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -168,41 +217,40 @@ class EditViewModel(
         }
     }
 
-    private suspend fun gravar(cents: Long, millis: Long) {
-        run {
-            val o = original
-            if (o == null) {
-                repository.addManual(
-                    TransactionEntity(
-                        amountCents = cents,
-                        type = type,
-                        description = description.trim(),
-                        category = category,
-                        person = person.trim().ifBlank { "Eu" },
-                        bankName = null,
-                        source = TxSource.MANUAL,
-                        status = TxStatus.CONFIRMED,
-                        occurredAtMillis = millis,
-                        note = note.trim().ifBlank { null },
-                    ),
-                )
-            } else {
-                repository.update(
-                    o.copy(
-                        amountCents = cents,
-                        type = type,
-                        description = description.trim(),
-                        category = category,
-                        person = person.trim().ifBlank { "Eu" },
-                        occurredAtMillis = millis,
-                        note = note.trim().ifBlank { null },
-                    ),
-                )
-                if (o.status == TxStatus.PENDING_REVIEW) repository.confirm(o.id)
-            }
-            // o mascote do Resumo reage ao voltar: ganho -> comemora, gasto alto -> assusta
-            MascotEventBus.post(MascotEvents.forTransaction(type == TransactionType.INCOME, cents))
+    /** Grava o lançamento e devolve o id. */
+    private suspend fun gravar(cents: Long, millis: Long): String {
+        val o = original
+        if (o == null) {
+            val novo = TransactionEntity(
+                amountCents = cents,
+                type = type,
+                description = description.trim(),
+                category = category,
+                person = person.trim().ifBlank { "Eu" },
+                bankName = null,
+                source = TxSource.MANUAL,
+                status = TxStatus.CONFIRMED,
+                occurredAtMillis = millis,
+                note = note.trim().ifBlank { null },
+            )
+            repository.addManual(novo)
+            // se a conta fixa falhar e a pessoa tocar em Salvar de novo, edita este em vez de criar outro
+            original = novo
+            return novo.id
         }
+        repository.update(
+            o.copy(
+                amountCents = cents,
+                type = type,
+                description = description.trim(),
+                category = category,
+                person = person.trim().ifBlank { "Eu" },
+                occurredAtMillis = millis,
+                note = note.trim().ifBlank { null },
+            ),
+        )
+        if (o.status == TxStatus.PENDING_REVIEW) repository.confirm(o.id)
+        return o.id
     }
 }
 
@@ -210,7 +258,7 @@ class EditViewModel(
 @Composable
 fun EditTransactionScreen(transactionId: String?, onClose: () -> Unit) {
     val vm = containerViewModel(key = "edit-${transactionId ?: "new"}") {
-        EditViewModel(it.repository, it.prefs, transactionId)
+        EditViewModel(it.repository, it.prefs, it.treinador, transactionId)
     }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val focoValor = remember { FocusRequester() }
@@ -313,6 +361,12 @@ fun EditTransactionScreen(transactionId: String?, onClose: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            if (vm.type == TransactionType.EXPENSE) {
+                CaixaRecorrente(vm)
+            } else if (vm.eraRecorrente) {
+                Text("Como virou ganho, deixa de repetir todo mês.", style = MaterialTheme.typography.bodySmall)
+            }
+
             OutlinedTextField(
                 value = vm.note,
                 onValueChange = { vm.note = it },
@@ -353,5 +407,32 @@ fun EditTransactionScreen(transactionId: String?, onClose: () -> Unit) {
         ) {
             DatePicker(state = pickerState)
         }
+    }
+}
+
+/** "Repete todo mês" + dia. Marcar cria a conta fixa; desmarcar pausa (o que já foi lançado fica). */
+@Composable
+private fun CaixaRecorrente(vm: EditViewModel) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .toggleable(value = vm.recorrente, role = Role.Checkbox, onValueChange = { vm.recorrente = it }),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = vm.recorrente, onCheckedChange = null)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text("Repete todo mês", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    when {
+                        vm.recorrente -> "Eu lembro você antes do dia. Fica em Planejar › Contas fixas."
+                        vm.eraRecorrente -> "Ao salvar, os próximos meses param. O que já foi lançado continua."
+                        else -> "Aluguel, escola, internet: marque para não esquecer."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (vm.recorrente) CampoNumero(vm.diaRecorrente, { vm.diaRecorrente = it }, "Todo dia (1 a 31)")
     }
 }

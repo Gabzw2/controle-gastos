@@ -172,7 +172,7 @@ service cloud.firestore {
         function contaValida(d) {
           return campos(d, ['nome', 'valorCents', 'diaVencimento', 'categoria', 'ativa', 'pagaMes'])
             && texto(d.nome, 200) && dinheiro(d.valorCents) && dia(d.diaVencimento) && texto(d.categoria, 200)
-            && d.ativa is bool && textoOuNulo(d.get('pagaMes', null), 20);
+            && d.ativa is bool && textoOuNulo(d.get('pagaMes', null), 100);
         }
         function desejoValido(d) {
           return campos(d, ['nome', 'valorCents', 'criadoEmMillis', 'lembrarEmMillis', 'estado', 'decididoEmMillis', 'pessoa'])
