@@ -2,6 +2,7 @@ package br.casal.gastos
 
 import android.content.Context
 import br.casal.gastos.data.AppDatabase
+import br.casal.gastos.data.NomesLembrados
 import br.casal.gastos.data.TransactionRepository
 import br.casal.gastos.data.UserPrefs
 import br.casal.gastos.data.treinador.PainelTreinador
@@ -13,6 +14,7 @@ class AppContainer(context: Context) {
 
     val database: AppDatabase = AppDatabase.create(appContext)
     val repository: TransactionRepository = TransactionRepository(database.transactionDao())
+    val nomes: NomesLembrados = NomesLembrados(database.nomeLembradoDao())
     val prefs: UserPrefs = UserPrefs(appContext)
 
     /** Dívidas, metas, limites, contas fixas, desejos, config da casa, check-ins, motivos e conquistas. */

@@ -245,7 +245,8 @@ class LerPrintViewModel(
                     id = t.id,
                     valorCents = t.amountCents,
                     tipo = t.type,
-                    descricao = t.description,
+                    // com nome lembrado a descrição é a escolhida pela pessoa; o print traz o nome do banco
+                    descricao = t.nomeOriginal ?: t.description,
                     quando = LocalDateTime.ofInstant(Instant.ofEpochMilli(t.occurredAtMillis), zona),
                     pendente = t.status == TxStatus.PENDING_REVIEW,
                     horaConfiavel = t.source == TxSource.NOTIFICATION ||

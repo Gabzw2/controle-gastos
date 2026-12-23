@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -22,20 +23,27 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import br.casal.gastos.core.MoneyParser
+import br.casal.gastos.core.NameQuality
 import br.casal.gastos.core.TransactionType
+import br.casal.gastos.data.NomesLembrados
 import br.casal.gastos.data.TransactionEntity
 import br.casal.gastos.data.TransactionRepository
+import br.casal.gastos.data.TxStatus
 import br.casal.gastos.mascot.MascotEvent
 import br.casal.gastos.mascot.MascotEventBus
 import br.casal.gastos.ui.CategoryDropdown
@@ -47,13 +55,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class ReviewViewModel(private val repository: TransactionRepository) : ViewModel() {
+class ReviewViewModel(
+    private val repository: TransactionRepository,
+    private val nomes: NomesLembrados,
+) : ViewModel() {
     /** null = ainda lendo o banco (não mostra "Nada para revisar" antes da hora). */
     val pending: StateFlow<List<TransactionEntity>?> = repository.observePending()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    fun confirm(id: String) {
-        viewModelScope.launch { repository.confirm(id) }
+    /** Confirma com o nome escolhido e lembra nome e categoria para a próxima notificação igual. */
+    fun confirm(id: String, nome: String) {
+        viewModelScope.launch {
+            val tx = repository.getById(id) ?: return@launch
+            val escolhido = nome.trim().ifBlank { tx.description }
+            repository.update(tx.copy(description = escolhido, status = TxStatus.CONFIRMED))
+            nomes.lembrar(tx.nomeOriginal, tx.type, escolhido, tx.category)
+        }
     }
 
     fun discard(tx: TransactionEntity) {
@@ -73,7 +90,7 @@ class ReviewViewModel(private val repository: TransactionRepository) : ViewModel
 
 @Composable
 fun ReviewScreen(onEdit: (String) -> Unit) {
-    val vm = containerViewModel { ReviewViewModel(it.repository) }
+    val vm = containerViewModel { ReviewViewModel(it.repository, it.nomes) }
     val pendentes by vm.pending.collectAsStateWithLifecycle()
     val pending = pendentes.orEmpty()
     val snackbar = remember { SnackbarHostState() }
@@ -111,7 +128,7 @@ fun ReviewScreen(onEdit: (String) -> Unit) {
                     PendingCard(
                         tx = tx,
                         onCategory = { vm.changeCategory(tx, it) },
-                        onConfirm = { vm.confirm(tx.id) },
+                        onConfirm = { nome -> vm.confirm(tx.id, nome) },
                         onEdit = { onEdit(tx.id) },
                         onDiscard = { descartar(tx) },
                     )
@@ -126,11 +143,15 @@ fun ReviewScreen(onEdit: (String) -> Unit) {
 private fun PendingCard(
     tx: TransactionEntity,
     onCategory: (String) -> Unit,
-    onConfirm: () -> Unit,
+    onConfirm: (nome: String) -> Unit,
     onEdit: () -> Unit,
     onDiscard: () -> Unit,
 ) {
     val isIncome = tx.type == TransactionType.INCOME
+    // nome estranho de maquininha que ainda não foi trocado (com nome lembrado, a descrição já veio diferente)
+    val original = tx.nomeOriginal
+    val perguntar = original != null && NameQuality.isStrange(original) && tx.description == NameQuality.prettify(original)
+    var nome by rememberSaveable(tx.id, tx.description) { mutableStateOf(tx.description) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -145,7 +166,20 @@ private fun PendingCard(
                     color = if (isIncome) incomeColor() else expenseColor(),
                 )
             }
-            Text(tx.description, style = MaterialTheme.typography.titleMedium)
+            if (perguntar) {
+                OutlinedTextField(
+                    value = nome,
+                    onValueChange = { nome = it.take(60) },
+                    label = { Text(if (isIncome) "Quem pagou?" else "Que lugar ou pessoa é essa?") },
+                    supportingText = {
+                        Text("No banco: $original. Eu lembro na próxima vez.", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Text(tx.description, style = MaterialTheme.typography.titleMedium)
+            }
             CategoryDropdown(
                 selected = tx.category,
                 onSelected = onCategory,
@@ -153,7 +187,7 @@ private fun PendingCard(
                 label = "Categoria sugerida",
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onConfirm) { Text("Confirmar") }
+                Button(onClick = { onConfirm(nome) }) { Text("Confirmar") }
                 OutlinedButton(onClick = onEdit) { Text("Editar") }
                 TextButton(onClick = onDiscard) { Text("Descartar") }
             }

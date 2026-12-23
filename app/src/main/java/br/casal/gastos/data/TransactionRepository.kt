@@ -164,7 +164,7 @@ class TransactionRepository(private val dao: TransactionDao) {
                 Mescla.Local(it.updatedAtMillis, aguardandoRevisao = it.status == TxStatus.PENDING_REVIEW)
             }
             if (!Mescla.aplicarRemoto(foto, remoto.updatedAtMillis)) return@withLock
-            dao.upsert(remoto.copy(id = local?.id ?: remoto.id, syncPending = false))
+            dao.upsert(remoto.copy(id = local?.id ?: remoto.id, syncPending = false, nomeOriginal = local?.nomeOriginal))
         }
     }
 

@@ -28,4 +28,6 @@ data class TransactionEntity(
     @ColumnInfo(defaultValue = "0") val deleted: Boolean = false,
     /** Mudança local ainda não confirmada pelo Firestore (limpa quando o set() é confirmado). */
     @ColumnInfo(defaultValue = "0") val syncPending: Boolean = false,
+    /** Nome como veio na notificação (base da memória de nomes). Só neste aparelho, não sobe para a nuvem. */
+    val nomeOriginal: String? = null,
 )

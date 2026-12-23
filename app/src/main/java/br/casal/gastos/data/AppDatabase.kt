@@ -34,8 +34,9 @@ import br.casal.gastos.data.treinador.TxMotivoEntity
         DividaEntity::class, MetaEntity::class, MovimentoEntity::class, LimiteEntity::class,
         ContaFixaEntity::class, DesejoEntity::class, ConfigEntity::class,
         CheckinEntity::class, TxMotivoEntity::class, ConquistaEntity::class,
+        NomeLembradoEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -51,6 +52,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun checkinDao(): CheckinDao
     abstract fun txMotivoDao(): TxMotivoDao
     abstract fun conquistaDao(): ConquistaDao
+    abstract fun nomeLembradoDao(): NomeLembradoDao
 
     companion object {
         /**
@@ -112,9 +114,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v3 -> v4: nome original da notificação e memória de nomes (só no aparelho, não sincroniza). */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `transactions` ADD COLUMN `nomeOriginal` TEXT")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `nomes_lembrados` (`chave` TEXT NOT NULL, `nome` TEXT NOT NULL, `categoria` TEXT NOT NULL, `atualizadoEmMillis` INTEGER NOT NULL, PRIMARY KEY(`chave`))"
+                )
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "gastos.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }
