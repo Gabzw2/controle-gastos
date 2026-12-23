@@ -2,6 +2,8 @@ package br.casal.gastos.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import android.app.Activity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +64,10 @@ import androidx.lifecycle.viewModelScope
 import br.casal.gastos.core.TransactionType
 import br.casal.gastos.data.TransactionEntity
 import br.casal.gastos.data.TransactionRepository
+import br.casal.gastos.cenario.CarregarFundo
+import br.casal.gastos.cenario.CenaDoFundo
+import br.casal.gastos.cenario.FaixaEmenda
+import br.casal.gastos.cenario.FundoDoMundo
 import br.casal.gastos.mascot.FalaTx
 import br.casal.gastos.core.treinador.Motivo
 import br.casal.gastos.core.treinador.falas.AcoesFala
@@ -133,12 +140,13 @@ private fun TransactionEntity.paraFala() = FalaTx(
 )
 
 /** Recolhe o palco enquanto a lista rola (nunca some): consome a rolagem para cima primeiro, devolve ao descer até o topo. */
-private class ColapsoPalco(private val maxPx: () -> Float, inicial: Float = 0f) : NestedScrollConnection {
+private class ColapsoPalco(private val maxPx: () -> Float, inicial: Float = 0f, private val fundo: CenaDoFundo? = null) : NestedScrollConnection {
     var offset by mutableFloatStateOf(inicial)
 
     companion object {
         /** Guarda o quanto o palco estava recolhido (rotação / volta de outra aba). */
-        fun saver(maxPx: () -> Float) = Saver<ColapsoPalco, Float>(save = { it.offset }, restore = { ColapsoPalco(maxPx, it) })
+        fun saver(fundo: CenaDoFundo, maxPx: () -> Float) =
+            Saver<ColapsoPalco, Float>(save = { it.offset }, restore = { ColapsoPalco(maxPx, it, fundo) })
     }
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -153,6 +161,7 @@ private class ColapsoPalco(private val maxPx: () -> Float, inicial: Float = 0f) 
     }
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (fundo != null && consumed.y != 0f) fundo.rolado = (fundo.rolado - consumed.y).coerceAtLeast(0f)
         if (available.y > 0f && offset > 0f) {
             val novo = (offset - available.y).coerceAtLeast(0f)
             val usado = offset - novo
@@ -336,6 +345,18 @@ fun SummaryScreen(
         onDispose { if (antes != null) controle?.isAppearanceLightStatusBars = antes }
     }
 
+    // a cena do mascote continua atrás dos cartões; cartões e títulos se ajustam ao claro/escuro dela
+    val fundo = remember { CenaDoFundo() }
+    CarregarFundo(fundo, temaEscuro = isSystemInDarkTheme())
+    val escuro = fundo.textura?.escuro
+    val sobre = remember(escuro) {
+        when (escuro) {
+            null -> null
+            true -> SobreCenario(ALFA_CARTAO_ESCURO, Color.White)
+            false -> SobreCenario(ALFA_CARTAO_CLARO, Color(0xFF101918))
+        }
+    }
+
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -345,8 +366,8 @@ fun SummaryScreen(
         // palco quadrado no celular em pé; em paisagem/tablet no máximo 55% da altura (o conteúdo não some)
         val alturaBasePx = with(densidade) { min(maxWidth.toPx(), maxHeight.toPx() * 0.55f) }
         val alturaBase by rememberUpdatedState(alturaBasePx)
-        val colapso = rememberSaveable(saver = ColapsoPalco.saver { alturaBase * COLAPSO_MAX }) {
-            ColapsoPalco({ alturaBase * COLAPSO_MAX })
+        val colapso = rememberSaveable(saver = ColapsoPalco.saver(fundo) { alturaBase * COLAPSO_MAX }) {
+            ColapsoPalco({ alturaBase * COLAPSO_MAX }, fundo = fundo)
         }
 
         Column(Modifier.fillMaxSize().nestedScroll(colapso)) {
@@ -377,37 +398,48 @@ fun SummaryScreen(
                 falasTreinador = falasTreinador,
                 onAcaoFala = acaoFala,
                 faixaSaude = painelDoMes?.saude?.faixa?.name,
+                fundo = fundo,
             )
-            ResumoConteudo(
-                ui = ui, fatias = fatias, linhas = linhas, mes = month, pendentes = pendingCount,
-                estado = estado, reduzirMovimento = rememberReducedMotion(),
-                onOpenReview = onOpenReview, onOpenTransaction = onOpenTransaction,
-                onOpenTransactions = onOpenTransactions, onAdd = onAdd,
-                modifier = Modifier.weight(1f),
-                mesVazio = dadosProntos && items.isEmpty(),
-                onAtivarNotificacoes = if (acessoNotificacoes || PassoPreparo.LER_BANCO in preparo) null else ({ explicarAcesso = true }),
-                cartaoPreparo = if (preparo.isEmpty()) null else ({
-                    CartaoPreparo(
-                        preparo,
-                        onAbrir = { passo ->
-                            when (passo) {
-                                PassoPreparo.LER_BANCO -> explicarAcesso = true
-                                PassoPreparo.AVISOS -> pedirAvisos()
-                                PassoPreparo.CASAL -> onOpenSettings()
-                                PassoPreparo.NOME -> pedirNome = true
-                            }
-                        },
-                        onDispensar = { passo ->
-                            container.prefs.preparoDispensado = container.prefs.preparoDispensado + passo.name
-                            preparo = lerPreparo()
-                        },
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                FundoDoMundo(fundo, Modifier.fillMaxSize())
+                CompositionLocalProvider(LocalSobreCenario provides sobre) {
+                    ResumoConteudo(
+                        ui = ui, fatias = fatias, linhas = linhas, mes = month, pendentes = pendingCount,
+                        estado = estado, reduzirMovimento = rememberReducedMotion(),
+                        onOpenReview = onOpenReview, onOpenTransaction = onOpenTransaction,
+                        onOpenTransactions = onOpenTransactions, onAdd = onAdd,
+                        modifier = Modifier.fillMaxSize(),
+                        mesVazio = dadosProntos && items.isEmpty(),
+                        onAtivarNotificacoes = if (acessoNotificacoes || PassoPreparo.LER_BANCO in preparo) null else ({ explicarAcesso = true }),
+                        cartaoPreparo = if (preparo.isEmpty()) null else ({
+                            CartaoPreparo(
+                                preparo,
+                                onAbrir = { passo ->
+                                    when (passo) {
+                                        PassoPreparo.LER_BANCO -> explicarAcesso = true
+                                        PassoPreparo.AVISOS -> pedirAvisos()
+                                        PassoPreparo.CASAL -> onOpenSettings()
+                                        PassoPreparo.NOME -> pedirNome = true
+                                    }
+                                },
+                                onDispensar = { passo ->
+                                    container.prefs.preparoDispensado = container.prefs.preparoDispensado + passo.name
+                                    preparo = lerPreparo()
+                                },
+                            )
+                        }),
+                        cartaoTreinador = painelDoMes?.let { p -> { CartaoTreinador(p, onAbrir = onAbrirRota, onCheckin = onCheckin) } },
                     )
-                }),
-                cartaoTreinador = painelDoMes?.let { p -> { CartaoTreinador(p, onAbrir = onAbrirRota, onCheckin = onCheckin) } },
-            )
+                }
+                FaixaEmenda(fundo, noPalco = false, Modifier.align(Alignment.TopCenter).fillMaxWidth().height(12.dp))
+            }
         }
     }
 }
 
 /** Quanto do palco recolhe ao rolar (fração da altura do palco inteiro): de 1,0 até 0,70. */
 private const val COLAPSO_MAX = 0.30f
+
+/** Opacidade dos cartões sobre a cena: deixa o cenário aparecer sem atrapalhar a leitura. */
+private const val ALFA_CARTAO_ESCURO = 0.90f
+private const val ALFA_CARTAO_CLARO = 0.86f

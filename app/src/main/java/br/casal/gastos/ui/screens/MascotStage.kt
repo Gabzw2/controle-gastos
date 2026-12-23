@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +47,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import br.casal.gastos.cenario.CenaDoFundo
+import br.casal.gastos.cenario.FaixaEmenda
 import br.casal.gastos.cenario.MascotBackgroundView
 import br.casal.gastos.cenario.CenarioGeom
 import br.casal.gastos.cenario.Mundo
@@ -123,6 +126,8 @@ fun MascotStage(
     onAcaoFala: (Fala, FalaAcao) -> Unit = { _, _ -> },
     /** Faixa do índice de saúde (nome da FaixaSaude) quando há painel do mês corrente; null = humor pelo saldo. */
     faixaSaude: String? = null,
+    /** Fundo do Resumo que continua a cena por baixo dos cartões; null = palco solto, com a borda arredondada. */
+    fundo: CenaDoFundo? = null,
 ) {
     val context = LocalContext.current
     val prefs = rememberContainer().prefs
@@ -171,7 +176,10 @@ fun MascotStage(
         ambiente.iconeRotina(noite = periodo == PeriodoDia.NOITE) to texto
     }
 
-    val mundo = remember { MundoCena() }
+    val mundo = remember(fundo) { fundo?.mundo ?: MundoCena() }
+    if (fundo != null && skin != null) {
+        SideEffect { fundo.tema = tema; fundo.ambiente = ambiente; fundo.periodo = periodo }
+    }
     val controller = remember { MascotController() }
     val visual = remember { PalcoVisual() }
 
@@ -248,9 +256,9 @@ fun MascotStage(
                 val p = m.measure(Constraints.fixed(w, h))
                 layout(w, h) { p.place(0, 0) }
             }
-            .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
+            .clip(if (fundo != null) RectangleShape else RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
             .background(Color(0xFF10201F))
-            .onSizeChanged { visual.largura = it.width.toFloat(); visual.altura = it.height.toFloat() },
+            .onSizeChanged { visual.largura = it.width.toFloat(); visual.altura = it.height.toFloat(); fundo?.alturaPalco = it.height.toFloat() },
     ) {
         MascotBackgroundView(ambiente, periodo, tema, Modifier.fillMaxSize(), mundo = mundo, estacao = estacao)
         MascotView(
@@ -270,6 +278,9 @@ fun MascotStage(
             estacao = estacao,
         )
         MascotBackgroundView(ambiente, periodo, tema, Modifier.fillMaxSize(), frente = true, mundo = mundo, estacao = estacao)
+
+        // a arte perde o foco no pé do palco e vira o fundo dos cartões: um cenário só, sem linha entre os dois
+        if (fundo != null) FaixaEmenda(fundo, noPalco = true, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(84.dp))
 
         PalcoSobreposicoes(
             visual, onAbrir = abrir, onAlerta = onAlerta, onTrocarMascote = onTrocarMascote,
