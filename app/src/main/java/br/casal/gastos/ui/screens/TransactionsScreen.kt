@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,8 +53,10 @@ import java.time.format.TextStyle
 fun TransactionsScreen(onEdit: (String) -> Unit) {
     val vm = containerViewModel { MonthViewModel(it.repository) }
     val month by vm.month.collectAsStateWithLifecycle()
-    val items by vm.transactions.collectAsStateWithLifecycle()
-    var toDelete by remember { mutableStateOf<TransactionEntity?>(null) }
+    val carregado by vm.carregado.collectAsStateWithLifecycle()
+    val items = carregado?.itens ?: emptyList()
+    var toDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    val toDelete = items.firstOrNull { it.id == toDeleteId }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.atualizarMesAtual() }
 
     val grouped = remember(items) {
@@ -65,7 +68,9 @@ fun TransactionsScreen(onEdit: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
         MonthSelector(month, vm::shift)
-        if (items.isEmpty()) {
+        if (carregado == null) {
+            // ainda lendo o banco: não pisca "Nenhum lançamento"
+        } else if (items.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     "Nenhum lançamento neste mês. Toque em + para adicionar.",
@@ -76,13 +81,13 @@ fun TransactionsScreen(onEdit: (String) -> Unit) {
         } else {
             LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
                 grouped.forEach { (date, list) ->
-                    item(key = "h$date") { DayHeader(date) }
-                    items(list, key = { it.id }) { tx ->
+                    item(key = "h$date", contentType = "dia") { DayHeader(date) }
+                    items(list, key = { it.id }, contentType = { "lancamento" }) { tx ->
                         TransactionRow(
                             tx = tx,
                             onClick = { onEdit(tx.id) },
                             onEdit = { onEdit(tx.id) },
-                            onDelete = { toDelete = tx },
+                            onDelete = { toDeleteId = tx.id },
                         )
                         HorizontalDivider()
                     }
@@ -93,16 +98,16 @@ fun TransactionsScreen(onEdit: (String) -> Unit) {
 
     toDelete?.let { tx ->
         AlertDialog(
-            onDismissRequest = { toDelete = null },
+            onDismissRequest = { toDeleteId = null },
             title = { Text("Apagar lançamento?") },
             text = { Text("\"${tx.description}\" (${MoneyParser.formatBRL(tx.amountCents)}) será apagado.") },
             confirmButton = {
                 TextButton(onClick = {
                     vm.delete(tx.id)
-                    toDelete = null
+                    toDeleteId = null
                 }) { Text("Apagar") }
             },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { toDeleteId = null }) { Text("Cancelar") } },
         )
     }
 }

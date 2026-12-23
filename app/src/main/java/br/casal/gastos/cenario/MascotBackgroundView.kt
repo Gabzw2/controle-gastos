@@ -19,6 +19,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import br.casal.gastos.core.cenario.Ambiente
 import br.casal.gastos.core.cenario.Estacao
 import br.casal.gastos.core.cenario.PeriodoDia
+import br.casal.gastos.mascot.RitmoQuadros
 import br.casal.gastos.mascot.rememberReducedMotion
 
 /**
@@ -59,6 +60,7 @@ fun MascotBackgroundView(
             var ant = 0L
             while (true) {
                 withFrameNanos { ns ->
+                    if (!RitmoQuadros.palco.desenhar(ns)) return@withFrameNanos
                     // relógio global (mesmo valor para fundo e frente no mesmo quadro)
                     t = ((ns / 1_000_000_000.0) % CENARIO_CICLO_S).toFloat()
                     if (ant != 0L && cena.fade.atualizar((ns - ant) / 1e9f)) revFade++

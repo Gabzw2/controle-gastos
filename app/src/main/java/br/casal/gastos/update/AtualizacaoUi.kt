@@ -1,5 +1,6 @@
 package br.casal.gastos.update
 
+import android.app.Application
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,44 +23,112 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.withResumed
+import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import java.util.Locale
+
+/**
+ * Oferta e download da versão nova. Fica num ViewModel para girar a tela não fechar o aviso (que só voltaria 6 h depois)
+ * nem cancelar o download no meio.
+ */
+class AtualizacaoViewModel(private val app: Application) : AndroidViewModel(app) {
+    var nova by mutableStateOf<NovaVersao?>(null)
+        private set
+
+    /** null = ainda não começou; -1 = tamanho desconhecido. */
+    var progresso by mutableStateOf<Float?>(null)
+        private set
+    var erro by mutableStateOf<String?>(null)
+        private set
+    var baixando by mutableStateOf(false)
+        private set
+
+    /** APK pronto, esperando a tela estar aberta para chamar o instalador. */
+    var pronto by mutableStateOf<File?>(null)
+        private set
+    private var download: Job? = null
+    private var verificou = false
+
+    fun verificarAoAbrir() {
+        if (verificou) return
+        verificou = true
+        viewModelScope.launch {
+            try {
+                Atualizador.verificarSeHora(app)?.let { nova = it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // sem verificação desta vez: tenta na próxima abertura
+            }
+        }
+    }
+
+    fun oferecer(versao: NovaVersao) { nova = versao }
+
+    fun baixar() {
+        val versao = nova ?: return
+        if (baixando) return
+        erro = null
+        progresso = 0f
+        baixando = true
+        download = viewModelScope.launch {
+            try {
+                pronto = Atualizador.baixar(app, versao) { p -> progresso = p }
+                progresso = 1f
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                falhou("Não deu para baixar. Confira a internet e tente de novo.")
+            } finally {
+                baixando = false
+            }
+        }
+    }
+
+    fun cancelar() {
+        download?.cancel()
+        progresso = null
+    }
+
+    fun falhou(mensagem: String) {
+        erro = mensagem
+        progresso = null
+        pronto = null
+    }
+
+    fun fechar(adiou: Boolean = false) {
+        if (adiou) nova?.let { Atualizador.adiar(app, it) }
+        nova = null
+        progresso = null
+        erro = null
+        pronto = null
+    }
+}
 
 /** Ao abrir o app: verifica (no máximo a cada 6 h) e oferece a versão nova. Fica junto do AppNav na MainActivity. */
 @Composable
-fun AtualizacaoAutomatica() {
-    val context = LocalContext.current
-    var nova by remember { mutableStateOf<NovaVersao?>(null) }
-    LaunchedEffect(Unit) {
-        nova = try {
-            Atualizador.verificarSeHora(context.applicationContext)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            null
-        }
-    }
-    nova?.let { v ->
-        DialogoAtualizacao(v, onFechar = { adiou ->
-            if (adiou) Atualizador.adiar(context.applicationContext, v)
-            nova = null
-        })
-    }
+fun AtualizacaoAutomatica(vm: AtualizacaoViewModel = viewModel()) {
+    LaunchedEffect(vm) { vm.verificarAoAbrir() }
+    if (vm.nova != null) DialogoAtualizacao(vm, onDepois = { vm.fechar(adiou = true) })
 }
 
 /** Conteúdo do cartão "Atualizações" dos Ajustes: versão instalada e botão para procurar agora. */
 @Composable
-fun SecaoAtualizacao() {
+fun SecaoAtualizacao(vm: AtualizacaoViewModel = viewModel()) {
     val context = LocalContext.current
     val escopo = rememberCoroutineScope()
     val versaoAtual = remember { "${Atualizador.nomeVersaoInstalada(context)} (nº ${Atualizador.versaoInstalada(context)})" }
     var procurando by remember { mutableStateOf(false) }
     var aviso by remember { mutableStateOf<String?>(null) }
-    var nova by remember { mutableStateOf<NovaVersao?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Versão instalada: $versaoAtual")
@@ -74,7 +143,7 @@ fun SecaoAtualizacao() {
                 aviso = null
                 escopo.launch {
                     when (val r = Atualizador.verificar(context.applicationContext)) {
-                        is Verificacao.Disponivel -> nova = r.versao
+                        is Verificacao.Disponivel -> vm.oferecer(r.versao)
                         Verificacao.EmDia -> aviso = "Você já está na versão mais nova."
                         Verificacao.SemConexao -> aviso = "Sem conexão. Tente de novo mais tarde."
                         Verificacao.Indisponivel -> aviso = "Ainda não há versão publicada para baixar."
@@ -86,46 +155,39 @@ fun SecaoAtualizacao() {
         aviso?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
 
-    nova?.let { v -> DialogoAtualizacao(v, onFechar = { nova = null }) }
+    if (vm.nova != null) DialogoAtualizacao(vm, onDepois = { vm.fechar() })
 }
 
 /**
  * Pergunta, baixa (com progresso) e abre o instalador do Android.
- * [onFechar] recebe true quando a pessoa escolheu "Depois".
+ * [onDepois]: a pessoa escolheu não atualizar agora.
  */
 @Composable
-fun DialogoAtualizacao(versao: NovaVersao, onFechar: (adiou: Boolean) -> Unit) {
+fun DialogoAtualizacao(vm: AtualizacaoViewModel, onDepois: () -> Unit) {
+    val versao = vm.nova ?: return
     val context = LocalContext.current
-    val escopo = rememberCoroutineScope()
-    var progresso by remember { mutableStateOf<Float?>(null) } // null = ainda não começou; -1 = tamanho desconhecido
-    var erro by remember { mutableStateOf<String?>(null) }
-    var download by remember { mutableStateOf<Job?>(null) }
+    val baixando = vm.baixando
     var podeInstalar by remember { mutableStateOf(Atualizador.podeInstalar(context)) }
     // volta da tela "instalar apps desconhecidos" do Android
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { podeInstalar = Atualizador.podeInstalar(context) }
 
-    val baixando = download?.isActive == true
-
-    fun comecar() {
-        erro = null
-        progresso = 0f
-        download = escopo.launch {
+    // o Android não deixa abrir o instalador com o app em segundo plano: se terminou de baixar lá, espera a volta
+    val pronto = vm.pronto
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(pronto, lifecycle) {
+        if (pronto == null) return@LaunchedEffect
+        lifecycle.withResumed {
             try {
-                val apk = Atualizador.baixar(context.applicationContext, versao) { p -> progresso = p }
-                progresso = 1f
-                Atualizador.instalar(context, apk)
-                onFechar(false)
-            } catch (e: CancellationException) {
-                throw e
+                Atualizador.instalar(context, pronto)
+                vm.fechar()
             } catch (e: Exception) {
-                erro = "Não deu para baixar. Confira a internet e tente de novo."
-                progresso = null
+                vm.falhou("Baixei, mas não consegui abrir o instalador. Tente de novo.")
             }
         }
     }
 
     AlertDialog(
-        onDismissRequest = { if (!baixando) onFechar(true) },
+        onDismissRequest = { if (!baixando) onDepois() },
         title = { Text("Nova versão do app") },
         text = {
             Column(
@@ -144,30 +206,23 @@ fun DialogoAtualizacao(versao: NovaVersao, onFechar: (adiou: Boolean) -> Unit) {
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                val p = progresso
+                val p = vm.progresso
                 if (p != null) {
                     if (p < 0f) LinearProgressIndicator(Modifier.fillMaxWidth())
                     else LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
                     Text(if (p < 0f) "Baixando..." else "Baixando... ${(p * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
                 }
-                erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                vm.erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             when {
                 !podeInstalar -> TextButton(onClick = { Atualizador.abrirPermissaoInstalar(context) }) { Text("Permitir") }
-                else -> TextButton(onClick = { comecar() }, enabled = !baixando) { Text("Atualizar") }
+                else -> TextButton(onClick = { vm.baixar() }, enabled = !baixando) { Text("Atualizar") }
             }
         },
         dismissButton = {
-            TextButton(onClick = {
-                if (baixando) {
-                    download?.cancel()
-                    progresso = null
-                } else {
-                    onFechar(true)
-                }
-            }) { Text(if (baixando) "Cancelar" else "Depois") }
+            TextButton(onClick = { if (baixando) vm.cancelar() else onDepois() }) { Text(if (baixando) "Cancelar" else "Depois") }
         },
     )
 }

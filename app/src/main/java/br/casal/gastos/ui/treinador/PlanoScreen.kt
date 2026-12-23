@@ -20,18 +20,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,8 +42,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.casal.gastos.core.treinador.*
 import br.casal.gastos.ui.theme.Espaco
 import br.casal.gastos.ui.theme.gastos
-import kotlinx.coroutines.delay
 import java.time.YearMonth
+import kotlinx.coroutines.delay
 
 /** Passo do controle de extra mensal (R$ 50). */
 private const val PASSO_EXTRA = 5_000L
@@ -65,6 +67,11 @@ fun PlanoScreen(vm: TreinadorViewModel, onBack: () -> Unit, onAbrirDividas: () -
         delay(800)
         vm.salvarConfig(config.copy(extraDividasCents = extra))
     }
+    // saiu da tela antes dos 800 ms: grava agora, senão o valor escolhido se perderia
+    val gravarPendente by rememberUpdatedState(newValue = {
+        if (extra >= 0 && extra != config.extraDividasCents) vm.salvarConfig(config.copy(extraDividasCents = extra))
+    })
+    DisposableEffect(Unit) { onDispose { gravarPendente() } }
 
     val lista = dividasParaPlano(dividas, painel, movimentos)
     val inicio = remember { YearMonth.now() }

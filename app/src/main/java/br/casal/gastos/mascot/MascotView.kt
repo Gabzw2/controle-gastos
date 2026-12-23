@@ -347,6 +347,7 @@ private fun MascotScene(
                 dt = 0f
             } else {
                 val frameNanos = withFrameNanos { it }
+                if (!RitmoQuadros.palco.desenhar(frameNanos)) continue
                 dt = if (last == 0L) 0f else (frameNanos - last) / 1_000_000_000f
                 last = frameNanos
             }
@@ -581,6 +582,7 @@ private fun MascotPuppetScene(
                 dt = 0f
             } else {
                 val frameNanos = withFrameNanos { it }
+                if (!RitmoQuadros.palco.desenhar(frameNanos)) continue
                 dt = if (last == 0L) 0f else (frameNanos - last) / 1_000_000_000f
                 last = frameNanos
                 // mesmo relógio do MascotBackgroundView, para a luz do dragão acompanhar a do cenário

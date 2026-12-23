@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import br.casal.gastos.core.cenario.Ambiente
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -24,6 +26,9 @@ object CenarioAssets {
     private var bytesCache = 0L
     private var limiteBytes = 24L * 1024 * 1024
     private var registrado = false
+
+    /** Uma leitura por vez: fundo e frente pedem o mesmo cenário juntos e o segundo reaproveita o do primeiro. */
+    private val leitura = Mutex()
 
     /** Tamanho aproximado do cenário na memória (ARGB_8888 das 5 camadas). */
     private fun bytes(c: CenarioCamadas): Long =
@@ -57,7 +62,13 @@ object CenarioAssets {
     suspend fun carregar(context: Context, tema: String, ambiente: Ambiente): CenarioCamadas? {
         val t = CenarioCatalogo.resolverTema(tema)
         val chave = "$t/${ambiente.name}"
-        synchronized(cache) { cache[chave]?.let { return it } }
+        guardado(chave)?.let { return it }
+        return leitura.withLock { guardado(chave) ?: lerEGuardar(context, t, ambiente, chave) }
+    }
+
+    private fun guardado(chave: String): CenarioCamadas? = synchronized(cache) { cache[chave] }
+
+    private suspend fun lerEGuardar(context: Context, t: String, ambiente: Ambiente, chave: String): CenarioCamadas? {
         val app = context.applicationContext
         preparar(app)
         val pasta = CenarioCatalogo.def(t, ambiente).pasta
@@ -92,7 +103,10 @@ object CenarioAssets {
                 } catch (e: Throwable) {
                     null
                 }
-                if (bmp != null) return bmp.asImageBitmap()
+                if (bmp != null) {
+                    bmp.prepareToDraw() // sobe para a GPU antes do 1º quadro
+                    return bmp.asImageBitmap()
+                }
             }
             return null
         }

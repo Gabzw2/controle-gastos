@@ -74,4 +74,28 @@ class AuraRasterTest {
         fx.setLift(30f) // o chão encolhe com a elevação: refaz só o chão
         assertTrue(raster.prepare(fx, feet, 170f, 2f, w, h))
     }
+
+    @Test
+    fun walkingOnlyMovesTheCachedLayersUntilTheNextAuraStep() {
+        assumeTrue(canRaster())
+        val w = 541f; val h = 541f; val body = 400f // corpo grande: bitmap reduzido, onde a paridade do pé importa
+        val fx = AuraFx(MascotAura(AuraTipo.LUZ, AuraCor.DOURADO), compact = false, reducedMotion = false)
+        val raster = AuraRaster()
+        assertTrue(raster.prepare(fx, Offset(270f, 460f), body, 2f, w, h))
+        for (passo in 1..3) assertFalse(raster.prepare(fx, Offset(270f + passo * 1.7f, 460f - passo), body, 2f, w, h))
+        assertEquals(1, raster.renders)
+        fx.update(1f / 20f, 0f)
+        assertTrue(raster.prepare(fx, Offset(276f, 457f), body, 2f, w, h))
+        // salto (troca de lugar) não é passo: redesenha na hora
+        assertTrue(raster.prepare(fx, Offset(400f, 457f), body, 2f, w, h))
+    }
+
+    @Test
+    fun reducedMotionRedrawsWhenTheFeetMove() {
+        assumeTrue(canRaster())
+        val fx = AuraFx(MascotAura(AuraTipo.LUZ, AuraCor.DOURADO), compact = true, reducedMotion = true)
+        val raster = AuraRaster()
+        assertTrue(raster.prepare(fx, Offset(165f, 280f), 170f, 2f, 330f, 330f))
+        assertTrue(raster.prepare(fx, Offset(166f, 280f), 170f, 2f, 330f, 330f))
+    }
 }

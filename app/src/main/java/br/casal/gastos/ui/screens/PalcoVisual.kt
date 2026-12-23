@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -228,16 +229,15 @@ fun BoxScope.FalaBalao(
             )
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
-        val digitados = visual.digitados.coerceIn(0, fala.texto.length)
         if (!comBotoes) {
             // o texto inteiro invisível reserva o tamanho: o balão não "cresce" enquanto digita
             Text(fala.texto, style = estilo, color = texto, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(0f))
-            Text(fala.texto.take(digitados), style = estilo, color = texto, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            TextoDigitado(visual, fala.texto, estilo, texto)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.semantics { contentDescription = fala.texto; liveRegion = LiveRegionMode.Polite }) {
                     Text(fala.texto, style = estilo, color = texto, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(0f).clearAndSetSemantics { })
-                    Text(fala.texto.take(digitados), style = estilo, color = texto, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics { })
+                    TextoDigitado(visual, fala.texto, estilo, texto, Modifier.clearAndSetSemantics { })
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     fala.acoes.take(3).forEach { acao ->
@@ -247,6 +247,13 @@ fun BoxScope.FalaBalao(
             }
         }
     }
+}
+
+/** Só este texto recompõe a cada letra (~34 por segundo); o balão e os botões ficam parados. */
+@Composable
+private fun TextoDigitado(visual: PalcoVisual, texto: String, estilo: TextStyle, cor: Color, modifier: Modifier = Modifier) {
+    val digitados = visual.digitados.coerceIn(0, texto.length)
+    Text(texto.take(digitados), style = estilo, color = cor, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = modifier)
 }
 
 /** Fundo e tinta fixos dos botões do balão (o balão é sempre claro). */

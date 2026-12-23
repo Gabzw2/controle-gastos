@@ -318,7 +318,9 @@ private fun DrawScope.particulas(e: Emissor, t: Float, ciclo: Float, luzK: Float
                 val a = ((1f - u) * (1f - u) * min(1f, u * 8f) * e.alfa * noite).coerceIn(0f, 1f)
                 val r = e.tam * (0.7f + 0.6f * h2) * (1.1f - 0.6f * u)
                 val cor = mix(e.cor, e.cor2, u)
-                puff(x, y, r * 3.4f, cor, a * 0.45f, plus = true)
+                // cor do brilho em 8 degraus: cada cor nova vira um gradiente guardado, e o contínuo estourava o cache
+                val corBrilho = mix(e.cor, e.cor2, (u * 8f).roundToInt() / 8f)
+                puff(x, y, r * 3.4f, corBrilho, a * 0.45f, plus = true)
                 drawCircle(mix(cor, Color.White, 0.5f).a(a), r, Offset(x, y))
             }
             TipoParticula.VAGALUME -> {
