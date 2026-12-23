@@ -40,8 +40,8 @@ object CategoryGuesser {
 }
 
 object NotificationDedup {
-    // mesma conta+valor+tipo dentro de uma janela de 3 min gera a mesma chave
-    fun key(bankName: String, amountCents: Long, type: TransactionType, postedAtMillis: Long): String
+    // banco|tipo|valor|descrição|t<postTime>: só a MESMA notificação repete a chave; o que parecer repetido a pessoa decide
+    fun key(bankName: String, amountCents: Long, type: TransactionType, postedAtMillis: Long, description: String = ""): String
 }
 
 object NotificationParser {
@@ -53,7 +53,7 @@ object NotificationParser {
 
 ```kotlin
 enum class TxStatus { CONFIRMED, PENDING_REVIEW }
-enum class TxSource { MANUAL, NOTIFICATION, BANK_SYNC }
+enum class TxSource { MANUAL, NOTIFICATION, BANK_SYNC, PRINT }
 
 @Entity(tableName = "transactions", indices = [Index(value = ["dedupKey"], unique = true)])
 data class TransactionEntity(
@@ -70,6 +70,10 @@ data class TransactionEntity(
     val createdAtMillis: Long = System.currentTimeMillis(),
     val dedupKey: String? = null,   // null para manuais
     val note: String? = null,
+    val updatedAtMillis: Long,      // decide conflitos na sincronização
+    val deleted: Boolean = false,   // exclusão lógica (lápide)
+    val syncPending: Boolean = false,
+    val nomeOriginal: String? = null, // só neste aparelho
 )
 
 class TransactionRepository(dao: TransactionDao) {
@@ -78,8 +82,9 @@ class TransactionRepository(dao: TransactionDao) {
     suspend fun addManual(entity: TransactionEntity)
     suspend fun addFromNotification(entity: TransactionEntity): Boolean  // false se dedupKey já existe
     suspend fun confirm(id: String)
-    suspend fun update(entity: TransactionEntity)
+    suspend fun update(entity: TransactionEntity): Boolean
     suspend fun delete(id: String)
+    suspend fun restore(id: String)
 }
 
 class UserPrefs(context: Context) {      // SharedPreferences
@@ -102,40 +107,24 @@ salva com `status = PENDING_REVIEW`, `source = NOTIFICATION`, `person = prefs.pe
 `NotificationAccess.isEnabled(context)` e `NotificationAccess.openSettings(context)`.
 
 ## :app — UI em `br.casal.gastos.ui`
-Compose + Material 3 + Navigation. Abas: Resumo, Lançamentos, A revisar (badge com contagem), Ajustes.
-FAB "+" abre AddTransactionScreen (valor, tipo gasto/ganho, descrição, categoria, data, pessoa).
+Compose + Material 3 + Navigation. Abas: Resumo, Extrato, Planejar, A revisar (com contagem) e Ajustes.
+O botão "Lançar" abre `EditTransactionScreen` (valor, tipo gasto/ganho, descrição, categoria, data, pessoa).
 
 ## :app — sincronização do casal (Firebase) em `br.casal.gastos.sync`
-Decisão: Firebase Firestore + Firebase Auth anônimo. Os dois celulares entram na mesma "casa" (household)
-por um código de 6 caracteres: um cria, o outro digita o código.
+Firebase Firestore + Firebase Auth anônimo. Os dois celulares entram na mesma "casa" (household) por um código de convite
+de 10 caracteres, que vale 24 horas e só serve uma vez. A casa aceita no máximo dois celulares.
 
-- Firestore: `households/{code}` (doc com `members: [uid...]`, `createdAt`) e
-  `households/{code}/transactions/{id}` (mesmos campos de TransactionEntity, `updatedAt`, `deleted: Boolean`).
-- Só transações **CONFIRMED** sobem para a nuvem; PENDING_REVIEW fica só no celular de quem recebeu a notificação.
-- `UserPrefs` ganha `var householdCode: String?`.
+- Firestore: `households/{id}` (`members`, `createdAt`), `households/{id}/transactions/{id}`,
+  `households/{id}/treinador/{tipo}_{id}` e `invites/{codigo}`. Modelo e permissões em `docs/firestore.rules`.
+- Só lançamentos **CONFIRMED** sobem para a nuvem; PENDING_REVIEW fica só no celular que recebeu a notificação.
+- `HouseholdSync(context, repository, prefs, treinador)`: `isConfigured`, `start(scope)`, `createHousehold(enviarHistorico)`,
+  `generateInvite()`, `joinHousehold(codigo, enviarHistorico)`, `leaveHousehold()`, `removeOtherPhone()`, `requestFlush()`.
+- O app compila e roda **sem** `google-services.json` (sincronização desligada).
 
-```kotlin
-class HouseholdSync(repository, prefs) {
-    val isConfigured: Boolean                   // FirebaseApp disponível (google-services.json presente)
-    suspend fun createHousehold(): String       // gera código, salva em prefs, retorna
-    suspend fun joinHousehold(code: String): Boolean
-    fun start(scope: CoroutineScope)            // escuta Firestore -> upsert no Room; observa Room -> envia
-    suspend fun push(entity: TransactionEntity) // chamado pelo repositório após confirmar/editar/apagar
-}
-```
-O app precisa compilar e rodar **sem** google-services.json (sync desativado, `isConfigured=false`, Ajustes mostra aviso).
-`AppContainer` expõe `val sync: HouseholdSync`. O DAO precisa de `upsert(entity)` e `getById(id)`.
-
-## Notas de implementação (agente de dados/sync)
-- `TransactionRepository` ganhou `fun observePendingCount(): Flow<Int>` (para o badge de "A revisar").
+## Notas de implementação (dados e sincronização)
 - `observeConfirmed(from, to)` usa intervalo semiaberto `[from, to)`.
-- Sem dependência circular: o repositório expõe `var onChanged: (suspend (TransactionEntity, deleted: Boolean) -> Unit)?`,
-  chamado após `addManual/confirm/update/delete` (somente se a entidade é CONFIRMED). O `AppContainer` liga isso a `sync.push(entity, deleted)`.
-  Também há `getAllConfirmed()`, `applyRemote()` e `applyRemoteDelete()` usados só pelo sync (não disparam `onChanged`, evitando eco).
-- `HouseholdSync(context, repository, prefs)` (recebe `Context` para checar o FirebaseApp). `push(entity, deleted = false)`.
-  `createHousehold()` lança exceção se sem Firebase/sem rede; `joinHousehold()` devolve false se o código não existe ou sem rede.
-  `start()` é idempotente; criar/entrar numa casa reinicia a escuta automaticamente.
-- `UserPrefs.householdCode: String?` existe. Regras do Firestore em `docs/firestore.rules`.
+- Sem dependência circular: o repositório expõe `onChanged`, que o `AppContainer` liga a `sync.requestFlush()`.
+  `applyRemote()` é usado só pela sincronização e não dispara `onChanged` (evita eco).
 
 ## Treinador financeiro (v3 do banco) — pacote A
 

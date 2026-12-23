@@ -8,13 +8,61 @@ import java.util.Random
  */
 
 /** Estado mostrado nos Ajustes. */
-enum class SyncState { DESLIGADO, CONECTANDO, OK, SEM_CONEXAO, ERRO }
+enum class SyncState { DESLIGADO, CONECTANDO, OK, SEM_CONEXAO, ERRO, FORA_DA_CASA }
 
 /** Resultado de entrar numa casa com código de convite. */
 enum class JoinResult { OK, CODIGO_INVALIDO, NAO_ENCONTRADO, EXPIRADO, JA_USADO, RECUSADO, SEM_CONEXAO, ERRO, DESLIGADO }
 
 /** Resultado de sair da casa. */
 enum class LeaveResult { OK, SEM_CONEXAO, ERRO }
+
+/** Resultado de tirar o outro celular da casa. */
+enum class RemoveResult { OK, SEM_OUTRO, RECUSADO, SEM_CONEXAO, ERRO }
+
+/** O que o servidor diz sobre este celular e a casa. DESCONHECIDA = não deu para perguntar. */
+enum class Filiacao { MEMBRO, FORA, DESCONHECIDA }
+
+/** Decisões sobre a casa depois de rede caindo no meio ou de acesso negado. */
+object Casa {
+    /** [negado]: o servidor recusou a leitura da casa (só membro lê). */
+    fun filiacao(negado: Boolean, membros: List<*>?, uid: String): Filiacao = when {
+        negado -> Filiacao.FORA
+        membros == null -> Filiacao.DESCONHECIDA
+        uid in membros -> Filiacao.MEMBRO
+        else -> Filiacao.FORA
+    }
+
+    /** A entrada já aconteceu (tentativa anterior que caiu no meio)? Convite gasto por mim vale se não estou fora. */
+    fun jaEntrei(conviteUsadoPorMim: Boolean, filiacao: Filiacao): Boolean =
+        filiacao == Filiacao.MEMBRO || (conviteUsadoPorMim && filiacao == Filiacao.DESCONHECIDA)
+
+    /**
+     * Estado depois que a escuta cai. Só o servidor confirmando leva a FORA_DA_CASA, e uma queda de rede depois disso
+     * não desfaz o aviso. O código da casa nunca é apagado por aqui: regra publicada errada expulsaria todo mundo.
+     */
+    fun estadoAposQueda(anterior: SyncState, filiacao: Filiacao, semConexao: Boolean): SyncState = when {
+        filiacao == Filiacao.FORA -> SyncState.FORA_DA_CASA
+        filiacao == Filiacao.MEMBRO && !semConexao -> SyncState.ERRO
+        anterior == SyncState.FORA_DA_CASA -> SyncState.FORA_DA_CASA
+        semConexao -> SyncState.SEM_CONEXAO
+        else -> SyncState.ERRO
+    }
+}
+
+/** Frase dos Ajustes sobre o andamento do sincronismo. */
+fun textoSituacao(estado: SyncState, pendentes: Int): String {
+    val faltam = if (pendentes == 1) "Falta enviar 1 item." else "Faltam enviar $pendentes itens."
+    return when (estado) {
+        SyncState.OK -> if (pendentes > 0) faltam else "Sincronizado."
+        SyncState.CONECTANDO -> "Conectando..."
+        SyncState.SEM_CONEXAO ->
+            "Sem conexão: o que você lançar fica salvo e sobe quando a internet voltar." +
+                if (pendentes > 0) " $faltam" else ""
+        SyncState.ERRO -> "Erro ao sincronizar. O app tenta de novo sozinho." + if (pendentes > 0) " $faltam" else ""
+        SyncState.FORA_DA_CASA -> "Este celular não está mais na casa."
+        SyncState.DESLIGADO -> "Sincronização desligada."
+    }
+}
 
 /** Lançamento no Firestore: id do documento determinístico quando há dedupKey (conta conjunta). */
 object DocIds {
@@ -99,6 +147,12 @@ object Mescla {
     /** Carimbo de uma edição local: nunca menor que a versão anterior (relógio atrasado não perde para si mesmo). */
     fun proximoCarimbo(agoraMillis: Long, anteriorMillis: Long): Long =
         maxOf(agoraMillis, anteriorMillis + 1)
+
+    /** De quanto em quanto tempo a escuta pode ser reaberta com o cursor novo. */
+    const val REABRIR_ESCUTA_MS = 24L * 60 * 60_000L
+
+    /** Vale reabrir só se o cursor andou desde a abertura: a consulta nova lê menos e não perde nada. */
+    fun deveReabrir(inicioAberto: Long, cursorAgora: Long): Boolean = inicioConsulta(cursorAgora) > inicioAberto
 
     /** Início da consulta do listener: cursor salvo menos a margem; 0 = sem filtro (primeira vez). */
     fun inicioConsulta(cursorMillis: Long): Long =

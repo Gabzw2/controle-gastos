@@ -156,7 +156,7 @@ fun TreinadorScreen(
         item(key = "atalhos") {
             Column(verticalArrangement = Arrangement.spacedBy(Espaco.s)) {
                 val fixas = contas.filter { it.ativa }
-                val aPagar = fixas.filter { !ContaPaga.pagaEm(it.pagaMes, YearMonth.from(p.hoje)) }.sumOf { it.valorCents }
+                val aPagar = fixas.filter { !ContaPaga.quitada(it.pagaMes, YearMonth.from(p.hoje)) }.sumOf { it.valorCents }
                 Atalho(
                     Icons.Filled.Event, "Contas fixas",
                     when {

@@ -18,6 +18,18 @@ object PrintParser {
 
     const val AVISO_PARCELA = "Compra parcelada: se o total já foi lançado na compra, não importe"
 
+    const val AVISO_NAO_CONCLUIDO = "Parece agendado, recusado ou cancelado: marque só se o dinheiro saiu"
+    const val AVISO_DATA_FUTURA = "A data ainda não chegou: marque só se já foi pago"
+    const val AVISO_DUVIDOSO = "Não reconheci este print: confira antes de marcar"
+
+    /** Por que o candidato deve vir desmarcado na revisão, ou null se pode vir marcado. */
+    fun motivoParaDesmarcar(c: Candidato, tipoPrint: TipoPrint, hoje: LocalDate): String? = when {
+        AVISO_NAO_CONCLUIDO in c.avisos -> AVISO_NAO_CONCLUIDO
+        c.data?.isAfter(hoje) == true -> AVISO_DATA_FUTURA
+        tipoPrint == TipoPrint.DESCONHECIDO && c.confianca == Confianca.BAIXA -> AVISO_DUVIDOSO
+        else -> null
+    }
+
     fun parse(linhas: List<String>, hoje: LocalDate, nomesDoUsuario: List<String> = emptyList()): ResultadoPrint {
         val ls = linhas.map { PrintTexto.preparar(it) }.filter { it.n.isNotBlank() }
         if (ls.isEmpty()) return ResultadoPrint(TipoPrint.DESCONHECIDO, emptyList(), 0)
@@ -61,9 +73,22 @@ object PrintParser {
 
     private val ignorar = Regex(
         """(?<![a-z])(saldo|limite|total|subtotal|pagamento minimo|vencimento|fechamento|pagamento recebido|""" +
-            """pagamento de fatura|pagamento da fatura|aplicacao|resgate|rdb|emprestimo|oferta|ate r\$|""" +
+            """pagamento de fatura|pagamento da fatura|""" +
+            """pagamento fatura|pagamento da sua fatura|pagamento de sua fatura|fatura paga|fatura do cartao paga|""" +
+            """pagou a fatura|debito automatico da fatura|debito automatico fatura|aplicacao|resgate|rdb|emprestimo|oferta|ate r\$|""" +
             """frete|desconto|taxa de entrega)s?(?![a-z])""",
     )
+
+    /** Linha de algo que não saiu nem entrou: agendado, recusado, cancelado. */
+    private val semEfeito = Regex(
+        """(?<![a-z])(agendamento|agendad[oa](?!\s+(foi\s+)?(enviad|realizad|efetuad|efetivad|pag))|recusad[oa]|""" +
+            """cancelad[oa]|negad[oa]|nao (foi )?(autorizad|realizad)[oa])(?![a-z])""",
+    )
+    /** A linha é só o status: vale para o lançamento de cima. */
+    private val soStatus = Regex("""^\s*(recusad[oa]|cancelad[oa]|negad[oa]|nao (autorizad|realizad)[oa]|agendad[oa])\s*$""")
+
+    /** Estorno é dinheiro de volta, mesmo que a linha fale em cancelamento. */
+    private fun naoAconteceu(f: String) = semEfeito.containsMatchIn(f) && !estornoRegex.containsMatchIn(f)
 
     /** Palavras de propaganda que não derrubam uma linha com cara de transação (data + valor). */
     private val ignorarSuaves = setOf("emprestimo", "emprestimos", "oferta", "ofertas")
@@ -136,9 +161,33 @@ object PrintParser {
         var dataAtual: LocalDate? = null
         var ignoradas = 0
         var i = 0
+        var proximoSemEfeito = false // título "Pix agendado" numa linha, valor na de baixo
+        var linhaDoUltimo = -1
         while (i < ls.size) {
             val l = ls[i]
             i++
+            val status = naoAconteceu(l.f)
+            val semValor = PrintTexto.valores(l).isEmpty()
+            if (status && semValor) {
+                if (soStatus.matches(l.f) && linhaDoUltimo == i - 2 && candidatos.isNotEmpty()) {
+                    val c = candidatos.removeAt(candidatos.lastIndex)
+                    puladas += c.copy(confianca = Confianca.BAIXA, avisos = listOf(AVISO_NAO_CONCLUIDO))
+                    ignoradas++
+                } else {
+                    proximoSemEfeito = true
+                }
+                soltas.clear()
+                continue
+            }
+            if (status || (proximoSemEfeito && !semValor)) {
+                proximoSemEfeito = false
+                ignoradas++
+                pulada(l, dataAtual, hoje)?.let {
+                    if (puladas.size < MAX_CANDIDATOS) puladas += it.copy(avisos = listOf(AVISO_NAO_CONCLUIDO))
+                }
+                soltas.clear()
+                continue
+            }
             if (ignoravel(l, hoje)) {
                 ignoradas++
                 pulada(l, dataAtual, hoje)?.let { if (puladas.size < MAX_CANDIDATOS) puladas += it }
@@ -151,6 +200,7 @@ object PrintParser {
             val valores = PrintTexto.valores(l)
             if (valores.isEmpty()) {
                 if (PrintTexto.soData(l, datas, hora)) {
+                    proximoSemEfeito = false
                     dataAtual = datas.first().data
                     soltas.clear()
                 } else {
@@ -253,6 +303,7 @@ object PrintParser {
                 avisos = avisos,
             )
             soltas.clear()
+            linhaDoUltimo = i - 1
         }
         return ResultadoPrint(tipo, candidatos, ignoradas, puladas)
     }

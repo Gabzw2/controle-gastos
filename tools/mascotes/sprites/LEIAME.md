@@ -1,6 +1,6 @@
 # recortar.py
 
-Transforma uma ilustração em fundo branco nos arquivos de sprite (`<skin>.png`, `_rim.png`, `_olhos.png`, `.json`; 320x320, pés em peY).
+Transforma uma ilustração em fundo branco nos arquivos de sprite (`<skin>.webp`, `_rim.webp`, `_olhos.webp` (WebP sem perda), `.json`; 320x320, pés em peY).
 Requer Python 3 com numpy, PIL e scipy.
 
 ```

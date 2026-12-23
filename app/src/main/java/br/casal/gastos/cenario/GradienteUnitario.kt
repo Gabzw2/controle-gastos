@@ -64,6 +64,47 @@ class GradienteUnitario(
 }
 
 /**
+ * Para gradientes que não cabem na forma unitária: guarda o Brush pelas cores (já em 8 bits, como o desenho as usa) e pela
+ * geometria, então o resultado é idêntico ao de criar um novo. Um cache por forma de gradiente (a chave não diz o tipo).
+ */
+internal class CacheBrush {
+    private val k1 = LongArray(CAP)
+    private val k2 = LongArray(CAP)
+    private val k3 = LongArray(CAP)
+    private val k4 = LongArray(CAP)
+    private val brushes = arrayOfNulls<Brush>(CAP)
+
+    inline fun obter(a: Long, b: Long, c: Long = 0L, d: Long = 0L, criar: () -> Brush): Brush =
+        achar(a, b, c, d) ?: guardar(a, b, c, d, criar())
+
+    @Synchronized
+    fun achar(a: Long, b: Long, c: Long, d: Long): Brush? {
+        val i = posicao(a, b, c, d)
+        return if (k1[i] == a && k2[i] == b && k3[i] == c && k4[i] == d) brushes[i] else null
+    }
+
+    /** Posição ocupada por outra chave é trocada: no pior caso volta a criar o Brush, como antes. */
+    @Synchronized
+    fun guardar(a: Long, b: Long, c: Long, d: Long, brush: Brush): Brush {
+        val i = posicao(a, b, c, d)
+        k1[i] = a; k2[i] = b; k3[i] = c; k4[i] = d
+        brushes[i] = brush
+        return brush
+    }
+
+    private fun posicao(a: Long, b: Long, c: Long, d: Long): Int {
+        var h = a
+        h = h * 31 + b
+        h = h * 31 + c
+        h = h * 31 + d
+        h = h xor (h ushr 32)
+        return ((h.toInt() * 0x9E3779B1.toInt()) ushr 21) and (CAP - 1)
+    }
+
+    private companion object { const val CAP = 2048 }
+}
+
+/**
  * Disco com o gradiente unitário [g] da cor [cor] no centro ([x],[y]), raio [r], alfa [alfa]; [sy] achata em Y em torno do centro.
  * Só chame com alfa > 0 e r > 0.
  */

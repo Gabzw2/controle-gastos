@@ -129,6 +129,10 @@ internal fun DrawScope.puff(x: Float, y: Float, r: Float, c: Color, alfa: Float,
 }
 
 private val PUFF_GRAD = GradienteUnitario(0.55f, 0.5f)
+private val GRAD_CHAMA = CacheBrush()
+private val GRAD_LUAR = CacheBrush()
+private val GRAD_RAIO = CacheBrush()
+private val GRAD_MESA = CacheBrush()
 
 /**
  * Chama viva: 3 línguas sobrepostas (laranja, amarela, núcleo claro) que tremem de forma orgânica, mais brilho aditivo.
@@ -144,13 +148,17 @@ internal fun DrawScope.chamaViva(c: VCtx, x: Float, y: Float, h: Float, w: Float
     val meio2 = if (cor == null) Color(0xFFFFE070) else mixC(cor, miolo ?: Color.White, 0.8f)
     val nuc = if (cor == null) Color(0xFFFFF4C0) else mixC(miolo ?: Color.White, Color.White, 0.7f)
     puff(x, y - hh * 0.45f, max(h, w) * 1.9f, cor ?: Color(0xFFFF8A30), 0.30f * k * min(1.3f, c.luzK), plus = true)
+    // a língua é desenhada com altura 1 (0 = ponta, 1 = base) e esticada: o gradiente não muda e fica em cache
     fun lingua(ww: Float, alt: Float, sw: Float, c0: Color, c1: Color, c2: Color) {
         val p = caminhoA()
-        p.moveTo(x - ww * 0.5f, y)
-        p.cubicTo(x - ww * 0.62f, y - alt * 0.35f, x + sw * 0.5f - ww * 0.25f, y - alt * 0.72f, x + sw, y - alt)
-        p.cubicTo(x + sw * 0.5f + ww * 0.3f, y - alt * 0.66f, x + ww * 0.62f, y - alt * 0.32f, x + ww * 0.5f, y)
+        p.moveTo(x - ww * 0.5f, 1f)
+        p.cubicTo(x - ww * 0.62f, 0.65f, x + sw * 0.5f - ww * 0.25f, 0.28f, x + sw, 0f)
+        p.cubicTo(x + sw * 0.5f + ww * 0.3f, 0.34f, x + ww * 0.62f, 0.68f, x + ww * 0.5f, 1f)
         p.close()
-        drawPath(p, Brush.verticalGradient(0f to c2, 0.45f to c1, 1f to c0, startY = y - alt, endY = y))
+        val br = GRAD_CHAMA.obter(c0.value.toLong(), c1.value.toLong(), c2.value.toLong()) {
+            Brush.verticalGradient(0f to c2, 0.45f to c1, 1f to c0, startY = 0f, endY = 1f)
+        }
+        withTransform({ translate(0f, y - alt); scale(1f, alt, Offset.Zero) }) { drawPath(p, br) }
     }
     lingua(w, hh, sway, fora.a(0.95f * k), (if (cor == null) Color(0xFFFFA030) else meio).a(0.85f * k), (if (cor == null) Color(0xFFFFB040) else meio).a(0f))
     lingua(w * 0.62f, hh * 0.72f, sway * 0.75f, meio.a(0.95f * k), meio2.a(0.9f * k), (if (cor == null) Color(0xFFFFF0A0) else meio2).a(0f))
@@ -288,11 +296,12 @@ private fun DrawScope.trabalhoFundo(c: VCtx, v: FloatArray) {
         val beam = caminhoA().apply {
             moveTo(x0 + 130f, 70f); lineTo(x0 + 174f, 70f); lineTo(x0 + 250f, 330f); lineTo(x0 + 60f, 330f); close()
         }
-        drawPath(
-            beam,
-            Brush.verticalGradient(0f to Color(0xFF9FC8FF).a(0.18f * br), 0.6f to Color(0xFF8FB8FF).a(0.07f * br), 1f to Color(0xFF8FB8FF).a(0f), startY = 70f, endY = 330f),
-            blendMode = BlendMode.Plus,
-        )
+        val topo = Color(0xFF9FC8FF).a(0.18f * br)
+        val meio = Color(0xFF8FB8FF).a(0.07f * br)
+        val luar = GRAD_LUAR.obter(topo.value.toLong(), meio.value.toLong()) {
+            Brush.verticalGradient(0f to topo, 0.6f to meio, 1f to Color(0xFF8FB8FF).a(0f), startY = 70f, endY = 330f)
+        }
+        drawPath(beam, luar, blendMode = BlendMode.Plus)
         for (i in 0 until 12) {
             val u = c.cic(11f + 8f * h01(i + k * 17, 31), h01(i + k * 17, 32))
             val y = 80f + 240f * u
@@ -359,11 +368,11 @@ private fun DrawScope.lazerLonge(c: VCtx, v: FloatArray) {
                 lineTo(sx + cos(ang + wd) * len, sy + sin(ang + wd) * len)
                 close()
             }
-            drawPath(
-                p,
-                Brush.radialGradient(0f to Color(0xFFFFD090).a(0.20f * k * sol), 1f to Color(0xFFFFD090).a(0f), center = Offset(sx, sy), radius = len),
-                blendMode = BlendMode.Plus,
-            )
+            val centro = Color(0xFFFFD090).a(0.20f * k * sol)
+            val raio = GRAD_RAIO.obter(centro.value.toLong(), len.toRawBits().toLong()) {
+                Brush.radialGradient(0f to centro, 1f to Color(0xFFFFD090).a(0f), center = Offset(sx, sy), radius = len)
+            }
+            drawPath(p, raio, blendMode = BlendMode.Plus)
         }
     }
     // nuvens distantes (lentas) e pássaros
@@ -604,8 +613,13 @@ private fun DrawScope.comerMeio(c: VCtx, v: FloatArray) {
         val xs = 100f + 680f * u
         val mesa = caminhoA().apply { moveTo(120f, 324f); lineTo(760f, 324f); lineTo(760f, 340f); lineTo(120f, 340f); close() }
         clipPath(mesa) {
-            val g = caminhoB().apply { moveTo(xs, 322f); lineTo(xs + 30f, 322f); lineTo(xs + 14f, 342f); lineTo(xs - 16f, 342f); close() }
-            drawPath(g, Brush.horizontalGradient(0f to Color(0xFFFFE0A0).a(0f), 0.5f to Color(0xFFFFE0A0).a(0.25f * c.luzK), 1f to Color(0xFFFFE0A0).a(0f), startX = xs - 16f, endX = xs + 30f), blendMode = BlendMode.Plus)
+            // faixa desenhada a partir do 0 e levada até a posição: o gradiente é sempre o mesmo
+            val g = caminhoB().apply { moveTo(16f, 322f); lineTo(46f, 322f); lineTo(30f, 342f); lineTo(0f, 342f); close() }
+            val brilho = Color(0xFFFFE0A0).a(0.25f * c.luzK)
+            val br = GRAD_MESA.obter(brilho.value.toLong(), 0L) {
+                Brush.horizontalGradient(0f to Color(0xFFFFE0A0).a(0f), 0.5f to brilho, 1f to Color(0xFFFFE0A0).a(0f), startX = 0f, endX = 46f)
+            }
+            withTransform({ translate(xs - 16f, 0f) }) { drawPath(g, br, blendMode = BlendMode.Plus) }
         }
     }
 }

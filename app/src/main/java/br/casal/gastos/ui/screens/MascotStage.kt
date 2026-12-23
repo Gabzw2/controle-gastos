@@ -76,6 +76,7 @@ import br.casal.gastos.mascot.MascotMonth
 import br.casal.gastos.mascot.MascotMood
 import br.casal.gastos.mascot.MascotPasseio
 import br.casal.gastos.mascot.MascotView
+import br.casal.gastos.mascot.RitmoQuadros
 import br.casal.gastos.mascot.rememberReducedMotion
 import br.casal.gastos.ui.rememberContainer
 import kotlinx.coroutines.Dispatchers
@@ -230,6 +231,8 @@ fun MascotStage(
             var ultimo = 0L
             while (true) {
                 val ns = withFrameNanos { it }
+                // mesmo teto do mascote e do cenário: em tela de 120 Hz o balão não redesenha em dobro
+                if (!RitmoQuadros.palco.desenhar(ns)) continue
                 val dt = if (ultimo == 0L) 0f else ((ns - ultimo) / 1_000_000_000f).coerceIn(0f, 0.1f)
                 ultimo = ns
                 diretor.quadro(dt, reduzido, falasAtuais.value, autoAvancar.value)

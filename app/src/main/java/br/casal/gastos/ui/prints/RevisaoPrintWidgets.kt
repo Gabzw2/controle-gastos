@@ -116,7 +116,7 @@ fun CabecalhoPrint(numero: Int, imagem: ImagemLida, quantos: Int, onAmpliar: () 
                 quantos == 0 -> "Nada para lançar aqui"
                 else -> plural(quantos, "lançamento", "lançamentos")
             }
-            val pulei = if (imagem.ignoradas > 0) " · pulei ${plural(imagem.ignoradas, "linha", "linhas")} (saldo, limite, totais)" else ""
+            val pulei = if (imagem.ignoradas > 0) " · pulei ${plural(imagem.ignoradas, "linha", "linhas")} (saldo, limite, totais, agendados)" else ""
             Text(
                 detalhe + pulei,
                 style = MaterialTheme.typography.bodySmall,
@@ -300,6 +300,7 @@ fun CartaoCandidato(item: ItemRevisao, onEscolherData: () -> Unit, onDescartar: 
                 }
                 if (item.original.data == null && item.imagem >= 0) add("O print não mostra a data: coloquei hoje.")
                 addAll(item.original.avisos)
+                item.duvida?.let { if (it !in item.original.avisos) add(it) }
                 if (item.parcelada && PrintParser.AVISO_PARCELA !in item.original.avisos) add(PrintParser.AVISO_PARCELA)
                 item.erro?.let { add(it) }
             }

@@ -3,18 +3,9 @@ package br.casal.gastos.mascot
 /** Caminhos dos assets dos mascotes (lógica pura, testada em MascotPathsTest). */
 object MascotPaths {
     const val SPRITES_ROOT = "mascotes/sprites"
-    const val SPRITE_JSON = "sprite.json"
 
     /** Pasta de sprites padrão de uma skin: "mascotes/sprites/<especie>/<skin>". */
     fun defaultSpritesDir(speciesId: String, skinId: String): String = "$SPRITES_ROOT/$speciesId/$skinId"
-
-    /** Tira de quadros do clipe: "<pasta>/<clipe>.png". */
-    fun strip(dir: String, clip: String): String = "${dir.trimEnd('/')}/$clip.png"
-
-    /** Máscara do rim do clipe: "<pasta>/<clipe>_rim.png". */
-    fun rim(dir: String, clip: String): String = "${dir.trimEnd('/')}/${clip}_rim.png"
-
-    fun spriteJson(dir: String): String = "${dir.trimEnd('/')}/$SPRITE_JSON"
 
     /**
      * Chave estável da skin ("<especie>_<skin>", a mesma do tema do cenário). Aceita também a identidade antiga guardada

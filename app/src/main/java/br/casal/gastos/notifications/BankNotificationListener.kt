@@ -11,6 +11,7 @@ import br.casal.gastos.core.BankNotification
 import br.casal.gastos.core.NameQuality
 import br.casal.gastos.core.NotificationParser
 import br.casal.gastos.core.RecentNotificationFilter
+import br.casal.gastos.core.Repost
 import br.casal.gastos.data.TransactionEntity
 import br.casal.gastos.data.TxSource
 import br.casal.gastos.data.TxStatus
@@ -71,7 +72,9 @@ class BankNotificationListener : NotificationListenerService() {
         if (!prefs.captureEnabled) return
 
         val packageName = sbn.packageName ?: return
-        if (BankApps.bankNameFor(packageName) == null) return
+        val banco = BankApps.bankNameFor(packageName) ?: return
+        val app = applicationContext
+        fun ignorado(motivo: MotivoIgnorado) = RegistroIgnorados.anotar(app, Ignorado(sbn.postTime, banco, motivo))
 
         val notification = sbn.notification ?: return
         if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
@@ -83,14 +86,26 @@ class BankNotificationListener : NotificationListenerService() {
         if (title.isBlank() && text.isBlank()) return
 
         // Mesma notificação reapostada/atualizada (ou já vista na varredura): descarta antes do parser.
-        if (recent.isRepeat(sbn.key.orEmpty(), title, text, System.currentTimeMillis())) return
+        when (recent.avaliar(sbn.key.orEmpty(), title, text, System.currentTimeMillis(), sbn.postTime)) {
+            Repost.MESMO_AVISO -> return
+            Repost.REPOSTADO -> {
+                ignorado(MotivoIgnorado.REPETIDO)
+                return
+            }
+            Repost.NOVO -> Unit
+        }
 
         val parsed = try {
             NotificationParser.parse(BankNotification(packageName, title, text, sbn.postTime))
         } catch (e: Exception) {
             Log.w(TAG, "falha ao interpretar notificação: ${e.javaClass.simpleName}")
-            null
-        } ?: return
+            ignorado(MotivoIgnorado.ERRO)
+            return
+        }
+        if (parsed == null) {
+            ignorado(MotivoIgnorado.NAO_RECONHECIDO)
+            return
+        }
 
         val person = prefs.personName
         scope.launch {
@@ -116,6 +131,7 @@ class BankNotificationListener : NotificationListenerService() {
             } catch (e: Exception) {
                 // só a classe da exceção: nada de conteúdo da notificação (dado sensível)
                 Log.w(TAG, "falha ao salvar lançamento: ${e.javaClass.simpleName}")
+                ignorado(MotivoIgnorado.ERRO)
             }
         }
     }

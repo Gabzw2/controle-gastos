@@ -56,6 +56,8 @@ data class ContextoFalas(
     val poupadoEmDesejosCents: Long,
     /** Ids das [contasProximas], na mesma ordem (o botão "Já paguei" precisa do id). */
     val contasIds: List<String> = emptyList(),
+    /** A dívida alvo não tem juros informados. */
+    val quitacaoSemJuros: Boolean = false,
     /**
      * Houve check-in, lançamento ou outro registro ontem. Sem isso, "ontem sem gasto" pode ser só o app esquecido:
      * a fala do dia sem gasto não sai.
@@ -234,7 +236,8 @@ object FalasTreinador {
         }
         if (c.dividaAlvo != null && c.quitacaoPrevista != null) {
             out += FalaT(
-                "No ritmo atual, ${Texto.curto(c.dividaAlvo)} acaba em ${Texto.mesAno(c.quitacaoPrevista)} 💪",
+                "No ritmo atual, ${Texto.curto(c.dividaAlvo)} acaba em ${Texto.mesAno(c.quitacaoPrevista)}" +
+                    (if (c.quitacaoSemJuros) " (previsão sem juros)" else "") + " 💪",
                 TiposFala.DIVIDA, 40, listOf(AcaoT("${AcoesFala.ABRIR}plano", "Ver plano")),
             )
         }

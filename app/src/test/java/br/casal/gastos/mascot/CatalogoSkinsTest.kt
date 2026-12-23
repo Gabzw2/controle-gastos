@@ -38,7 +38,7 @@ class CatalogoSkinsTest {
             val tag = "$e/${s.id}"
             assertEquals(tag, "mascotes/sprites/$e/${s.id}", s.sprites)
             assertEquals(tag, temaDe(e, s.id), s.tema)
-            for (suf in listOf(".png", ".json", "_rig.json")) assertTrue("falta $tag$suf", File(raiz, "mascotes/sprites/$e/${s.id}$suf").isFile)
+            for (suf in listOf(".webp", "_rim.webp", "_olhos.webp", ".json", "_rig.json")) assertTrue("falta $tag$suf", File(raiz, "mascotes/sprites/$e/${s.id}$suf").isFile)
             assertTrue("tema $tag sem cenário", CenarioCatalogo.temaDisponivel(s.tema))
             assertTrue(s.tema in CenarioCatalogo.temas())
             for (a in ambientes) for (k in camadas) {
@@ -97,7 +97,7 @@ class CatalogoSkinsTest {
         val ass = File(raiz, "mascotes")
         assertEquals("sobraram modelos 3D", emptyList<String>(), ass.listFiles { f -> f.name.endsWith(".glb") }!!.map { it.name })
         assertFalse("pasta hd2d antiga", File(ass, "hd2d").exists())
-        assertTrue(File(ass, "base_custom/LEIAME.md").isFile)
+        assertFalse("sobra do pipeline 3D", File(ass, "base_custom").exists())
         val fontes = File(raiz, "../java").walkTopDown().filter { it.isFile && it.extension == "kt" }
         for (f in fontes) {
             val t = f.readText()

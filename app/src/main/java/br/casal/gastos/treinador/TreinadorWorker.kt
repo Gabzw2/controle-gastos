@@ -21,21 +21,40 @@ import java.time.ZoneId
 
 /**
  * Diário (09:00): resumo de domingo, contas de hoje/amanhã e, se ligado, o bom dia. Com [DESEJO_ID]: o "ainda quer?" de um
- * item da lista de desejos. Toda decisão é de [Lembretes] (núcleo, testado); aqui só lê o painel e posta.
+ * item da lista de desejos. Nada sai entre 21h e 8h. Toda decisão é de [Lembretes] (núcleo, testado); aqui só lê o
+ * painel e posta.
  */
 class TreinadorWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result = try {
-        val container = (applicationContext as GastosApp).container
+    override suspend fun doWork(): Result {
         val desejoId = inputData.getString(DESEJO_ID)
-        if (desejoId != null) lembrarDesejo(container, desejoId) else diario(container)
-        Result.success()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        // nunca insiste: amanhã tem outro
-        Log.w(TAG, "lembrete não saiu: ${e.javaClass.simpleName}")
-        Result.success()
+        try {
+            val container = (applicationContext as GastosApp).container
+            val agora = LocalDateTime.now()
+            val permitido = Lembretes.horarioPermitido(agora.toLocalTime())
+            when {
+                desejoId == null -> if (permitido) diario(container)
+                permitido -> lembrarDesejo(container, desejoId)
+                else -> TreinadorAgenda.adiarDesejo(
+                    applicationContext, desejoId,
+                    Lembretes.proximoHorarioPermitido(agora).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // nunca insiste: amanhã tem outro
+            Log.w(TAG, "lembrete não saiu: ${e.javaClass.simpleName}")
+        }
+        if (desejoId == null) {
+            try {
+                TreinadorAgenda.agendarProximo(applicationContext)
+            } catch (e: Exception) {
+                // a próxima abertura do app reagenda
+                Log.w(TAG, "próximo lembrete não agendado: ${e.javaClass.simpleName}")
+            }
+        }
+        return Result.success()
     }
 
     private suspend fun lembrarDesejo(container: br.casal.gastos.AppContainer, id: String) {
@@ -80,6 +99,7 @@ class TreinadorWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 bomDiaAtivo = prefs.bomDiaAtivo,
                 ultimoResumoSemanalEpochDay = prefs.ultimoResumoSemanalEpochDay,
                 ultimoBomDiaEpochDay = prefs.ultimoPodeGastarDia,
+                ultimoAvisoContasEpochDay = AvisoContas.ultimoDia(applicationContext),
             ),
             contas = p.contasProximas.map { ContaLembrete(it.id, it.nome, it.valorCents, it.diasAte) },
             resumo = if (p.temDados) resumo else null,
@@ -92,7 +112,11 @@ class TreinadorWorker(context: Context, params: WorkerParameters) : CoroutineWor
             when (l.tipo) {
                 TipoLembrete.RESUMO_SEMANAL -> prefs.ultimoResumoSemanalEpochDay = hoje.toEpochDay()
                 TipoLembrete.BOM_DIA -> prefs.ultimoPodeGastarDia = hoje.toEpochDay()
-                TipoLembrete.CONTA -> Unit
+                TipoLembrete.CONTA -> AvisoContas.registrar(
+                    applicationContext, l, hoje.toEpochDay(),
+                    p.contasProximas.filter { it.diasAte in 0..1 }
+                        .associate { it.id to Lembretes.diaDoVencimento(hoje, it.diasAte) },
+                )
             }
         }
     }

@@ -1,0 +1,35 @@
+name: Regras do Firestore
+
+# testa docs/firestore.rules no emulador, sem tocar no projeto real nem gastar cota
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'docs/firestore.rules'
+      - 'docs/regras-teste/**'
+      - '.github/workflows/regras.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  regras:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Emulador e testes
+        working-directory: docs/regras-teste
+        run: |
+          curl -sSfo /tmp/emulador.jar https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar
+          java -jar /tmp/emulador.jar --host 127.0.0.1 --port 8085 > /tmp/emulador.log 2>&1 &
+          for _ in $(seq 30); do curl -s http://127.0.0.1:8085 > /dev/null && break; sleep 1; done
+          npm install --no-audit --no-fund
+          npm test

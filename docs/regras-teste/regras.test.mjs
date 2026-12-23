@@ -1,5 +1,6 @@
 import { test, before, beforeEach, after } from 'node:test';
 import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { doc, setDoc, getDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, arrayUnion, arrayRemove, Timestamp, getDocs, collection } from 'firebase/firestore';
 
@@ -69,9 +70,9 @@ test('entrar: convite gasto, vencido ou casa cheia não passa', async () => {
   await assertFails(entrar('caio'));
 });
 
-test('sair: só a si mesmo', async () => {
+// remover o OUTRO passou a valer (troca de celular): ver "trocar de celular" abaixo
+test('sair: a si mesmo, e perde o acesso', async () => {
   await assertSucceeds(entrar('bia'));
-  await assertFails(updateDoc(doc(db('bia'), 'households', CASA), { members: arrayRemove('ana') }));
   await assertSucceeds(updateDoc(doc(db('bia'), 'households', CASA), { members: arrayRemove('bia') }));
   await assertFails(getDoc(doc(db('bia'), 'households', CASA)));
 });
@@ -128,3 +129,51 @@ for (const tipo of Object.keys(TIPOS)) {
   });
 }
 test('treinador: tipo desconhecido não passa', () => assertFails(gravar('config', { tipo: 'outro' }, 'ana', 'outro_a1')));
+
+const casa = (uid) => doc(db(uid), 'households', CASA);
+
+test('trocar de celular: um membro tira o outro e o novo entra', async () => {
+  await assertSucceeds(entrar('bia'));
+  await assertSucceeds(updateDoc(casa('ana'), { members: arrayRemove('bia') }));
+  await assertFails(getDoc(casa('bia')));
+  await assertFails(getDocs(collection(db('bia'), 'households', CASA, 'transactions')));
+  await semRegras((d) => updateDoc(doc(d, 'invites', CONVITE), { used: false }));
+  await assertSucceeds(entrar('bia2'));
+});
+
+test('remover: estranho não, nem a si e ao outro juntos, nem trocando um uid por outro', async () => {
+  await assertSucceeds(entrar('bia'));
+  await assertFails(updateDoc(casa('caio'), { members: arrayRemove('bia') }));
+  await assertFails(updateDoc(casa('caio'), { members: ['caio'] }));
+  await assertFails(updateDoc(casa('ana'), { members: [] }));
+  await assertFails(updateDoc(casa('ana'), { members: ['caio'] }));
+  await assertFails(updateDoc(casa('ana'), { members: ['ana', 'caio'] }));
+  await assertFails(updateDoc(casa('ana'), { members: ['ana'], createdAt: serverTimestamp() }));
+});
+
+test('casa vazia não recebe ninguém', async () => {
+  await assertSucceeds(updateDoc(casa('ana'), { members: arrayRemove('ana') }));
+  await assertFails(entrar('bia'));
+});
+
+test('convite de quem não está mais na casa não vale', async () => {
+  await assertSucceeds(entrar('bia'));
+  await semRegras((d) => updateDoc(doc(d, 'invites', CONVITE), { used: false }));
+  await assertSucceeds(updateDoc(casa('bia'), { members: arrayRemove('ana') }));
+  await assertFails(entrar('caio'));
+});
+
+// a v26 removida sai com o mesmo arrayRemove de si mesma: não muda nada e precisa passar para ela conseguir sair
+test('já removido: o "sair" passa sem mudar nada, e só isso', async () => {
+  await assertSucceeds(updateDoc(casa('bia'), { members: arrayRemove('bia') }));
+  await semRegras(async (d) => assert.deepEqual((await getDoc(doc(d, 'households', CASA))).data().members, ['ana']));
+  await assertFails(getDoc(casa('bia')));
+  await assertFails(updateDoc(casa(null), { members: arrayRemove('bia') }));
+  await assertFails(updateDoc(casa('bia'), { members: arrayRemove('ana') }));
+});
+
+test('sair apaga o convite antes: membro apaga, estranho não', async () => {
+  await assertFails(deleteDoc(doc(db('caio'), 'invites', CONVITE)));
+  await assertSucceeds(deleteDoc(doc(db('ana'), 'invites', CONVITE)));
+  await assertFails(entrar('bia'));
+});

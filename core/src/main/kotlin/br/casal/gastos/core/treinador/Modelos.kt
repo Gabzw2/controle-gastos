@@ -73,6 +73,8 @@ data class DividaResumo(
     val pagoNoMesCents: Long,
     val alvoDoPlano: Boolean,
     val quitacao: YearMonth?,
+    /** Juros não informados: a previsão não conta juros. */
+    val semJuros: Boolean = false,
 )
 
 data class ContaReserva(
@@ -81,6 +83,8 @@ data class ContaReserva(
     val valorCents: Long,
     val diaVencimento: Int,
     val pagaNoMes: Boolean,
+    /** O mês seguinte já foi pago adiantado: não lembrar. */
+    val pagaNoProximo: Boolean = false,
 )
 
 data class DividaReserva(val parcelaMinCents: Long, val extraCents: Long, val pagoNoMesCents: Long)

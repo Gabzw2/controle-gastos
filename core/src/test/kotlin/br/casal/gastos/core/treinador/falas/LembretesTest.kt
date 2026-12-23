@@ -35,11 +35,46 @@ class LembretesTest {
     fun contaDeAmanha() {
         val contas = listOf(ContaLembrete("c1", "Luz", 18000, 1), ContaLembrete("c2", "Água", 9000, 3), ContaLembrete("c3", "Net", 12000, 0))
         val l = Lembretes.devidos(terca, PrefsLembrete(), contas, resumo).filter { it.tipo == TipoLembrete.CONTA }
-        assertEquals(2, l.size)
+        // várias contas, um aviso só por dia
+        assertEquals(1, l.size)
         assertTrue(l[0].texto.contains("Luz (R$ 180) vence amanhã"))
-        assertEquals("Conta para amanhã", l[0].titulo)
-        assertTrue(l[1].texto.contains("hoje"))
+        assertTrue(l[0].texto.contains("Net (R$ 120) vence hoje"))
+        assertTrue(!l[0].texto.contains("Água"))
+        assertEquals("Contas para hoje e amanhã", l[0].titulo)
         assertEquals("contas", l[0].rota)
+        val jaFoi = PrefsLembrete(ultimoAvisoContasEpochDay = terca.toLocalDate().toEpochDay())
+        assertTrue(Lembretes.devidos(terca, jaFoi, contas, resumo).none { it.tipo == TipoLembrete.CONTA })
+    }
+
+    @Test
+    fun umaContaSoMantemOTexto() {
+        val l = Lembretes.devidos(terca, PrefsLembrete(), listOf(ContaLembrete("c1", "Luz", 18000, 1)), null).single()
+        assertEquals("Conta para amanhã", l.titulo)
+        assertEquals("Luz (R$ 180) vence amanhã. Já pagou? É só marcar no app.", l.texto)
+    }
+
+    @Test
+    fun silencioDas21hAs8h() {
+        fun t(h: Int, m: Int = 0) = LocalDateTime.of(2026, 12, 15, h, m)
+        assertTrue(Lembretes.horarioPermitido(t(8).toLocalTime()))
+        assertTrue(Lembretes.horarioPermitido(t(20, 59).toLocalTime()))
+        assertTrue(!Lembretes.horarioPermitido(t(21).toLocalTime()))
+        assertTrue(!Lembretes.horarioPermitido(t(7, 59).toLocalTime()))
+        assertEquals(t(8), Lembretes.proximaExecucao(t(3)))
+        assertEquals(t(8).plusDays(1), Lembretes.proximaExecucao(t(22)))
+        // rodou atrasado: volta para as 9h, sem derivar
+        assertEquals(t(9).plusDays(1), Lembretes.proximaExecucao(t(14, 37)))
+    }
+
+    @Test
+    fun avisoSaiQuandoAContaEPaga() {
+        val dia = terca.toLocalDate().toEpochDay()
+        val avisadas = mapOf("c1" to dia, "c2" to dia + 1)
+        fun c(id: String, paga: String?) =
+            br.casal.gastos.core.treinador.ContaTreinador(id, id, 100, 15, "Moradia", true, paga)
+        assertEquals(2, Lembretes.aindaDevidas(avisadas, listOf(c("c1", null), c("c2", "2026-11")), dia).size)
+        assertEquals(listOf("c2"), Lembretes.aindaDevidas(avisadas, listOf(c("c1", "2026-12|lancado"), c("c2", null)), dia).map { it.id })
+        assertTrue(Lembretes.aindaDevidas(avisadas, listOf(c("c1", "2027-01")), dia).isEmpty())
     }
 
     @Test

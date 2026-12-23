@@ -4,9 +4,11 @@ package br.casal.gastos.core
  * Converte notificações de apps de banco em lançamentos.
  *
  * Ordem de decisão (sobre o texto normalizado: sem acento, minúsculo):
- *  1. Ignora sempre: propaganda, recusada/negada/cancelada, código/token de verificação,
- *     fatura fechada e PAGAMENTO DE FATURA (as compras já entraram uma a uma; contar o
- *     pagamento duplicaria o gasto do cartão).
+ *  0. As palavras são avaliadas SEM o nome da loja/pessoa ("BAR DO DEPOSITO" não é depósito).
+ *  1. Ignora: recusada/não autorizada/cancelada (estorno vale antes), código de segurança,
+ *     cobrança, agendamento, boleto a pagar e PAGAMENTO DE FATURA (as compras já entraram uma
+ *     a uma; contar o pagamento duplicaria o gasto do cartão). Propaganda só é ignorada quando
+ *     não há compra/pagamento claro.
  *  2. Avisos "moles" (limite disponível, vence/vencimento, token) só ignoram se NÃO houver
  *     compra/pagamento claro na mesma mensagem ("Compra aprovada ... Limite disponível R$ 2.000").
  *  3. Tipo: estorno -> INCOME (o modelo só tem EXPENSE/INCOME; estorno devolve dinheiro,
@@ -17,11 +19,45 @@ package br.casal.gastos.core
  *     A descrição é a loja; o trecho da parcela é removido antes de procurar a loja.
  */
 object NotificationParser {
-    // Sempre ignorar.
-    private val ignoreWords = listOf(
+    // Propaganda: só derruba quando não há compra/pagamento claro.
+    private val propaganda = listOf(
         "oferta", "ganhe", "cashback disponivel", "fatura fechou", "fatura fechada",
-        "emprestimo", "pre aprovado", "investir", "codigo de verificacao",
-        "recusada", "recusado", "negada", "negado", "nao aprovada", "cancelada",
+        "emprestimo", "pre aprovado", "investir",
+    )
+    /** "Faça uma compra a partir de..." é convite, não compra. */
+    private val convite = Regex("""\b(faca|fazendo|a cada|(na|em) sua (primeira|proxima)|concorra|a partir de)\b""")
+    private val compraClara = Regex(
+        """\bcompra (\w+ ){0,8}?aprovada\b|\bcompra (no (credito|debito) )?de r \d|\bcompra no (credito|debito)\b|""" +
+            """\bvoce (pagou|enviou|transferiu|comprou|fez (uma )?compra)\b|\b(pix|transferencia) (enviad|realizad|efetuad)[oa]\b|""" +
+            """\bpagamento (\w+ ){0,8}?(realizado|efetuado|aprovado)\b""",
+    )
+    private val compraAprovada = Regex("""\bcompra (\w+ ){0,8}?aprovada\b""")
+
+    private val recusada = Regex(
+        """\b(recusad[ao]|negad[ao]|nao (foi )?(aprovad|autorizad|realizad|concluid|efetuad)[ao])\b""",
+    )
+    private val cancelada = Regex("""\bcancelad[ao]\b""")
+    private val devolucao = Regex("""\b(estorno|estornad[ao]|estornou|reembols\w+|foi devolvid[ao]|valor devolvido)\b""")
+    /** Aviso que fala de dinheiro, mas nada saiu nem entrou (ou é só pedido de confirmação). */
+    private val semMovimento = Regex(
+        """\bcodigo de (verificacao|seguranca|confirmacao|autenticacao|acesso)\b|\b(seu|use o) codigo\b|""" +
+            """\bcodigo (e )?\d{4,}|\b(te cobrou|cobrou voce|te cobrando|cobranca recebida|enviou uma cobranca|""" +
+            """recebeu uma cobranca|pediu um pix|pagamento pendente)\b|\b(boleto|fatura|conta de \w+)s?\b.{0,60}\bpara pagar\b""",
+    )
+    private val reconhece = Regex("""\breconhec\w+""")
+    private val jaAconteceu = Regex("""\b(aprovada|realizad[ao]|efetuad[ao]|enviad[ao]|voce (pagou|enviou|transferiu|fez))\b""")
+    private val agendado = Regex("""\bagend(ad[ao]|amento|ou)\b""")
+    /** "Seu Pix agendado foi enviado": aí o dinheiro saiu de verdade. */
+    private val agendadoFeito = Regex(
+        """\bagendad[ao]( \w+){0,10}? (foi |acaba de ser )?(realizad|efetuad|efetivad|enviad|concluid|debitad|pag)[ao]\b""",
+    )
+    /** "Fatura" de luz, telefone ou internet é conta de verdade, não a do cartão. */
+    private val contaDeConsumo = Regex("""\b(claro|vivo|tim|oi|energia|luz|agua|gas|internet|telefone|enel|sabesp|cemig|copel)\b""")
+    /** Pagamento de fatura em outras redações; só vale sem "compra", "boleto" nem conta de consumo. */
+    private val faturaPaga = Regex(
+        """\bfatura\b.{0,60}\b(pagamento|debito automatico|paga|pago)\b|""" +
+            """\b(pagamento|debito automatico|pago|pagou)\b.{0,60}\bfatura\b|""" +
+            """\brecebemos (o )?(seu )?pagamento\b""",
     )
     private val invoicePayment = listOf(
         "pagamento da fatura", "pagamento de fatura", "pagamento da sua fatura", "pagamento fatura",
@@ -38,9 +74,24 @@ object NotificationParser {
     )
     private val incomeWords = listOf(
         "recebeu", "recebido", "recebida", "deposito", "credito em conta", "entrada",
-        "reembolso", "salario", "pix recebido", "transferencia recebida",
+        "reembolso", "salario", "pix recebido", "transferencia recebida", "creditado", "creditada",
     )
     private val refundWords = listOf("estorno", "estornada", "estornado", "estornou")
+    private val voceDevolveu = Regex("""\bvoce devolveu\b""")
+    private val devolvidoParaMim = Regex("""\b(foi devolvid[ao]|devolveu)\b""")
+    private val transferimos = Regex("""\btransferimos\b""")
+    private val paraMim = Regex("""\b(para voce|para (a )?sua conta|na sua conta)\b""")
+    /** "Sua transferência para Ana foi enviada". */
+    private val foiEnviado = Regex("""\b(pix|transferencia)\b.{0,60}\bfoi enviad[ao]\b""")
+    private val rendeu = Regex("""\b(dinheiro|saldo|conta|caixinha|cofrinho|porquinho)\b.{0,30}\brendeu\b|\brendeu r \d""")
+    /** Onde o nome da loja/pessoa acaba e começa o que aconteceu com a transação. */
+    private val fimDoNome = Regex(
+        """(?i)[,;!?]|\s-\s|\s(?=(foi|está|esta|não|nao|recusad[ao]|negad[ao]|cancelad[ao]|estornad[ao]|agendad[ao]|""" +
+            """pendente|aprovad[ao])(?!\p{L}))""",
+    )
+    private val naoEhNome = Regex("""(?i)^(R\$|sua|seu|conta|d[eé]bito|cr[eé]dito|dinheiro|fatura|boleto)(?!\p{L})""")
+    /** Sobra depois do nome nos avisos que só passaram a ser lidos agora (não mexe na chave dos antigos). */
+    private val sobraDoNome = Regex("""(?i)\s+(foi|via pix)(?!\p{L}).*$""")
     private val expenseWords = listOf(
         "compra", "aprovada", "pagamento", "pago", "pagou", "pix enviado", "pix realizado", "pix efetuado",
         "transferencia enviada", "transferencia realizada", "transferiu", "enviou", "debito", "saque", "boleto",
@@ -74,28 +125,57 @@ object NotificationParser {
         val text = MoneyParser.normalizeSpaces(n.text).trim()
         val full = "$title $text"
         val norm = CategoryGuesser.normalize(full)
+        val cleaned = full.replace(parcela, " ").replace(Regex("\\s+"), " ").trim()
+        val frase = CategoryGuesser.normalize(semNomes(cleaned))
 
         if (invoicePayment.any { norm.contains(it) }) return null
-        if (ignoreWords.any { hasWord(norm, it) }) return null
-        val clearPurchase = strongExpense.any { hasWord(norm, it) }
-        if (!clearPurchase && softIgnoreWords.any { hasWord(norm, it) }) return null
+        val falaDeCompra = hasWord(frase, "compra") || hasWord(frase, "boleto")
+        if (!falaDeCompra && !contaDeConsumo.containsMatchIn(norm) && faturaPaga.containsMatchIn(frase)) return null
 
-        val amountCents = chooseAmount(full) ?: return null
+        if (recusada.containsMatchIn(frase)) return null
+        if (cancelada.containsMatchIn(frase) && !devolucao.containsMatchIn(frase)) return null
+        if (!compraAprovada.containsMatchIn(frase)) {
+            if (semMovimento.containsMatchIn(frase)) return null
+            val feito = jaAconteceu.containsMatchIn(frase)
+            if (!feito && (frase.contains("nao compartilhe") || reconhece.containsMatchIn(frase))) return null
+            if (agendado.containsMatchIn(frase) && !agendadoFeito.containsMatchIn(frase)) return null
+        }
+        val chamado = convite.find(frase)
+        val compra = compraClara.find(frase)
+        val clara = compra != null && (chamado == null || chamado.range.first > compra.range.last)
+        if (!clara && (chamado != null || propaganda.any { hasWord(frase, it) })) return null
+        val clearPurchase = strongExpense.any { hasWord(frase, it) }
+        if (!clearPurchase && softIgnoreWords.any { hasWord(frase, it) }) return null
+
+        val rendimento = rendeu.containsMatchIn(frase)
+        // "Seu saldo de R$ 1.000 rendeu R$ 1,23": o ganho é o que vem depois do "rendeu"
+        val depoisDoRendeu = full.indexOf("rendeu", ignoreCase = true)
+        val ganhoDoRendimento =
+            if (rendimento && depoisDoRendeu >= 0) MoneyParser.parseCents(full.substring(depoisDoRendeu)) else null
+        val amountCents = ganhoDoRendimento ?: chooseAmount(full) ?: return null
         if (amountCents <= 0) return null
 
+        val devolveu = voceDevolveu.containsMatchIn(frase)
+        val devolvido = devolvidoParaMim.containsMatchIn(frase)
+        val doBanco = transferimos.containsMatchIn(frase)
         val type = when {
-            refundWords.any { hasWord(norm, it) } -> TransactionType.INCOME
-            enviouParaVoce.containsMatchIn(norm) -> TransactionType.INCOME
-            incomeWords.any { hasWord(norm, it) } -> TransactionType.INCOME
-            hasWord(norm, "enviou") && !voceEnviou.containsMatchIn(norm) -> TransactionType.INCOME // "Fulano enviou R$ 50"
-            expenseWords.any { hasWord(norm, it) } -> TransactionType.EXPENSE
+            devolveu -> TransactionType.EXPENSE
+            devolvido || refundWords.any { hasWord(frase, it) } -> TransactionType.INCOME
+            enviouParaVoce.containsMatchIn(frase) -> TransactionType.INCOME
+            clara -> TransactionType.EXPENSE // compra/pagamento claro vence palavra de ganho
+            foiEnviado.containsMatchIn(frase) && !paraMim.containsMatchIn(frase) -> TransactionType.EXPENSE
+            rendimento || incomeWords.any { hasWord(frase, it) } -> TransactionType.INCOME
+            doBanco -> if (paraMim.containsMatchIn(frase)) TransactionType.INCOME else TransactionType.EXPENSE
+            hasWord(frase, "enviou") && !voceEnviou.containsMatchIn(frase) -> TransactionType.INCOME // "Fulano enviou R$ 50"
+            expenseWords.any { hasWord(frase, it) } -> TransactionType.EXPENSE
             else -> return null
         }
 
-        val cleaned = full.replace(parcela, " ").replace(Regex("\\s+"), " ").trim()
-        val description = extractDescription(cleaned, title, text, type).ifBlank { title }
-            .replace(Regex("\\s+"), " ").trim().take(60).trim().ifBlank { title.take(60) }
-        val category = CategoryGuesser.guess("$description $title", type)
+        var description = extractDescription(cleaned, title, text, type).ifBlank { title }
+        if (devolveu || devolvido || doBanco) description = description.replace(sobraDoNome, "")
+        description = description.replace(Regex("\\s+"), " ").trim().take(60).trim().ifBlank { title.take(60) }
+        val category = if (rendimento && type == TransactionType.INCOME) "Rendimentos"
+            else CategoryGuesser.guess("$description $title", type)
         return ParsedTransaction(
             amountCents = amountCents,
             type = type,
@@ -105,6 +185,23 @@ object NotificationParser {
             occurredAtMillis = n.postedAtMillis,
             dedupKey = NotificationDedup.key(bank, amountCents, type, n.postedAtMillis, description),
         )
+    }
+
+    /**
+     * Texto sem o nome da loja ("em X") e da pessoa ("de/para X" depois do valor). Só sai o que
+     * começa com maiúscula: "em oferta" não é nome de loja.
+     */
+    private fun semNomes(cleaned: String): String {
+        val nomes = establishment.findAll(cleaned).map { it.groupValues[1] }.toMutableList()
+        MoneyParser.find(cleaned)?.let { m ->
+            person.find(cleaned.substring(m.range.last + 1))?.let { nomes += it.groupValues[1] }
+        }
+        var s = cleaned
+        for (nome in nomes) {
+            val n = fimDoNome.split(nome, 2).first().trim()
+            if (n.isNotEmpty() && n[0].isUpperCase() && !naoEhNome.containsMatchIn(n)) s = s.replace(n, " ")
+        }
+        return s
     }
 
     /** Primeiro valor que não seja parcela; se só há parcela, parcela x N. */

@@ -138,7 +138,8 @@ object MontarPainel {
         )
         val alvo = plano?.ordem?.firstOrNull()
         val dividasResumo = e.dividas.map { d ->
-            DividaResumo(d.id, d.nome, saldos.getValue(d.id), pagoNoMes(d.id), d.id == alvo, plano?.quitacaoPorDivida?.get(d.id))
+            DividaResumo(d.id, d.nome, saldos.getValue(d.id), pagoNoMes(d.id), d.id == alvo, plano?.quitacaoPorDivida?.get(d.id),
+                semJuros = d.jurosCentesimosPctMes <= 0)
         }
 
         // ---- metas
@@ -149,10 +150,26 @@ object MontarPainel {
         }
         // ---- contas e reservado
         val contasAtivas = e.contas.filter { it.ativa }
-        val contasReserva = contasAtivas.map { ContaReserva(it.id, it.nome, it.valorCents, it.diaVencimento, ContaPaga.pagaEm(it.pagaMes, mes)) }
+        val contasReserva = contasAtivas.map {
+            ContaReserva(it.id, it.nome, it.valorCents, it.diaVencimento, ContaPaga.quitada(it.pagaMes, mes),
+                ContaPaga.quitada(it.pagaMes, mes.plusMonths(1)))
+        }
         // conta marcada como paga sem lançamento: o dinheiro saiu, mas não está nos gastos
         val idsTx = e.txs.mapTo(HashSet()) { it.id }
-        val contasPagasSemGasto = contasAtivas.filter { ContaPaga.semLancamento(it.pagaMes, mes, idsTx) }
+        // vínculo com id que este celular não tem (cópia da mesma notificação): um gasto do mês com o mesmo nome e
+        // valor representa a conta. Cada gasto vale por uma conta só.
+        val vinculados = contasAtivas.mapNotNullTo(HashSet()) { ContaPaga.txIdDe(it.pagaMes) }
+        val livres = gastosMesLista.filterTo(ArrayList()) { it.id !in vinculados }
+        fun temCopia(c: ContaTreinador): Boolean {
+            if (ContaPaga.txIdDe(c.pagaMes) == null) return false
+            val i = livres.indexOfFirst {
+                it.valorCents == c.valorCents && Recorrencia.nomeDe(it.descricao).equals(c.nome.trim(), ignoreCase = true)
+            }
+            if (i < 0) return false
+            livres.removeAt(i)
+            return true
+        }
+        val contasPagasSemGasto = contasAtivas.filter { ContaPaga.semLancamento(it.pagaMes, mes, idsTx) && !temCopia(it) }
             .sumOf { maxOf(0L, it.valorCents) }
 
         val guardadoMes = maxOf(0L, e.movimentos.filter { !it.deDivida && mesDe(it.quandoMillis) == mes }.sumOf { it.valorCents }) +

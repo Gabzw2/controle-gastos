@@ -44,7 +44,9 @@ import br.casal.gastos.core.treinador.RotaExterna
 import br.casal.gastos.data.TransactionRepository
 import br.casal.gastos.ui.screens.EditTransactionScreen
 import br.casal.gastos.ui.screens.MascotScreen
+import br.casal.gastos.ui.screens.RepetidosResolvidos
 import br.casal.gastos.ui.screens.ReviewScreen
+import br.casal.gastos.ui.screens.contarDuasVezes
 import br.casal.gastos.ui.screens.RotinaScreen
 import br.casal.gastos.ui.screens.SettingsScreen
 import br.casal.gastos.ui.screens.SummaryScreen
@@ -79,6 +81,7 @@ import br.casal.gastos.ui.treinador.TreinadorScreen
 import br.casal.gastos.ui.treinador.TreinadorViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 private object Routes {
@@ -124,8 +127,10 @@ private val tabs = listOf(
     TabItem(Routes.SETTINGS, "Ajustes", Icons.Filled.Settings),
 )
 
-class RootViewModel(repository: TransactionRepository) : ViewModel() {
-    val pendingCount: StateFlow<Int> = repository.observePendingCount()
+class RootViewModel(repository: TransactionRepository, resolvidos: RepetidosResolvidos) : ViewModel() {
+    /** Pendentes mais os pares de "Entrou duas vezes?". */
+    val pendingCount: StateFlow<Int> =
+        combine(repository.observePendingCount(), contarDuasVezes(repository, resolvidos)) { a, b -> a + b }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 }
 
@@ -136,7 +141,7 @@ class RootViewModel(repository: TransactionRepository) : ViewModel() {
 fun AppNav(rotaExterna: String? = null, onRotaAberta: () -> Unit = {}) {
     val navController = rememberNavController()
     val contexto = androidx.compose.ui.platform.LocalContext.current
-    val rootVm = containerViewModel { RootViewModel(it.repository) }
+    val rootVm = containerViewModel { RootViewModel(it.repository, RepetidosResolvidos(contexto)) }
     val pendingCount by rootVm.pendingCount.collectAsStateWithLifecycle()
     // um só treinador para o app inteiro (escopo da Activity): Resumo, hub e telas leem o mesmo painel
     val treinadorVm = containerViewModel { TreinadorViewModel(it) }

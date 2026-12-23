@@ -42,6 +42,26 @@ object DedupPrints {
     private fun chaveDeLote(c: Candidato) =
         "${c.data}|${c.valorCents}|${c.tipo}|${PrintTexto.normalizarDescricao(c.descricao)}"
 
+    /**
+     * [comparar] para o lote todo: um lançamento do aparelho responde por no máximo UM candidato (dois cafés
+     * iguais contra um gravado: o segundo é novo). "Já lançado" escolhe antes de "Parecido". Parcela contra a
+     * compra pelo total não consome: várias parcelas são da mesma compra.
+     */
+    fun compararLote(cs: List<Candidato>, existentes: List<Existente>, hoje: LocalDate): List<Veredito> {
+        val livres = existentes.toMutableList()
+        val saida = arrayOfNulls<Veredito>(cs.size)
+        for (nivel in listOf(Duplicidade.CERTO, Duplicidade.PROVAVEL)) {
+            for ((i, c) in cs.withIndex()) {
+                if (saida[i] != null) continue
+                val v = comparar(c, livres, hoje)
+                if (v.duplicidade != nivel) continue
+                saida[i] = v
+                livres.removeAll { it.id == v.existenteId && it.valorCents == c.valorCents }
+            }
+        }
+        return saida.map { it ?: Veredito(Duplicidade.NOVO, null) }
+    }
+
     fun comparar(c: Candidato, existentes: List<Existente>, hoje: LocalDate): Veredito {
         val data = c.data ?: hoje
         var provavel: Existente? = null

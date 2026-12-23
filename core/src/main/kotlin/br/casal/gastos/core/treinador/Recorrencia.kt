@@ -61,7 +61,7 @@ object Recorrencia {
             )
         }
         // o próprio gasto é o pagamento do mês dele: a conta não pode aparecer como "falta pagar" nem ser lançada de novo
-        val pagarAgora = gasto.mes >= mesAtual && !ContaPaga.pagaEm(base.pagaMes, mesAtual) && !ContaPaga.pagaEm(base.pagaMes, gasto.mes)
+        val pagarAgora = gasto.mes >= mesAtual && !ContaPaga.pagaEm(base.pagaMes, mesAtual) && !ContaPaga.quitada(base.pagaMes, gasto.mes)
         return if (pagarAgora) base.copy(pagaMes = ContaPaga.marca(gasto.mes, gasto.txId)) else base
     }
 }

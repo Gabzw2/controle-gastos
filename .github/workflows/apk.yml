@@ -1,8 +1,9 @@
-name: APK de teste
+name: APK
 
+# claude/**: só compila e testa. main: compila, testa e PUBLICA a versão que os celulares baixam.
 on:
   push:
-    branches: [feat/mascotes-hd2d, main, 'claude/**']
+    branches: [main, 'claude/**']
     paths-ignore:
       - 'tools/**'
       - '**/*.md'
@@ -28,7 +29,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Chave de assinatura fixa (se configurada)
+      - name: Chave de assinatura fixa (só na main)
+        if: github.ref == 'refs/heads/main'
         env:
           KEYSTORE_B64: ${{ secrets.ASSINATURA_KEYSTORE_B64 }}
         run: |
@@ -40,13 +42,16 @@ jobs:
           fi
       - name: Testes do core
         run: ./gradlew :core:test -PsemAndroid --stacktrace
+      # antes de publicar, e sem continue-on-error: teste quebrado não chega aos celulares
+      - name: Testes unitários do app
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
       - name: Compilar APK otimizado (release)
         env:
-          ASSINATURA_SENHA: ${{ secrets.ASSINATURA_SENHA }}
+          ASSINATURA_SENHA: ${{ github.ref == 'refs/heads/main' && secrets.ASSINATURA_SENHA || '' }}
         run: ./gradlew :app:assembleRelease --stacktrace
       - name: Publicar versão para o atualizador do app
         # só publica APK assinado com a chave fixa: com outra chave o celular recusaria instalar por cima
-        if: env.ASSINATURA_KEYSTORE != '' && github.event_name != 'pull_request'
+        if: env.ASSINATURA_KEYSTORE != '' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -59,9 +64,13 @@ jobs:
           # guarda só as 5 versões mais novas (o app só precisa da última)
           gh release list --repo "${{ github.repository }}" --limit 100 --json tagName --jq '.[5:][].tagName' |
             while read -r t; do gh release delete "$t" --repo "${{ github.repository }}" --yes --cleanup-tag; done
-      - name: Testes unitários do app
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
-        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: relatorio-testes
+          path: '**/build/reports/tests'
+          retention-days: 3
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: controle-gastos-apk

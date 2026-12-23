@@ -6,12 +6,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -53,8 +56,11 @@ fun MascotBackgroundView(
     // troca de estação: fade de ~0,6 s (na hora com movimento reduzido); a primeira vez entra direto
     cena.fade.alvo(estacao, imediato = reduzirMovimento || camadas == null)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(reduzirMovimento, lifecycle) {
-        if (reduzirMovimento) return@LaunchedEffect
+    // fora da vista (rolou para longe) o laço para, como o do mascote
+    var visivel by remember { mutableStateOf(true) }
+    val alturaTela = context.resources.displayMetrics.heightPixels
+    LaunchedEffect(reduzirMovimento, lifecycle, visivel) {
+        if (reduzirMovimento || !visivel) return@LaunchedEffect
         // só anima com o app visível (STARTED): em segundo plano o laço de quadros fica suspenso, sem gastar bateria/CPU
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             var ant = 0L
@@ -70,7 +76,11 @@ fun MascotBackgroundView(
         }
     }
     val def = CenarioCatalogo.def(tema, ambiente)
-    Canvas(modifier.clipToBounds()) {
+    val area = modifier.onGloballyPositioned { c ->
+        val b = c.boundsInWindow()
+        visivel = c.isAttached && b.bottom > 0f && b.top < alturaTela && b.width > 0f
+    }
+    Canvas(area.clipToBounds()) {
         mundo?.rev // o mascote avisa a cada quadro: câmera e dragão andam juntos
         revFade
         val cam = mundo?.camera ?: cameraParada

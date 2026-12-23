@@ -9,6 +9,7 @@ object NameQuality {
     private val companySuffixes = setOf("ltda", "me", "eireli", "sa", "s/a", "epp", "mei")
     private val lowercaseWords = setOf("de", "da", "do", "dos", "das", "e")
     private val vowels = "aeiou"
+    private val siglaComPontos = Regex("""(\p{L}\.){2,}""")
 
     private fun tokens(s: String) = s.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
 
@@ -72,7 +73,8 @@ object NameQuality {
     private fun titleCase(s: String): String =
         tokens(s).mapIndexed { i, w ->
             val lower = w.lowercase()
-            if (i > 0 && lower in lowercaseWords) lower
+            if (siglaComPontos.matches(w)) w.uppercase() // "S.A." não vira "S.a."
+            else if (i > 0 && lower in lowercaseWords) lower
             else lower.replaceFirstChar { it.uppercaseChar() }
         }.joinToString(" ")
 }

@@ -66,7 +66,7 @@ class AuraFx(
     private var rim: Color = Color.Transparent
 
     /**
-     * Cor para tingir a máscara `<clipe>_rim.png` (desenhe com BlendMode.Plus). O alfa é a intensidade do
+     * Cor para tingir a máscara `<skin>_rim.webp` (desenhe com BlendMode.Plus). O alfa é a intensidade do
      * contorno; Transparent quando não há aura.
      */
     val rimColor: Color get() = rim

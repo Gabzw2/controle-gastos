@@ -74,11 +74,14 @@ class ItemRevisao(
     val confira: Boolean = original.confianca == Confianca.BAIXA || original.data == null
     /** Parcela de compra (de qualquer print): o total pode já ter sido lançado na compra. Vem desmarcada, com aviso. */
     val parcelada: Boolean = original.parcelaAtual != null
+    /** Print não reconhecido, data futura, agendado/recusado: vem desmarcado, com o porquê. Na mão não conta. */
+    val duvida: String? = if (imagem < 0) null else PrintParser.motivoParaDesmarcar(original, tipoPrint, hoje)
 
     var marcado by mutableStateOf(
         when {
             veredito.duplicidade != Duplicidade.NOVO -> false
             parcelada -> false
+            duvida != null -> false
             else -> true
         },
     )
@@ -209,7 +212,7 @@ class LerPrintViewModel(
             existentesLidos = existentes
             val porId = existentes.associateBy { it.id }
             // compara cada item com até 400 dias de lançamentos: fora da thread da tela
-            val vereditos = withContext(Dispatchers.Default) { unidos.map { DedupPrints.comparar(it.second, existentes, hoje) } }
+            val vereditos = withContext(Dispatchers.Default) { DedupPrints.compararLote(unidos.map { it.second }, existentes, hoje) }
             val novos = unidos.mapIndexed { k, (img, c) ->
                 val v = vereditos[k]
                 ItemRevisao(proximoId++, img, c, lidas[img].tipo, v, v.existenteId?.let { porId[it] }, prefs.personName, hoje)
@@ -297,7 +300,9 @@ class LerPrintViewModel(
     fun incluir(p: ItemPulado) {
         if (!puladas.remove(p)) return
         val hoje = LocalDate.now(zona)
-        val v = DedupPrints.comparar(p.candidato, existentesLidos, hoje)
+        // o que já casou com outro cartão não casa de novo
+        val usados = itens.mapNotNull { it.veredito.existenteId }.toSet()
+        val v = DedupPrints.comparar(p.candidato, existentesLidos.filterNot { it.id in usados }, hoje)
         val item = ItemRevisao(
             proximoId++, p.imagem, p.candidato, imagens.getOrNull(p.imagem)?.tipo ?: TipoPrint.DESCONHECIDO, v,
             v.existenteId?.let { id -> existentesLidos.firstOrNull { it.id == id } }, prefs.personName, hoje,
@@ -349,7 +354,13 @@ class LerPrintViewModel(
             ) to item.data
         }
         // marcado à mão sobre um "Já lançado"/"Parecido": ordinal novo na dedupKey (senão o banco descartaria)
-        val forcar = escolhidos.map { it.veredito.duplicidade != Duplicidade.NOVO }
+        // o gêmeo de um "Já lançado" (2º café) também: o ordinal 0 pode ser o do que já está gravado
+        val jaCasados = itens.filter { it.veredito.duplicidade != Duplicidade.NOVO }
+            .map { DedupPrints.base(it.original, it.data) }.toSet()
+        val forcar = escolhidos.mapIndexed { i, item ->
+            val (c, d) = editados[i]
+            item.veredito.duplicidade != Duplicidade.NOVO || DedupPrints.base(c, d) in jaCasados
+        }
         etapa = EtapaLeitura.Salvando
         viewModelScope.launch {
             val chaves = try {

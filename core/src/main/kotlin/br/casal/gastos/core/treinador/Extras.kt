@@ -71,6 +71,7 @@ object ContasCalc {
                 if (c.pagaNoMes) return@mapNotNull null
                 desteMes
             } else {
+                if (c.pagaNoProximo) return@mapNotNull null
                 vencimentoEm(mes.plusMonths(1), c.diaVencimento)
             }
             val dias = ChronoUnit.DAYS.between(hoje, venc).toInt()

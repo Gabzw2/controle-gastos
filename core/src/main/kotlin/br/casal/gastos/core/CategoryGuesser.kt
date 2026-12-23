@@ -10,6 +10,15 @@ object CategoryGuesser {
     val incomeCategories = listOf("Salário", "Pix recebido", "Rendimentos", "Reembolso", "Outros ganhos")
     val categories: List<String> = expenseCategories + incomeCategories
 
+    /** Nomes que contêm palavra de outra categoria ("uber", "posto", "show"): olhados antes. */
+    private val expenseEspecificos: List<Pair<String, List<String>>> = listOf(
+        "Pets" to listOf("veterinari"),
+        "Alimentação" to listOf("uber eats", "ubereats", "cacau show"),
+        "Saúde" to listOf("posto de saude", "posto saude", "farmacia", "drogaria", "extra farma"),
+    )
+    /** A maquininha/carteira "Mercado Pago" não diz o que foi comprado. */
+    private val mercadoPago = Regex("""\bmercado ?pago\b""")
+
     // Ordem importa: a primeira categoria com palavra-chave encontrada vence.
     private val expenseKeywords: List<Pair<String, List<String>>> = listOf(
         "Assinaturas" to listOf("netflix", "spotify", "amazon prime", "prime video", "disney", "youtube premium", "hbo", "globoplay", "deezer", "apple com bill", "icloud"),
@@ -28,7 +37,7 @@ object CategoryGuesser {
     private val incomeKeywords: List<Pair<String, List<String>>> = listOf(
         "Salário" to listOf("salario", "folha de pagamento", "pagamento de salario"),
         "Reembolso" to listOf("reembolso", "estorn"),
-        "Rendimentos" to listOf("rendimento", "dividendo", "juros", "cashback"),
+        "Rendimentos" to listOf("rendimento", "rendeu", "dividendo", "juros", "cashback"),
         "Pix recebido" to listOf("pix", "transferencia"),
     )
 
@@ -44,8 +53,8 @@ object CategoryGuesser {
         if (kw.length <= 5) padded.contains(" $kw ") else padded.contains(kw)
 
     fun guess(description: String, type: TransactionType): String {
-        val padded = " ${normalize(description)} "
-        val table = if (type == TransactionType.INCOME) incomeKeywords else expenseKeywords
+        val padded = " ${normalize(description).replace(mercadoPago, " ")} "
+        val table = if (type == TransactionType.INCOME) incomeKeywords else expenseEspecificos + expenseKeywords
         for ((cat, kws) in table) if (kws.any { matches(padded, it) }) return cat
         return if (type == TransactionType.INCOME) "Outros ganhos" else "Outros"
     }

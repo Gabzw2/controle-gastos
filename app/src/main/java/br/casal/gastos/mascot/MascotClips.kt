@@ -3,12 +3,11 @@ package br.casal.gastos.mascot
 import kotlin.random.Random
 
 /*
- * Lógica PURA (sem Android / Compose) que escolhe qual clipe do sprite HD-2D tocar a cada quadro. Cada skin traz as 13
- * tiras de quadros ((legado) mascotes/sprites/<especie>/<skin>/<clipe>.png, contrato em MASCOTES.md); o SpriteDraw desenha o
- * quadro do clipe escolhido aqui. A troca de clipe é imediata (nada de crossfade: pixel art não se mistura).
+ * Lógica PURA (sem Android / Compose) que escolhe qual dos 13 clipes (estados) tocar a cada quadro; o puppet
+ * ([PuppetStates]) desenha cada um como curvas sobre a ilustração.
  */
 
-/** Nomes dos 13 clipes do sprite HD-2D (contrato com MASCOTES.md e tools/mascotes/hd2d). */
+/** Nomes dos clipes. */
 object MascotClipNames {
     const val IDLE = "idle"
     const val HAPPY = "feliz"
@@ -26,7 +25,7 @@ object MascotClipNames {
     const val ANGRY = "bravo"
     const val SHY = "timido"
 
-    /** Voar: só existe no puppet (2.5D); o player antigo de quadros não tem esta tira, por isso não está em [ALL]. */
+    /** Voar: só para quem voa, por isso não está em [ALL]. */
     const val FLY = "voar"
 
     /** Todos, na ordem do pipeline (a tela do mascote cria um chip "Testar animação" para cada). */
@@ -35,7 +34,7 @@ object MascotClipNames {
     /** Os 13 + Voar: os estados do puppet 2.5D. */
     val ALL_PUPPET = ALL + FLY
 
-    /** Clipes em loop (sprite.json "loop"); os outros tocam uma vez. */
+    /** Clipes em loop; os outros tocam uma vez. */
     private val LOOPING = setOf(IDLE, SAD, WALK, TALK, THINK, SLEEP, FLY)
 
     fun isLoop(name: String) = name in LOOPING
@@ -60,7 +59,7 @@ object MascotClipNames {
     }
 }
 
-/** Um clipe do sprite: índice estável (ordem do sprite.json) e duração em segundos. */
+/** Um clipe: índice estável e duração em segundos. */
 class MascotClip(val index: Int, val durationSec: Float)
 
 /** O que desenhar agora: o clipe [curName] (índice [curIndex]) no instante [curTime] s (loop já dobrado; one-shot travado no fim). */

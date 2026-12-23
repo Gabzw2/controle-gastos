@@ -49,6 +49,7 @@ object FalasDoPainel {
             conquistasNovas = p.conquistasNovas.map { tituloConquista(it) },
             dividaAlvo = dividaAlvo?.nome,
             quitacaoPrevista = dividaAlvo?.quitacao,
+            quitacaoSemJuros = dividaAlvo?.semJuros == true,
             quitouAgora = s.quitouAgora,
             metaMarco = s.metaMarco,
             gatilho = if (p.gatilhos.amostraSuficiente) p.gatilhos.principal?.let { gatilhoTexto(it) } else null,

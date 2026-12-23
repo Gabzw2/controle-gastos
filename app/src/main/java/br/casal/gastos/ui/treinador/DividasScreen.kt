@@ -222,6 +222,15 @@ private val MESES_LONGOS = arrayOf("jan", "fev", "mar", "abr", "mai", "jun", "ju
 
 fun mesAnoLongo(m: YearMonth): String = "${MESES_LONGOS[m.monthValue - 1]}/${m.year}"
 
+/** Vai junto de toda data de quitação calculada sem os juros. */
+@Composable
+fun AvisoSemJuros() {
+    Text(
+        "Previsão sem juros",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 @Composable
 private fun CartaoDivida(
     d: DividaEntity,
@@ -256,7 +265,10 @@ private fun CartaoDivida(
             LinhaValor("Juros", centesimosTexto(d.jurosCentesimosPctMes) + "% ao mês")
             LinhaValor("Parcela mínima", brl(d.parcelaMinCents) + " · dia ${d.diaVencimento}")
             if (r != null && r.pagoNoMesCents > 0) LinhaValor("Pago neste mês", brl(r.pagoNoMesCents), cor = g.income)
-            r?.quitacao?.let { LinhaValor("Previsão de quitar", mesAnoLongo(it), destaque = true) }
+            r?.quitacao?.let {
+                LinhaValor("Previsão de quitar", mesAnoLongo(it), destaque = true)
+                if (d.jurosCentesimosPctMes <= 0) AvisoSemJuros()
+            }
             ListaMovimentos(movimentos, onDesfazer)
             Row(horizontalArrangement = Arrangement.spacedBy(Espaco.s)) {
                 Button(onClick = onPagar, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
@@ -324,6 +336,10 @@ private fun FormDivida(inicial: DividaEntity?, onSalvar: (DividaEntity) -> Unit,
         )
         if (inicial == null) CampoDinheiro(saldo, { saldo = it }, "Quanto falta hoje")
         CampoNumero(juros, { juros = it }, "Juros ao mês", sufixo = "%", decimal = true)
+        Text(
+            "Está na fatura ou no contrato. Sem ele, a previsão não conta os juros.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         CampoDinheiro(minimo, { minimo = it }, "Parcela mínima")
         CampoNumero(dia, { dia = it.take(2) }, "Dia do vencimento")
         if (inicial != null) {
@@ -403,7 +419,10 @@ private fun ComemoracaoQuitacao(nome: String, vm: TreinadorViewModel, onFechar: 
                 } else {
                     val (neve, avalanche) = comparacao
                     val atual = if (config.estrategia.name == "AVALANCHE") avalanche else neve
-                    atual.quitacaoTotal?.let { Text("Nova data para ficar livres: ${mesAnoLongo(it)}", style = MaterialTheme.typography.bodyMedium) }
+                    atual.quitacaoTotal?.let {
+                        Text("Nova data para ficar livres: ${mesAnoLongo(it)}", style = MaterialTheme.typography.bodyMedium)
+                        if (restantes.any { d -> d.jurosCentesimosPctMes <= 0 }) AvisoSemJuros()
+                    }
                     val economia = kotlin.math.abs(neve.totalJurosCents - avalanche.totalJurosCents)
                     if (economia > 0) {
                         Text(
