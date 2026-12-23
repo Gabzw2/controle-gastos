@@ -10,6 +10,8 @@ composeBom = "2025.10.01"
 room = "2.8.3"
 junit = "4.13.2"
 robolectric = "4.16.1"
+# Android 14 (SDK 34) na revisão que o Robolectric acima espera; mudar os dois juntos
+robolectricAndroid14 = "14-robolectric-10818077-i7"
 firebaseBom = "34.4.0"
 googleServices = "4.4.4"
 coroutinesPlayServices = "1.10.2"
@@ -34,6 +36,7 @@ androidx-room-runtime = { group = "androidx.room", name = "room-runtime", versio
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+robolectric-android14 = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectricAndroid14" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore" }
