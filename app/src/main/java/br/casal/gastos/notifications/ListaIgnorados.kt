@@ -1,6 +1,6 @@
 package br.casal.gastos.notifications
 
-enum class MotivoIgnorado { NAO_RECONHECIDO, REPETIDO, ERRO }
+enum class MotivoIgnorado { NAO_RECONHECIDO, REPETIDO, ERRO, SEM_VALOR, APP_FORA_DA_LISTA }
 
 /** Um aviso que não virou lançamento. De propósito sem título, texto, nome nem valor. */
 data class Ignorado(val quandoMillis: Long, val banco: String, val motivo: MotivoIgnorado)
@@ -8,6 +8,7 @@ data class Ignorado(val quandoMillis: Long, val banco: String, val motivo: Motiv
 /** Lista (mais novo primeiro) guardada como uma linha de texto por aviso. */
 object ListaIgnorados {
     const val MAXIMO = 50
+    private val separadores = Regex("[|\n]")
 
     /** O mesmo aviso (banco e hora) visto de novo não entra outra vez. */
     fun somar(atual: List<Ignorado>, novo: Ignorado): List<Ignorado> =
@@ -15,7 +16,7 @@ object ListaIgnorados {
         else (listOf(novo) + atual).take(MAXIMO)
 
     fun escrever(lista: List<Ignorado>): String =
-        lista.joinToString("\n") { "${it.quandoMillis}|${it.banco}|${it.motivo.name}" }
+        lista.joinToString("\n") { "${it.quandoMillis}|${it.banco.replace(separadores, " ")}|${it.motivo.name}" }
 
     fun ler(texto: String): List<Ignorado> = texto.split('\n').mapNotNull { linha ->
         val p = linha.split('|')
