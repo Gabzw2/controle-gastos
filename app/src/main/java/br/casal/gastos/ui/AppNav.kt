@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.automirrored.filled.FactCheck
+import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Badge
@@ -56,9 +57,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material.icons.filled.Screenshot
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -117,7 +117,9 @@ private data class TabItem(val route: String, val label: String, val icon: Image
 
 private val tabs = listOf(
     TabItem(Routes.SUMMARY, "Resumo", Icons.Filled.Home),
-    TabItem(Routes.TRANSACTIONS, "Lançamentos", Icons.AutoMirrored.Filled.List),
+    // "Extrato" e não "Lançamentos": com cinco abas o nome comprido seria cortado
+    TabItem(Routes.TRANSACTIONS, "Extrato", Icons.AutoMirrored.Filled.List),
+    TabItem(Routes.TREINADOR, "Planejar", Icons.Filled.Savings),
     TabItem(Routes.REVIEW, "A revisar", Icons.AutoMirrored.Filled.FactCheck),
     TabItem(Routes.SETTINGS, "Ajustes", Icons.Filled.Settings),
 )
@@ -161,18 +163,19 @@ fun AppNav(rotaExterna: String? = null, onRotaAberta: () -> Unit = {}) {
         if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack()
     }
 
-    fun irParaAba(route: String) {
+    /** [restaurar] = volta para onde a aba estava; false = abre a aba do começo. */
+    fun irParaAba(route: String, restaurar: Boolean = true) {
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
-            restoreState = true
+            restoreState = restaurar
         }
     }
 
     /** Rota "do treinador" (fala, cartão, notificação): abas vão como aba; o resto empilha sem repetir. */
     fun abrirRota(rota: String) {
         val destino = Routes.resolver(rota) ?: return
-        if (destino == Routes.SUMMARY || destino == Routes.REVIEW) irParaAba(destino) else navegar(destino)
+        if (tabs.any { it.route == destino }) irParaAba(destino, restaurar = false) else navegar(destino)
     }
 
     // notificação / extra `rota` da MainActivity
@@ -226,17 +229,16 @@ fun AppNav(rotaExterna: String? = null, onRotaAberta: () -> Unit = {}) {
                 }
                 val noResumo = destination?.route == Routes.SUMMARY
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Espaco.m)) {
-                    // "Ler print" pequeno acima de "Lançar"; no Resumo some junto quando a lista rola
+                    // "Ler print" acima de "Lançar"; no Resumo some junto quando a lista rola
                     AnimatedVisibility(visible = !noResumo || expandido, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                        SmallFloatingActionButton(
+                        ExtendedFloatingActionButton(
                             onClick = { navegar(Routes.PRINTS) },
+                            icon = { Icon(Icons.Filled.Screenshot, contentDescription = null) },
+                            text = { Text("Ler print") },
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-                        ) {
-                            Icon(Icons.Filled.Screenshot, contentDescription = "Ler print")
-                        }
+                            shape = RoundedCornerShape(20.dp),
+                        )
                     }
                     ExtendedFloatingActionButton(
                         onClick = { navegar(Routes.edit(null)) },
@@ -251,17 +253,17 @@ fun AppNav(rotaExterna: String? = null, onRotaAberta: () -> Unit = {}) {
             }
         },
     ) { padding ->
+        // o Resumo desenha o palco por baixo da barra de status e o Planejar tem barra de topo própria: só respeitam a de baixo
+        val margem = when {
+            !showTabs -> PaddingValues()
+            destination?.route == Routes.SUMMARY || destination?.route == Routes.TREINADOR ->
+                PaddingValues(bottom = padding.calculateBottomPadding())
+            else -> padding
+        }
         NavHost(
             navController = navController,
             startDestination = Routes.SUMMARY,
-            // o Resumo desenha o palco do mascote por baixo da barra de status: só respeita a barra de baixo
-            modifier = Modifier.padding(
-                when {
-                    !showTabs -> PaddingValues()
-                    destination?.route == Routes.SUMMARY -> PaddingValues(bottom = padding.calculateBottomPadding())
-                    else -> padding
-                },
-            ),
+            modifier = Modifier.padding(margem).consumeWindowInsets(margem),
         ) {
             composable(Routes.SUMMARY) {
                 SummaryScreen(
@@ -275,6 +277,7 @@ fun AppNav(rotaExterna: String? = null, onRotaAberta: () -> Unit = {}) {
                     treinador = treinadorVm,
                     onAbrirRota = { abrirRota(it) },
                     onCheckin = { checkinAberto = true },
+                    onOpenSettings = { irParaAba(Routes.SETTINGS, restaurar = false) },
                 )
             }
             composable(Routes.TRANSACTIONS) {
@@ -286,7 +289,7 @@ fun AppNav(rotaExterna: String? = null, onRotaAberta: () -> Unit = {}) {
             composable(Routes.SETTINGS) { SettingsScreen(
                     onOpenMascot = { navegar(Routes.MASCOT) },
                     onOpenRotina = { navegar(Routes.ROTINA) },
-                    onOpenTreinador = { navegar(Routes.TREINADOR) },
+                    onOpenTreinador = { irParaAba(Routes.TREINADOR) },
                 )
             }
             composable(Routes.MASCOT) { entry ->
@@ -298,10 +301,9 @@ fun AppNav(rotaExterna: String? = null, onRotaAberta: () -> Unit = {}) {
             composable(Routes.ROTINA) { entry -> RotinaScreen(onBack = { voltar(entry) }) }
 
             // ---- treinador ----
-            composable(Routes.TREINADOR) { entry ->
+            composable(Routes.TREINADOR) {
                 TreinadorScreen(
                     vm = treinadorVm,
-                    onBack = { voltar(entry) },
                     onAbrir = { abrirRota(it) },
                     onCheckin = { checkinAberto = true },
                 )

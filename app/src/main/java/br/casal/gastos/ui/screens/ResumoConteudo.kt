@@ -89,6 +89,8 @@ fun ResumoConteudo(
     onAtivarNotificacoes: (() -> Unit)? = null,
     /** Cartão do treinador (só no mês corrente): primeiro item da lista. */
     cartaoTreinador: (@Composable () -> Unit)? = null,
+    /** Cartão "Falta ligar" (o que ainda está desligado), antes de tudo; null = nada pendente. */
+    cartaoPreparo: (@Composable () -> Unit)? = null,
 ) {
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -96,6 +98,7 @@ fun ResumoConteudo(
         contentPadding = PaddingValues(start = Espaco.l, end = Espaco.l, top = Espaco.l, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(Espaco.l),
     ) {
+        if (cartaoPreparo != null) item(key = "preparo") { cartaoPreparo() }
         if (cartaoTreinador != null) item(key = "treinador") { cartaoTreinador() }
         if (pendentes > 0) item(key = "aviso") { AvisoRevisao(pendentes, onOpenReview) }
         if (mesVazio) {

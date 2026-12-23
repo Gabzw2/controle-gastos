@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -21,11 +22,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import br.casal.gastos.data.treinador.*
+import br.casal.gastos.treinador.Notificacoes
 import br.casal.gastos.ui.centsToInput
 import br.casal.gastos.ui.parseAmountCents
+import br.casal.gastos.ui.preparo.rememberPedirAvisos
 import br.casal.gastos.ui.rememberContainer
 import br.casal.gastos.ui.theme.Espaco
 import kotlinx.coroutines.launch
@@ -50,6 +56,11 @@ fun SecaoTreinadorAjustes(casaConectada: Boolean, onAbrirTreinador: () -> Unit) 
     var bomDia by remember { mutableStateOf(prefs.bomDiaAtivo) }
     var grande by remember { mutableStateOf(prefs.gastoGrandeCents) }
 
+    val context = LocalContext.current
+    var podeAvisar by remember { mutableStateOf(Notificacoes.podeNotificar(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { podeAvisar = Notificacoes.podeNotificar(context) }
+    val pedirAvisos = rememberPedirAvisos { podeAvisar = Notificacoes.podeNotificar(context) }
+
     Column(verticalArrangement = Arrangement.spacedBy(Espaco.s)) {
         Text(
             "O treinador calcula quanto dá por dia, monta o plano das dívidas e comemora cada passo, no ritmo de vocês.",
@@ -60,10 +71,17 @@ fun SecaoTreinadorAjustes(casaConectada: Boolean, onAbrirTreinador: () -> Unit) 
         Row(horizontalArrangement = Arrangement.spacedBy(Espaco.s)) {
             OutlinedButton(onClick = { editarRenda = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Renda") }
             OutlinedButton(onClick = { editarGrande = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Gasto grande") }
-            OutlinedButton(onClick = onAbrirTreinador, modifier = Modifier.heightIn(min = 48.dp)) { Text("Abrir") }
+            OutlinedButton(onClick = onAbrirTreinador, modifier = Modifier.heightIn(min = 48.dp)) { Text("Planejar") }
         }
         HorizontalDivider()
         Text("Lembretes", style = MaterialTheme.typography.titleSmall)
+        if (!podeAvisar && (domingo || contas || bomDia)) {
+            Text(
+                "O Android ainda não deixa o app mostrar avisos, então estes lembretes não chegam.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+            )
+            Button(onClick = pedirAvisos, modifier = Modifier.heightIn(min = 48.dp)) { Text("Permitir avisos") }
+        }
         Chave("Resumo da semana no domingo", domingo) { domingo = it; prefs.resumoDomingoAtivo = it }
         Chave("Contas um dia antes de vencer", contas) { contas = it; prefs.lembretesAtivos = it }
         Chave("Bom dia com o valor do dia", bomDia) { bomDia = it; prefs.bomDiaAtivo = it }

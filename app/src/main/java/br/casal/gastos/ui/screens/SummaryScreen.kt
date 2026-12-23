@@ -77,6 +77,19 @@ import br.casal.gastos.mascot.rememberReducedMotion
 import br.casal.gastos.ui.PtBR
 import br.casal.gastos.ui.capitalizePt
 import br.casal.gastos.ui.containerViewModel
+import br.casal.gastos.ui.preparo.CartaoPreparo
+import br.casal.gastos.ui.preparo.DialogoAcessoBanco
+import br.casal.gastos.ui.preparo.rememberPedirAvisos
+import br.casal.gastos.ui.rememberContainer
+import br.casal.gastos.ui.treinador.DialogoForm
+import br.casal.gastos.treinador.Notificacoes
+import br.casal.gastos.core.PassoPreparo
+import br.casal.gastos.core.Preparo
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import kotlinx.coroutines.launch
 import br.casal.gastos.ui.theme.Espaco
 import br.casal.gastos.ui.theme.gastos
 import kotlinx.coroutines.flow.SharingStarted
@@ -166,6 +179,8 @@ fun SummaryScreen(
     onAbrirRota: (String) -> Unit = {},
     /** Abre o check-in diário. */
     onCheckin: () -> Unit = {},
+    /** Abre os Ajustes (conectar os dois celulares). */
+    onOpenSettings: () -> Unit = {},
 ) {
     val vm = containerViewModel { MonthViewModel(it.repository) }
     val extras = containerViewModel { SummaryExtrasViewModel(it.repository) }
@@ -192,6 +207,7 @@ fun SummaryScreen(
     // ---- treinador (só no mês corrente) ----
     val paraFalas = treinador?.paraFalas?.collectAsStateWithLifecycle()?.value
     val checkins = treinador?.checkins?.collectAsStateWithLifecycle()?.value ?: emptyMap()
+    val rendaMensal = treinador?.config?.collectAsStateWithLifecycle()?.value?.rendaMensalCents ?: 0L
     val poupado = treinador?.poupadoNoMes?.collectAsStateWithLifecycle()?.value ?: 0L
     val painel = paraFalas?.first
     val mesCorrente = month == YearMonth.now(zona)
@@ -265,10 +281,49 @@ fun SummaryScreen(
         }
     }
 
-    // notificações do banco: oferece ativar no estado vazio quando o acesso ainda não foi dado
+    // "Falta ligar": permissões e conexão mudam fora daqui, então relê a cada volta para a tela
+    val container = rememberContainer()
+    val escopo = rememberCoroutineScope()
+    fun lerPreparo(): List<PassoPreparo> = with(container.prefs) {
+        Preparo.faltam(
+            acessoAoBanco = NotificationAccess.isEnabled(context), capturaLigada = captureEnabled,
+            podeAvisar = Notificacoes.podeNotificar(context),
+            algumLembreteLigado = lembretesAtivos || resumoDomingoAtivo || bomDiaAtivo,
+            sincronizacaoDisponivel = container.sync.isConfigured, temCasa = householdCode != null,
+            nome = personName, dispensados = preparoDispensado,
+        )
+    }
+    var preparo by remember { mutableStateOf(lerPreparo()) }
     var acessoNotificacoes by remember { mutableStateOf(NotificationAccess.isEnabled(context)) }
+    var explicarAcesso by rememberSaveable { mutableStateOf(false) }
+    var pedirNome by rememberSaveable { mutableStateOf(false) }
+    val pedirAvisos = rememberPedirAvisos { preparo = lerPreparo() }
+    if (explicarAcesso) DialogoAcessoBanco(onFechar = { explicarAcesso = false })
+    if (pedirNome) {
+        var nome by rememberSaveable { mutableStateOf("") }
+        DialogoForm(
+            "Como você se chama?", podeSalvar = !Preparo.semNome(nome),
+            onSalvar = {
+                val novo = nome.trim()
+                container.prefs.personName = novo
+                if (container.prefs.householdCode == null) {
+                    escopo.launch { container.repository.trocarPessoa(Preparo.NOME_PADRAO, novo) }
+                }
+                pedirNome = false
+                preparo = lerPreparo()
+            },
+            onFechar = { pedirNome = false },
+        ) {
+            Text("Seu nome aparece em cada lançamento feito neste celular.", style = MaterialTheme.typography.bodyMedium)
+            OutlinedTextField(
+                value = nome, onValueChange = { nome = it.take(30) }, label = { Text("Seu nome") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            )
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         acessoNotificacoes = NotificationAccess.isEnabled(context)
+        preparo = lerPreparo()
         vm.atualizarMesAtual() // o app ficou aberto na virada do mês
     }
 
@@ -331,8 +386,25 @@ fun SummaryScreen(
                 onOpenTransactions = onOpenTransactions, onAdd = onAdd,
                 modifier = Modifier.weight(1f),
                 mesVazio = dadosProntos && items.isEmpty(),
-                onAtivarNotificacoes = if (acessoNotificacoes) null else ({ NotificationAccess.openSettings(context) }),
-                cartaoTreinador = painelDoMes?.let { p -> { CartaoTreinador(p, onAbrir = onAbrirRota, onCheckin = onCheckin) } },
+                onAtivarNotificacoes = if (acessoNotificacoes || PassoPreparo.LER_BANCO in preparo) null else ({ explicarAcesso = true }),
+                cartaoPreparo = if (preparo.isEmpty()) null else ({
+                    CartaoPreparo(
+                        preparo,
+                        onAbrir = { passo ->
+                            when (passo) {
+                                PassoPreparo.LER_BANCO -> explicarAcesso = true
+                                PassoPreparo.AVISOS -> pedirAvisos()
+                                PassoPreparo.CASAL -> onOpenSettings()
+                                PassoPreparo.NOME -> pedirNome = true
+                            }
+                        },
+                        onDispensar = { passo ->
+                            container.prefs.preparoDispensado = container.prefs.preparoDispensado + passo.name
+                            preparo = lerPreparo()
+                        },
+                    )
+                }),
+                cartaoTreinador = painelDoMes?.let { p -> { CartaoTreinador(p, onAbrir = onAbrirRota, onCheckin = onCheckin, rendaContadaCents = if (rendaMensal > ui.ganhos) rendaMensal else 0L) } },
             )
         }
     }

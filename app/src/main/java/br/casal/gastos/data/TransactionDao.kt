@@ -61,6 +61,10 @@ interface TransactionDao {
     @Query("UPDATE transactions SET syncPending = 1 WHERE status = 'CONFIRMED' AND deleted = 0")
     suspend fun markAllConfirmedPending()
 
+    /** Troca o nome provisório [de] pelo nome da pessoa nos lançamentos já gravados. */
+    @Query("UPDATE transactions SET person = :para WHERE person = :de")
+    suspend fun trocarPessoa(de: String, para: String)
+
     /** Todos os não apagados (CONFIRMED e PENDING_REVIEW) em [fromMillis, toMillis). Para o dedup dos prints. */
     @Query(
         "SELECT * FROM transactions WHERE deleted = 0 " +

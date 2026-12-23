@@ -18,9 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.DonutLarge
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +50,7 @@ import br.casal.gastos.ui.theme.gastos
 
 /**
  * Primeiro item da lista do Resumo: pode gastar, anel do índice com o nome da faixa, chama da sequência, "Check-in" e
- * atalhos (Dívidas, Metas, Limites, Conquistas). Sem dados: o convite para contar a renda.
+ * atalhos para as seis partes do Planejar. Sem dados: o convite para contar a renda.
  */
 @Composable
 fun CartaoTreinador(
@@ -56,6 +58,8 @@ fun CartaoTreinador(
     onAbrir: (String) -> Unit,
     onCheckin: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Renda cadastrada que entrou na conta no lugar dos ganhos lançados (menores); 0 = a conta usou os ganhos. */
+    rendaContadaCents: Long = 0L,
 ) {
     val g = MaterialTheme.gastos
     val pg = p.podeGastar
@@ -92,6 +96,12 @@ fun CartaoTreinador(
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
+                        if (rendaContadaCents > 0) {
+                            Text(
+                                "Contando com a renda de ${brl(rendaContadaCents)}",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         AnelSaude(p.saude.valor, corFaixa(p.saude.faixa), Modifier.size(64.dp))
@@ -116,20 +126,26 @@ fun CartaoTreinador(
                     Text("Check-in feito ✓", style = MaterialTheme.typography.labelLarge, color = g.income, maxLines = 1)
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                AtalhoMini(Icons.Filled.CreditCard, "Dívidas") { onAbrir(if (p.dividas.isEmpty()) "dividas" else "plano") }
-                AtalhoMini(Icons.Filled.Savings, "Metas") { onAbrir("metas") }
-                AtalhoMini(Icons.Filled.DonutLarge, "Limites") { onAbrir("limites") }
-                AtalhoMini(Icons.Filled.EmojiEvents, "Conquistas", novidade = p.conquistasNovas.isNotEmpty()) { onAbrir("conquistas") }
+            Row(Modifier.fillMaxWidth()) {
+                val m = Modifier.weight(1f)
+                AtalhoMini(Icons.Filled.Event, "Contas fixas", m) { onAbrir("contas") }
+                AtalhoMini(Icons.Filled.CreditCard, "Dívidas", m) { onAbrir(if (p.dividas.isEmpty()) "dividas" else "plano") }
+                AtalhoMini(Icons.Filled.Savings, "Metas", m) { onAbrir("metas") }
+            }
+            Row(Modifier.fillMaxWidth()) {
+                val m = Modifier.weight(1f)
+                AtalhoMini(Icons.Filled.DonutLarge, "Limites", m) { onAbrir("limites") }
+                AtalhoMini(Icons.Filled.ShoppingCart, "Quero comprar", m) { onAbrir("desejos") }
+                AtalhoMini(Icons.Filled.EmojiEvents, "Conquistas", m, novidade = p.conquistasNovas.isNotEmpty()) { onAbrir("conquistas") }
             }
         }
     }
 }
 
 @Composable
-private fun AtalhoMini(icone: ImageVector, rotulo: String, novidade: Boolean = false, onClick: () -> Unit) {
+private fun AtalhoMini(icone: ImageVector, rotulo: String, modifier: Modifier = Modifier, novidade: Boolean = false, onClick: () -> Unit) {
     Column(
-        Modifier
+        modifier
             .clip(MaterialTheme.shapes.medium)
             .clickable(role = Role.Button, onClickLabel = "Abrir $rotulo", onClick = onClick)
             .minimumInteractiveComponentSize()
@@ -150,7 +166,7 @@ private fun AtalhoMini(icone: ImageVector, rotulo: String, novidade: Boolean = f
             }
         }
         Spacer(Modifier.height(4.dp))
-        Text(rotulo, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
+        Text(rotulo, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 

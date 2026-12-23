@@ -73,7 +73,7 @@ fun TransactionsScreen(onEdit: (String) -> Unit) {
         } else if (items.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    "Nenhum lançamento neste mês. Toque em + para adicionar.",
+                    "Nenhum lançamento neste mês. Toque em \"Lançar\" para adicionar.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

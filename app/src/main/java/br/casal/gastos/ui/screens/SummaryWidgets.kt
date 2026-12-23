@@ -130,19 +130,23 @@ fun SaldoCard(saldo: Long, ganhos: Long, gastos: Long, mesTxt: String, modifier:
                 Text("Saldo de $mesTxt", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (ganhos > 0 || gastos > 0) {
                     val ok = saldo >= 0
+                    // sem nenhum ganho lançado o saldo negativo só diz que falta anotar o que entrou
+                    val faltaGanho = !ok && ganhos == 0L
                     Row(
-                        Modifier.clip(CircleShape).background(if (ok) g.incomeSoft else g.expenseSoft)
+                        Modifier.clip(CircleShape)
+                            .background(if (ok) g.incomeSoft else if (faltaGanho) MaterialTheme.colorScheme.surfaceVariant else g.expenseSoft)
                             .padding(start = 6.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val tinta = if (ok) g.income else if (faltaGanho) MaterialTheme.colorScheme.onSurfaceVariant else g.expense
                         Icon(
-                            if (ok) Icons.Filled.Check else Icons.Filled.Warning, contentDescription = null,
-                            tint = if (ok) g.income else g.expense, modifier = Modifier.size(14.dp),
+                            if (ok) Icons.Filled.Check else if (faltaGanho) Icons.Filled.Info else Icons.Filled.Warning, contentDescription = null,
+                            tint = tinta, modifier = Modifier.size(14.dp),
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            if (ok) "No azul" else "No vermelho",
-                            style = MaterialTheme.typography.labelMedium, color = if (ok) g.income else g.expense,
+                            if (ok) "No azul" else if (faltaGanho) "Falta lançar os ganhos" else "No vermelho",
+                            style = MaterialTheme.typography.labelMedium, color = tinta,
                         )
                     }
                 }

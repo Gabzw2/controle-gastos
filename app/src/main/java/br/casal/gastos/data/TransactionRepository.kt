@@ -69,6 +69,12 @@ class TransactionRepository(private val dao: TransactionDao) {
         notificar()
     }
 
+    /**
+     * A pessoa disse o nome: os lançamentos gravados com o nome provisório passam para ele. Só chamar SEM casa: com casa,
+     * o mesmo nome provisório pode ser do outro celular. Não marca envio: ao entrar numa casa tudo sobe de novo.
+     */
+    suspend fun trocarPessoa(de: String, para: String) = escrita.withLock { dao.trocarPessoa(de, para) }
+
     /** Exclusão lógica: a linha vira lápide (deleted=true, pendente) até a nuvem confirmar. */
     suspend fun delete(id: String) {
         val alterou = escrita.withLock {
