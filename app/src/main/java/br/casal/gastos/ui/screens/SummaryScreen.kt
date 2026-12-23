@@ -207,7 +207,6 @@ fun SummaryScreen(
     // ---- treinador (só no mês corrente) ----
     val paraFalas = treinador?.paraFalas?.collectAsStateWithLifecycle()?.value
     val checkins = treinador?.checkins?.collectAsStateWithLifecycle()?.value ?: emptyMap()
-    val rendaMensal = treinador?.config?.collectAsStateWithLifecycle()?.value?.rendaMensalCents ?: 0L
     val poupado = treinador?.poupadoNoMes?.collectAsStateWithLifecycle()?.value ?: 0L
     val painel = paraFalas?.first
     val mesCorrente = month == YearMonth.now(zona)
@@ -404,7 +403,7 @@ fun SummaryScreen(
                         },
                     )
                 }),
-                cartaoTreinador = painelDoMes?.let { p -> { CartaoTreinador(p, onAbrir = onAbrirRota, onCheckin = onCheckin, rendaContadaCents = if (rendaMensal > ui.ganhos) rendaMensal else 0L) } },
+                cartaoTreinador = painelDoMes?.let { p -> { CartaoTreinador(p, onAbrir = onAbrirRota, onCheckin = onCheckin) } },
             )
         }
     }

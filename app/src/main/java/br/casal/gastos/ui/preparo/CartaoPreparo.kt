@@ -29,13 +29,13 @@ import br.casal.gastos.ui.screens.AppCard
 import br.casal.gastos.ui.theme.Espaco
 import br.casal.gastos.ui.treinador.IconeCirculo
 
-private class TextoPasso(val icone: ImageVector, val titulo: String, val texto: String)
+private class TextoPasso(val icone: ImageVector, val titulo: String, val texto: String, val acao: String = "Ligar")
 
 private fun textoDe(p: PassoPreparo) = when (p) {
     PassoPreparo.LER_BANCO -> TextoPasso(Icons.Filled.NotificationsActive, "Ler avisos do banco", "Seus gastos entram sozinhos no app")
     PassoPreparo.AVISOS -> TextoPasso(Icons.Filled.Event, "Receber lembretes", "Aviso um dia antes de cada conta vencer")
     PassoPreparo.CASAL -> TextoPasso(Icons.Filled.People, "Conectar os dois celulares", "Vocês veem os mesmos gastos")
-    PassoPreparo.NOME -> TextoPasso(Icons.Filled.Person, "Dizer seu nome", "Para saber quem gastou o quê")
+    PassoPreparo.NOME -> TextoPasso(Icons.Filled.Person, "Seu nome", "Para saber quem gastou o quê", "Dizer")
 }
 
 /** "Falta ligar": o que o app faz mas ainda está desligado. Cada linha abre o passo; o X dispensa só ela. */
@@ -66,7 +66,7 @@ fun CartaoPreparo(
                             Text(t.titulo, style = MaterialTheme.typography.titleSmall)
                             Text(t.texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text("Ligar", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(t.acao, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
                     IconButton(onClick = { onDispensar(p) }) {
                         Icon(

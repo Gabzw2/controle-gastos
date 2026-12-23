@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.ViewModel
@@ -56,7 +55,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material.icons.filled.Screenshot
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +66,7 @@ import androidx.compose.ui.Alignment
 import br.casal.gastos.prints.PrintsInbox
 import br.casal.gastos.ui.prints.LerPrintScreen
 import br.casal.gastos.ui.theme.Espaco
+import br.casal.gastos.ui.theme.TextoQueCabe
 import br.casal.gastos.ui.treinador.CheckinSheet
 import br.casal.gastos.ui.treinador.ConquistasScreen
 import br.casal.gastos.ui.treinador.ContasFixasScreen
@@ -215,7 +215,7 @@ fun AppNav(rotaExterna: String? = null, onRotaAberta: () -> Unit = {}) {
                                     Icon(tab.icon, contentDescription = null)
                                 }
                             },
-                            label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                            label = { TextoQueCabe(tab.label) },
                         )
                     }
                 }
@@ -228,8 +228,9 @@ fun AppNav(rotaExterna: String? = null, onRotaAberta: () -> Unit = {}) {
                     derivedStateOf { resumoLista.firstVisibleItemIndex == 0 && !resumoLista.isScrollInProgress }
                 }
                 val noResumo = destination?.route == Routes.SUMMARY
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Espaco.m)) {
-                    // "Ler print" acima de "Lançar"; no Resumo some junto quando a lista rola
+                // lado a lado: empilhados cobririam os botões dos cartões do Resumo
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Espaco.m)) {
+                    // "Ler print" ao lado de "Lançar"; no Resumo some junto quando a lista rola
                     AnimatedVisibility(visible = !noResumo || expandido, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
                         ExtendedFloatingActionButton(
                             onClick = { navegar(Routes.PRINTS) },

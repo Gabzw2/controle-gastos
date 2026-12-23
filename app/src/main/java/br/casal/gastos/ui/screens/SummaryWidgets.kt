@@ -126,8 +126,8 @@ fun SaldoCard(saldo: Long, ganhos: Long, gastos: Long, mesTxt: String, modifier:
     val g = MaterialTheme.gastos
     AppCard(modifier) {
         Column(Modifier.padding(Espaco.l), verticalArrangement = Arrangement.spacedBy(Espaco.m)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Saldo de $mesTxt", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Espaco.s)) {
+                Text("Saldo de $mesTxt", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (ganhos > 0 || gastos > 0) {
                     val ok = saldo >= 0
                     // sem nenhum ganho lançado o saldo negativo só diz que falta anotar o que entrou
@@ -145,7 +145,7 @@ fun SaldoCard(saldo: Long, ganhos: Long, gastos: Long, mesTxt: String, modifier:
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            if (ok) "No azul" else if (faltaGanho) "Falta lançar os ganhos" else "No vermelho",
+                            if (ok) "No azul" else if (faltaGanho) "Faltam os ganhos" else "No vermelho",
                             style = MaterialTheme.typography.labelMedium, color = tinta,
                         )
                     }

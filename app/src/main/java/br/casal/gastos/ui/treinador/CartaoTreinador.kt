@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import br.casal.gastos.core.treinador.*
 import br.casal.gastos.ui.screens.AppCard
 import br.casal.gastos.ui.theme.Espaco
+import br.casal.gastos.ui.theme.TextoQueCabe
 import br.casal.gastos.ui.theme.gastos
 
 /**
@@ -58,8 +59,6 @@ fun CartaoTreinador(
     onAbrir: (String) -> Unit,
     onCheckin: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Renda cadastrada que entrou na conta no lugar dos ganhos lançados (menores); 0 = a conta usou os ganhos. */
-    rendaContadaCents: Long = 0L,
 ) {
     val g = MaterialTheme.gastos
     val pg = p.podeGastar
@@ -80,13 +79,14 @@ fun CartaoTreinador(
             } else {
                 Row(
                     Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-                        .clickable(onClickLabel = "Abrir o treinador") { onAbrir("treinador") },
+                        .clickable(onClickLabel = "Abrir o Planejar") { onAbrir("treinador") }
+                        .padding(Espaco.xs), // o canto arredondado não corta as letras
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Espaco.m),
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("Pode gastar hoje", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(brl(pg.hojeCents), style = MaterialTheme.typography.displaySmall, maxLines = 1)
+                        TextoQueCabe(brl(pg.hojeCents), style = MaterialTheme.typography.displaySmall)
                         Text(
                             when (pg.estado.name) {
                                 "ZERADO" -> if (pg.amanhaCents > 0) "Amanhã recomeça com ${brl(pg.amanhaCents)}" else "Mês apertado: o plano mostra o próximo passo"
@@ -96,9 +96,10 @@ fun CartaoTreinador(
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        if (rendaContadaCents > 0) {
+                        // a conta usa a renda cadastrada quando os ganhos lançados ainda são menores: diz isso, senão parece erro
+                        if (p.rendaMesCents > p.ganhosMesCents) {
                             Text(
-                                "Contando com a renda de ${brl(rendaContadaCents)}",
+                                "Contando com a renda de ${brl(p.rendaMesCents)}",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

@@ -5,12 +5,14 @@ App Android para o casal acompanhar, em conjunto, os gastos e ganhos do mês. Ca
 ## O que o app faz
 
 - **Leitura de notificações dos bancos.** Quando um banco da lista permitida envia uma notificação de compra, Pix ou transferência, o app interpreta o texto, extrai valor, estabelecimento e banco, sugere uma categoria e cria um lançamento com status **"a revisar"**. Notificações que não são transações (propaganda, aviso de fatura, etc.) são ignoradas. Notificações repetidas com mesma conta, valor e tipo dentro de uma janela de 3 minutos geram um único lançamento.
-- **Lançamento manual.** Pelo botão "+" é possível registrar um gasto ou um ganho, informando valor, descrição, categoria, data e pessoa.
+- **Lançamento manual.** Pelo botão "Lançar" é possível registrar um gasto ou um ganho, informando valor, descrição, categoria, data e pessoa.
 - **Revisão.** A aba "A revisar" mostra os lançamentos vindos de notificação, com contagem no ícone. Cada um pode ser confirmado, editado ou apagado. Só lançamentos confirmados entram no resumo e são enviados para o outro celular.
-- **Resumo do mês.** A aba "Resumo" mostra o total do mês por categoria e por pessoa. A aba "Lançamentos" lista tudo em ordem cronológica.
+- **Resumo do mês.** A aba "Resumo" mostra o total do mês por categoria e por pessoa. A aba "Extrato" lista tudo em ordem cronológica.
+- **Planejar.** A aba "Planejar" reúne contas fixas, dívidas, metas, limites por categoria, lista de desejos e conquistas.
+- **Falta ligar.** Enquanto houver algo desligado (leitura das notificações, lembretes, conexão dos dois celulares, nome), o Resumo mostra um cartão com o atalho de cada um.
 - **Sincronização do casal.** Os dois celulares entram na mesma "casa" por meio de um código de 6 caracteres: um celular cria a casa e o outro digita o código. Os lançamentos confirmados aparecem nos dois aparelhos pelo Firebase.
 
-Abas: Resumo, Lançamentos, A revisar e Ajustes. Em Ajustes ficam o nome da pessoa usada nos lançamentos, a chave para ligar ou desligar a captura de notificações e o código da casa.
+Abas: Resumo, Extrato, Planejar, A revisar e Ajustes. Em Ajustes ficam o nome da pessoa usada nos lançamentos, a chave para ligar ou desligar a captura de notificações e o código da casa.
 
 ## Custo zero
 
