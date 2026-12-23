@@ -32,7 +32,7 @@ OPCOES = {
     "pato": dict(grade=6, q=0, foco=(0.60, 0.24), em=(54.5, 44), escala=67, moeda=(60, 74, 12.2),
                  fundo=TEAL, olhos=[(0.42, 0.10, 0.92, 0.36)], mono="tracos"),
     "ricaco": dict(grade=7, q=1, foco=(0.52, 0.25), em=(54, 44.5), escala=70, moeda=(59, 74, 12.2),
-                   fundo=TEAL, olhos=[(0.30, 0.22, 0.75, 0.42)], mono="tracos"),
+                   fundo=TEAL, olhos=[(0.30, 0.22, 0.75, 0.42)], mono="tracos", corte=0.03),
 }
 
 
