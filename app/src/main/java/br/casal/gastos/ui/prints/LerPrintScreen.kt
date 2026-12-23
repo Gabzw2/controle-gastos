@@ -300,7 +300,7 @@ private fun ListaRevisao(
             if (puladas.isNotEmpty()) {
                 item(key = "puladas-$i") {
                     Text(
-                        "Linhas que pulei (saldo, limite, totais). Se alguma for um lançamento, inclua:",
+                        "Linhas que pulei (saldo, limite, totais, agendados ou recusados). Se alguma for um lançamento, inclua:",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),

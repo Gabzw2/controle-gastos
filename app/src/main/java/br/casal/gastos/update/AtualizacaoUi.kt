@@ -63,6 +63,13 @@ class AtualizacaoViewModel(private val app: Application) : AndroidViewModel(app)
         verificou = true
         viewModelScope.launch {
             try {
+                Atualizador.apagarApksInstalados(app)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // limpeza é só para liberar espaço: se falhar, tenta na próxima abertura
+            }
+            try {
                 Atualizador.verificarSeHora(app)?.let { nova = it }
             } catch (e: CancellationException) {
                 throw e
@@ -146,6 +153,7 @@ fun SecaoAtualizacao(vm: AtualizacaoViewModel = viewModel()) {
                         is Verificacao.Disponivel -> vm.oferecer(r.versao)
                         Verificacao.EmDia -> aviso = "Você já está na versão mais nova."
                         Verificacao.SemConexao -> aviso = "Sem conexão. Tente de novo mais tarde."
+                        Verificacao.Limitado -> aviso = "O GitHub limitou as consultas por agora. Tente de novo daqui a uma hora."
                         Verificacao.Indisponivel -> aviso = "Ainda não há versão publicada para baixar."
                     }
                     procurando = false

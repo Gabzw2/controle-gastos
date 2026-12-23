@@ -69,6 +69,7 @@ import br.casal.gastos.cenario.CenaDoFundo
 import br.casal.gastos.cenario.FaixaEmenda
 import br.casal.gastos.cenario.FundoDoMundo
 import br.casal.gastos.mascot.FalaTx
+import br.casal.gastos.core.treinador.ContaPaga
 import br.casal.gastos.core.treinador.Motivo
 import br.casal.gastos.core.treinador.falas.AcoesFala
 import br.casal.gastos.data.treinador.EstadoDesejo
@@ -251,10 +252,17 @@ fun SummaryScreen(
         val c = contas.firstOrNull { it.id == contaId }
         val vmT = treinador
         if (vmT != null) {
+            val hoje = java.time.LocalDate.now(zona)
+            var mesTrocado by remember(contaId) { mutableStateOf(false) }
+            val escolha = c?.let { ContaPaga.mesParaPagar(hoje, it.diaVencimento, it.pagaMes) }
+            val referente = escolha?.let { e -> e.outro?.takeIf { mesTrocado } ?: e.mes }
             br.casal.gastos.ui.treinador.DialogoContaPaga(
                 c?.nome ?: "Conta", c?.valorCents ?: 0L,
-                onEscolher = { modo -> vmT.marcarContaPaga(contaId, true, modo) },
+                onEscolher = { modo -> vmT.marcarContaPaga(contaId, true, modo, referente) },
                 onFechar = { contaPagando = null },
+                referente = referente.takeIf { it != YearMonth.from(hoje) || escolha?.outro != null },
+                outroMes = escolha?.outro?.let { if (mesTrocado) escolha.mes else it },
+                onTrocarMes = { mesTrocado = !mesTrocado },
             )
         }
     }

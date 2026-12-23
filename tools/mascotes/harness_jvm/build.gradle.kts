@@ -15,7 +15,7 @@ tasks.test { useJUnit() }
 // lifecycle do Google Maven (bloqueado): só o runtime de testes sem composição, que não precisa dele
 configurations.matching { it.name.endsWith("RuntimeClasspath") }.all { exclude(group = "androidx.lifecycle") }
 
-// harness visual: desenha com o código REAL (drawMascot + AuraFx) em PNG
+// harness visual: desenha com o código REAL (drawPuppet + AuraFx) em PNG
 sourceSets {
     create("viz") {
         compileClasspath += sourceSets["main"].output

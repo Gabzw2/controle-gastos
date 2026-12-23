@@ -126,4 +126,49 @@ class SyncLogicTest {
         assertEquals(0L, Mescla.inicioConsulta(1_000)) // menor que a margem: sem filtro
         assertEquals(1_000_000L - Mescla.MARGEM_CURSOR_MS, Mescla.inicioConsulta(1_000_000))
     }
+
+    // ---- casa: rede caindo, acesso negado, reabertura da escuta
+
+    @Test
+    fun `filiacao vem so do que o servidor disse`() {
+        assertEquals(Filiacao.MEMBRO, Casa.filiacao(false, listOf("eu", "outro"), "eu"))
+        assertEquals(Filiacao.FORA, Casa.filiacao(false, listOf("outro"), "eu"))
+        assertEquals(Filiacao.FORA, Casa.filiacao(true, null, "eu"))
+        assertEquals(Filiacao.DESCONHECIDA, Casa.filiacao(false, null, "eu"))
+    }
+
+    @Test
+    fun `entrada que caiu no meio e reconhecida, mas removido nao volta com convite velho`() {
+        assertTrue(Casa.jaEntrei(conviteUsadoPorMim = true, filiacao = Filiacao.MEMBRO))
+        assertTrue(Casa.jaEntrei(conviteUsadoPorMim = false, filiacao = Filiacao.MEMBRO))
+        assertTrue(Casa.jaEntrei(conviteUsadoPorMim = true, filiacao = Filiacao.DESCONHECIDA))
+        assertFalse(Casa.jaEntrei(conviteUsadoPorMim = true, filiacao = Filiacao.FORA))
+        assertFalse(Casa.jaEntrei(conviteUsadoPorMim = false, filiacao = Filiacao.DESCONHECIDA))
+    }
+
+    @Test
+    fun `fora da casa so com o servidor confirmando e nao pisca com a rede`() {
+        assertEquals(SyncState.FORA_DA_CASA, Casa.estadoAposQueda(SyncState.OK, Filiacao.FORA, false))
+        assertEquals(SyncState.ERRO, Casa.estadoAposQueda(SyncState.OK, Filiacao.DESCONHECIDA, false))
+        assertEquals(SyncState.SEM_CONEXAO, Casa.estadoAposQueda(SyncState.OK, Filiacao.DESCONHECIDA, true))
+        assertEquals(SyncState.FORA_DA_CASA, Casa.estadoAposQueda(SyncState.FORA_DA_CASA, Filiacao.DESCONHECIDA, true))
+        assertEquals(SyncState.ERRO, Casa.estadoAposQueda(SyncState.FORA_DA_CASA, Filiacao.MEMBRO, false))
+    }
+
+    @Test
+    fun `com pendencia nao diz so sincronizado`() {
+        assertEquals("Sincronizado.", textoSituacao(SyncState.OK, 0))
+        assertEquals("Falta enviar 1 item.", textoSituacao(SyncState.OK, 1))
+        assertEquals("Faltam enviar 3 itens.", textoSituacao(SyncState.OK, 3))
+        assertTrue(textoSituacao(SyncState.SEM_CONEXAO, 2).endsWith("Faltam enviar 2 itens."))
+    }
+
+    @Test
+    fun `escuta so reabre se o cursor andou`() {
+        val aberto = Mescla.inicioConsulta(1_000_000_000L)
+        assertFalse(Mescla.deveReabrir(aberto, 1_000_000_000L))
+        assertTrue(Mescla.deveReabrir(aberto, 1_000_000_001L))
+        assertFalse(Mescla.deveReabrir(0L, 0L))
+        assertTrue(Mescla.deveReabrir(0L, 1_000_000_000L))
+    }
 }

@@ -68,7 +68,7 @@ class TreinadorSync(
         for (e in repo.getPendingSync()) {
             val ref = colecao(db, casa).document(docId(e))
             try {
-                ref.set(toMap(e), SetOptions.merge()).await()
+                comTimeout { ref.set(toMap(e), SetOptions.merge()).await() }
                 repo.markSynced(e)
                 regrasOk()
             } catch (ex: CancellationException) {
@@ -90,7 +90,7 @@ class TreinadorSync(
      */
     private suspend fun resolverNegada(ref: com.google.firebase.firestore.DocumentReference, local: Sincronizavel): Boolean {
         val remoto = try {
-            ref.get(Source.SERVER).await()
+            comTimeout { ref.get(Source.SERVER).await() }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: FirebaseFirestoreException) {
@@ -198,6 +198,7 @@ class TreinadorSync(
         var consulta: Query = colecao(db, casa)
         val desde = Mescla.inicioConsulta(prefs.syncCursorTreinadorMillis)
         if (desde > 0L) consulta = consulta.whereGreaterThan("updatedAt", Timestamp(Date(desde)))
+        val houveFalha = java.util.concurrent.atomic.AtomicBoolean(false)
         return consulta.addSnapshotListener(executor, MetadataChanges.EXCLUDE) { snapshot, error ->
             if (error != null) {
                 Log.w(TAG, "escuta do treinador caiu: ${error.code}")
@@ -213,17 +214,21 @@ class TreinadorSync(
                 onOk()
             }
             try {
-                runBlocking { processar(snapshot) }
+                runBlocking { processar(casa, snapshot, houveFalha) }
             } catch (e: Exception) {
                 Log.w(TAG, "falha ao processar o treinador: ${e.javaClass.simpleName}")
             }
         }
     }
 
-    private suspend fun processar(snapshot: QuerySnapshot) {
+    private suspend fun processar(
+        casa: String,
+        snapshot: QuerySnapshot,
+        houveFalha: java.util.concurrent.atomic.AtomicBoolean,
+    ) {
+        if (prefs.householdCode != casa) return
         val anterior = prefs.syncCursorTreinadorMillis
         var maior = anterior
-        var tudoCerto = true
         for (change in snapshot.documentChanges) {
             val doc = change.document
             if (doc.metadata.hasPendingWrites()) continue
@@ -239,11 +244,11 @@ class TreinadorSync(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                tudoCerto = false
+                houveFalha.set(true)
                 Log.w(TAG, "falha ao aplicar doc do treinador: ${e.javaClass.simpleName}")
             }
         }
-        if (tudoCerto && maior > anterior) prefs.syncCursorTreinadorMillis = maior
+        if (!houveFalha.get() && maior > anterior && prefs.householdCode == casa) prefs.syncCursorTreinadorMillis = maior
     }
 
     // ---------------------------------------------------------------- conversões

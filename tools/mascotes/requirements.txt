@@ -1,12 +1,4 @@
+# recorte e rig dos sprites (tools/mascotes/sprites)
 numpy
-trimesh
-scikit-image
-fast-simplification
-scipy
 pillow
-matplotlib
-# --- animações com esqueleto (animar_blender.py / previa_animacoes.py) ---
-# bpy (Blender como módulo Python) só tem wheel para Python 3.13 (Linux/Windows/macOS x64+arm64).
-# Use um venv separado: python3.13 -m venv /tmp/bvenv && /tmp/bvenv/bin/pip install bpy pillow
-# O resto deste arquivo (trimesh, etc.) NÃO precisa ficar no mesmo venv do bpy.
-bpy==5.3.1; python_version == "3.13"
+scipy

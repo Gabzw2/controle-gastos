@@ -16,6 +16,7 @@ import br.casal.gastos.sync.Mescla
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -446,6 +447,26 @@ class TreinadorRepository(db: AppDatabase, private val prefs: UserPrefs) {
         }
         notificar()
     }
+
+    /**
+     * "Começar do zero na casa": nada do que já existe sobe, e nada é apagado. Config e limites têm o mesmo id nos dois
+     * celulares, então perdem o carimbo para os valores da casa valerem.
+     */
+    suspend fun marcarTudoEnviado() {
+        escrita.withLock {
+            getPendingSync().forEach { markSynced(it) }
+            configDao.getAtivos().forEach { configDao.upsert(it.copy(updatedAtMillis = 0L, syncPending = false)) }
+            limiteDao.observeAtivos().first().forEach {
+                limiteDao.upsert(it.copy(updatedAtMillis = 0L, syncPending = false))
+            }
+        }
+    }
+
+    /** Há algo cadastrado que poderia ir para a casa? */
+    suspend fun temDados(): Boolean =
+        dividaDao.observeAtivos().first().isNotEmpty() || metaDao.observeAtivos().first().isNotEmpty() ||
+            limiteDao.observeAtivos().first().isNotEmpty() || contaDao.getAtivos().isNotEmpty() ||
+            desejoDao.observeAtivos().first().isNotEmpty() || configDao.getAtivos().isNotEmpty()
 
     /** Aplica um documento remoto se for mais novo que a cópia local (vence o updatedAtMillis, não a ordem de chegada). */
     suspend fun aplicarRemoto(remoto: Sincronizavel) {

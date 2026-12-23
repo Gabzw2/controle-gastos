@@ -6,13 +6,8 @@ import org.junit.Test
 
 class MascotPathsTest {
     @Test
-    fun spriteFilesFollowTheContract() {
-        val dir = MascotPaths.defaultSpritesDir("dragao", "negro")
-        assertEquals("mascotes/sprites/dragao/negro", dir)
-        assertEquals("mascotes/sprites/dragao/negro/idle.png", MascotPaths.strip(dir, "idle"))
-        assertEquals("mascotes/sprites/dragao/negro/idle_rim.png", MascotPaths.rim(dir, "idle"))
-        assertEquals("mascotes/sprites/dragao/negro/sprite.json", MascotPaths.spriteJson(dir))
-        assertEquals("a/b/falar.png", MascotPaths.strip("a/b/", "falar")) // barra final não duplica
+    fun spritesFolderFollowsTheContract() {
+        assertEquals("mascotes/sprites/dragao/negro", MascotPaths.defaultSpritesDir("dragao", "negro"))
     }
 
     @Test

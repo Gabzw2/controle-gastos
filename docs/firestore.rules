@@ -55,6 +55,8 @@ service cloud.firestore {
       let antes = get(caminho).data;
       let depois = getAfter(caminho).data;
       return antes.householdId == code
+        // convite de quem já saiu (ou foi removido) não vale mais
+        && antes.createdBy in get(/databases/$(database)/documents/households/$(code)).data.members
         && antes.used == false
         && antes.expiresAt > request.time
         && depois.used == true
@@ -82,9 +84,19 @@ service cloud.firestore {
           && request.resource.data.members.hasAll(
                resource.data.members.removeAll([request.auth.uid]))
         )
-        // entrar: com convite válido, adicionando só o próprio uid, no máximo 2 membros
+        // tirar o outro celular (trocado, perdido, reinstalado): com a casa cheia, um membro fica só ele
+        || (
+          request.auth.uid in resource.data.members
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+          && resource.data.members.size() == 2
+          && request.resource.data.members == [request.auth.uid]
+        )
+        // escrita que não muda nada: deixa um celular já removido (app antigo) concluir o "Sair da casa"
+        || request.resource.data.diff(resource.data).affectedKeys().size() == 0
+        // entrar: com convite válido, adicionando só o próprio uid, no máximo 2 membros. Casa vazia não recebe ninguém.
         || (
           !(request.auth.uid in resource.data.members)
+          && resource.data.members.size() >= 1
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'joinInvite'])
           && request.resource.data.members.size() <= 2
           && request.resource.data.members.size() == resource.data.members.size() + 1

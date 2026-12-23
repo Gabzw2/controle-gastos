@@ -88,6 +88,24 @@ class MontarPainelTest {
         assertEquals(0, mesPassado.guardadoMesCents)
     }
 
+    @Test fun copiaDaMesmaNotificacaoNaoContaEmDobro() {
+        val aluguel = ContaTreinador("c1", "desc g1", 100000, 20, "Moradia", ativa = true, pagaMes = "2026-12|tx:de-outro-celular")
+        val copia = tx("g1", 100000, LocalDateTime.of(2026, 12, 3, 12, 0))
+        fun p(vararg c: ContaTreinador) = MontarPainel.montar(entrada(listOf(copia), renda = 500000, contas = c.toList())).painel
+        assertEquals(0, p(aluguel).guardadoMesCents)
+        // um gasto só não cobre duas contas, e valor diferente não casa
+        assertEquals(100000, p(aluguel, aluguel.copy(id = "c2")).guardadoMesCents)
+        assertEquals(90000, p(aluguel.copy(valorCents = 90000)).guardadoMesCents)
+    }
+
+    @Test fun mesSeguintePagoAdiantadoNaoReservaNemLembra() {
+        // hoje 15/12, vencimento dia 16
+        val c = ContaTreinador("c1", "Luz", 30000, 16, "Moradia", ativa = true, pagaMes = "2027-01|lancado")
+        val p = MontarPainel.montar(entrada(renda = 500000, contas = listOf(c))).painel
+        assertEquals(0, p.reservadoRestanteCents)
+        assertTrue(p.contasProximas.isEmpty())
+    }
+
     @Test fun pagamentoDeDividaSemLancamentoContaComoGuardado() {
         val d = DividaTreinador("d1", "Cartão", 100000, 100000, 0, 200, 10000, 10, null)
         val mov = MovTreinador("m1", true, "d1", 10000, ms(LocalDateTime.of(2026, 12, 10, 9, 0)), null)

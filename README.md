@@ -4,7 +4,7 @@ App Android para o casal acompanhar, em conjunto, os gastos e ganhos do mês. Ca
 
 ## O que o app faz
 
-- **Leitura de notificações dos bancos.** Quando um banco da lista permitida envia uma notificação de compra, Pix ou transferência, o app interpreta o texto, extrai valor, estabelecimento e banco, sugere uma categoria e cria um lançamento com status **"a revisar"**. Notificações que não são transações (propaganda, aviso de fatura, etc.) são ignoradas. Notificações repetidas com mesma conta, valor e tipo dentro de uma janela de 3 minutos geram um único lançamento.
+- **Leitura de notificações dos bancos.** Quando um banco da lista permitida envia uma notificação de compra, Pix ou transferência, o app interpreta o texto, extrai valor, estabelecimento e banco, sugere uma categoria e cria um lançamento com status **"a revisar"**. Notificações que não são transações (propaganda, aviso de fatura, etc.) são ignoradas. A mesma notificação vista de novo não duplica; o que só parecer repetido você decide na revisão.
 - **Lançamento manual.** Pelo botão "Lançar" é possível registrar um gasto ou um ganho, informando valor, descrição, categoria, data e pessoa.
 - **Revisão.** A aba "A revisar" mostra os lançamentos vindos de notificação, com contagem no ícone. Cada um pode ser confirmado, editado ou apagado. Só lançamentos confirmados entram no resumo e são enviados para o outro celular.
 - **Resumo do mês.** A aba "Resumo" mostra o total do mês por categoria e por pessoa. A aba "Extrato" lista tudo em ordem cronológica.
@@ -82,23 +82,43 @@ O Firebase é opcional para testar o app, mas necessário para sincronizar os do
 
 **Atualizando de uma versão anterior:** o treinador (dívidas, metas, limites, contas fixas e desejos) usa uma coleção nova, `households/{casa}/treinador`. Copie de novo o conteúdo de `docs/firestore.rules` na aba **Regras** e clique em **Publicar**. Até isso, esses dados ficam só no celular (os lançamentos continuam sincronizando normalmente) e os Ajustes mostram um aviso.
 
-Observação: o arquivo `google-services.json` identifica o seu projeto Firebase. Ele não contém senhas, mas não deve ser publicado em repositórios públicos. Por isso ele não é versionado (verifique o `.gitignore` antes de commitar).
+**O `app/google-services.json` é versionado** de propósito: o GitHub Actions compila o APK a partir do repositório e, sem o arquivo, a versão publicada sairia sem sincronização. Ele só identifica o projeto Firebase (os mesmos dados vão dentro de qualquer APK) e não é senha; quem protege os dados são as regras de `docs/firestore.rules`. Se você fizer uma cópia do projeto para outra família, troque o arquivo pelo do seu projeto Firebase. Chave de assinatura e senhas ficam só nos segredos do GitHub, nunca no repositório.
 
-## Como rodar os testes do :core
+## Como rodar os testes
 
-Na raiz do projeto, no terminal:
+Na raiz do projeto:
 
 ```bash
-./gradlew :core:test
+./gradlew :core:test            # regras puras (parser, valores, categorias, deduplicação, treinador)
+./gradlew :app:testDebugUnitTest  # testes do app na JVM (precisa do Android SDK)
 ```
 
-Em uma máquina sem Android SDK (por exemplo, um servidor de integração contínua), rode apenas o módulo puro com:
+Em uma máquina sem Android SDK, rode só o módulo puro:
 
 ```bash
 ./gradlew :core:test -PsemAndroid
 ```
 
-Essa opção não inclui o módulo `:app` no build, então o plugin Android e o Google Maven não são necessários. Os testes cobrem o parser de notificações, a leitura de valores em reais, a categorização e a chave de deduplicação.
+As regras do Firestore têm testes no emulador em `docs/regras-teste` (`npm install` e `npm test`; o fluxo `.github/workflows/regras.yml` mostra como subir o emulador). O desenho dos mascotes e cenários também pode ser testado sem Android (ver `tools/mascotes/harness_jvm/LEIAME.md`).
+
+## Publicação e atualização
+
+- O GitHub Actions compila e testa cada envio. **Só a branch `main` publica** uma versão nova (Release com o APK); as branches `claude/**` só compilam e testam.
+- O app procura a versão nova ao abrir (no máximo a cada 6 horas) e também em **Ajustes > Atualizações > Procurar atualização**. Ela instala por cima, sem apagar os dados, porque é assinada com a mesma chave.
+
+### Instalar em um celular novo
+
+Baixe o APK apenas da página de Releases deste repositório. Como o app é instalado fora da Google Play e lê notificações, o **Play Protect** pode bloquear a instalação ("App bloqueado"). Saídas, da mais segura para a menos:
+
+1. Se aparecer **Mais detalhes > Instalar mesmo assim**, use essa opção.
+2. Instale pelo computador, com depuração USB: `adb install gastos-casal-vNN.apk`.
+3. Se não houver outra forma, desligue a verificação em **Play Store > seu perfil > Play Protect > engrenagem**, instale o APK e **ligue de novo em seguida**. Não deixe desligada.
+
+Nunca desligue a proteção para instalar um arquivo que alguém mandou por mensagem ou que veio de outro site.
+
+### Trocar de celular
+
+A casa aceita dois celulares. No celular que continua, abra **Ajustes > Conectar os dois celulares > Trocar ou remover o outro celular** e toque em **Remover o outro**. Aparece um código novo: no celular novo, instale o app e use **Entrar com código**. Precisa de internet. O celular removido deixa de sincronizar; o que já está nele continua lá. O app não faz backup na nuvem nem transfere dados na troca de aparelho: os lançamentos confirmados voltam pela sincronização, e o que ficou só no aparelho antigo (itens a revisar, check-ins, conquistas) não vai junto.
 
 ## Privacidade
 
@@ -112,6 +132,5 @@ Essa opção não inclui o módulo `:app` no build, então o plugin Android e o 
 
 ## Próximos passos
 
-- Mascotes 3D para o casal escolher como "agente" do app (modelos e bibliotecas gratuitos).
 - Importar extratos OFX ou CSV exportados pelo app do banco, sem custo, com deduplicação contra os lançamentos de notificação. Detalhes em [docs/integracao-bancos.md](docs/integracao-bancos.md).
 - Conferir os nomes de pacote dos bancos em `BankApps` e ajustar o parser com notificações reais de vocês.

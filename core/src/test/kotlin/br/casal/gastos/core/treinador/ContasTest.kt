@@ -26,6 +26,11 @@ class ContasTest {
         assertTrue(ContasCalc.proximas(listOf(c("a", 16, paga = true)), LocalDate.of(2026, 12, 15)).isEmpty())
     }
 
+    @Test fun proximoMesJaPagoNaoLembra() {
+        val paga = c("net", 1, paga = true).copy(pagaNoProximo = true)
+        assertTrue(ContasCalc.proximas(listOf(paga), LocalDate.of(2026, 12, 30)).isEmpty())
+    }
+
     @Test fun viradaDoMesOlhaOProximo() {
         val r = ContasCalc.proximas(listOf(c("net", 1, paga = true)), LocalDate.of(2026, 12, 30))
         assertEquals(LocalDate.of(2027, 1, 1), r.single().vencimento)

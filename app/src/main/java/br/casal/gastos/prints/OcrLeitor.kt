@@ -70,10 +70,12 @@ class OcrLeitor(context: Context) : Closeable {
     private fun escalar(l: LinhaOcr, amostra: Int, topo: Int): LinhaOcr =
         l.copy(esq = l.esq * amostra, dir = l.dir * amostra, topo = l.topo * amostra + topo, base = l.base * amostra + topo)
 
-    private fun dimensoes(uri: Uri): Pair<Int, Int> {
+    internal fun dimensoes(uri: Uri): Pair<Int, Int> {
         val opcoes = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opcoes) }
-            ?: throw IOException("imagem não abre")
+        val entrada = context.contentResolver.openInputStream(uri) ?: throw IOException("imagem não abre")
+        // só mede: aqui o decodeStream devolve sempre null; o que vale são outWidth/outHeight
+        entrada.use { BitmapFactory.decodeStream(it, null, opcoes) }
+        if (opcoes.outWidth <= 0 || opcoes.outHeight <= 0) throw IOException("imagem não decodifica")
         return opcoes.outWidth to opcoes.outHeight
     }
 

@@ -32,8 +32,19 @@ class ValorDigitadoTest {
         assertNull(parseAmountCents("9".repeat(400) + ",99"))
     }
 
-    @Test fun arredondaCentavosExtras() {
-        assertEquals(123L, parseAmountCents("1,234"))
-        assertEquals(124L, parseAmountCents("1,235"))
+    // antes "1,234" virava R$ 1,23 calado: agora é recusado e a pessoa corrige
+    @Test fun ambiguoERecusado() {
+        assertNull(parseAmountCents("1,234"))
+        assertNull(parseAmountCents("1,235"))
+        assertNull(parseAmountCents("1.234,567"))
+        assertNull(parseAmountCents("1,23.45"))
+        assertNull(parseAmountCents("1,234.567"))
+    }
+
+    @Test fun formatoAmericano() {
+        assertEquals(123_456L, parseAmountCents("1,234.56"))
+        assertEquals(123_456_789L, parseAmountCents("1,234,567.89"))
+        assertEquals(4_500L, parseAmountCents("45,"))
+        assertEquals(50L, parseAmountCents(",50"))
     }
 }

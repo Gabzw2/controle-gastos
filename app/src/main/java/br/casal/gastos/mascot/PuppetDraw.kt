@@ -30,7 +30,7 @@ import kotlin.math.roundToInt
  * Desenho do "2.5D Sprite Puppet" em Compose Canvas (SÓ Compose, sem android.*, para rodar também no harness JVM).
  *
  * A ilustração vai inteira por UMA malha (drawVertices + ImageShader, filtro bilinear: é arte ilustrada, não pixel art)
- * deformada por [PuppetRig]. Os olhos (<skin>_olhos.png) e o rim (<skin>_rim.png) usam a MESMA malha, então grudam na
+ * deformada por [PuppetRig]. Os olhos (<skin>_olhos.webp) e o rim (<skin>_rim.webp) usam a MESMA malha, então grudam na
  * deformação. Ordem (contrato com a aura):
  *   chão da aura -> sombra -> aura traseira -> efeitos de trás -> corpo -> pálpebra/olhos -> rim (Plus) -> clarão
  *   -> aura frontal -> efeitos da frente.
@@ -330,7 +330,7 @@ private fun DrawScope.drawPuppetEyes(painter: PuppetPainter, pose: PuppetPose, g
 }
 
 /**
- * Luz de contorno: desenha <skin>_rim.png (a mesma malha, então acompanha a deformação) tingida com [color] e somada
+ * Luz de contorno: desenha <skin>_rim.webp (a mesma malha, então acompanha a deformação) tingida com [color] e somada
  * (BlendMode.Plus). O alfa da cor é a intensidade. Chame depois do corpo ([drawPuppet] já faz isso com `fx.rimColor`).
  */
 fun DrawScope.drawPuppetRim(painter: PuppetPainter, color: Color, alpha: Float = 1f) {

@@ -340,9 +340,9 @@ def main():
     S = Image.fromarray(spr, "RGBA")
     R = Image.fromarray(rim, "RGBA")
     O = Image.fromarray(olhos, "RGBA")
-    S.save(os.path.join(d, a.skin + ".png"))
-    R.save(os.path.join(d, a.skin + "_rim.png"))
-    O.save(os.path.join(d, a.skin + "_olhos.png"))
+    S.save(os.path.join(d, a.skin + ".webp"), "WEBP", lossless=True, quality=100, method=6, exact=True)
+    R.save(os.path.join(d, a.skin + "_rim.webp"), "WEBP", lossless=True, quality=100, method=6, exact=True)
+    O.save(os.path.join(d, a.skin + "_olhos.webp"), "WEBP", lossless=True, quality=100, method=6, exact=True)
     with open(os.path.join(d, a.skin + ".json"), "w") as fh:
         json.dump(info, fh, separators=(",", ":"))
     previa(os.path.join(a.previa, "check_%s.png" % a.skin), S, R, O, info)

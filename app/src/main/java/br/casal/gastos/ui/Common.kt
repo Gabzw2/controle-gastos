@@ -56,16 +56,22 @@ fun String.capitalizePt(): String =
 const val MAX_VALOR_CENTAVOS: Long = 1_000_000_000L
 
 private val SO_NUMERO = Regex("[0-9.,]+")
+private val AMERICANO = Regex("""\d{1,3}(,\d{3})+\.\d{0,2}""")
 private val ESPACOS = Regex("[\\s\\u00A0]")
 
 /**
  * "45,90" / "1.234,56" / "1234.56" / "R$ 12,30" -> centavos.
+ * "1,234.56" (americano) vale 1234,56; "1,234" é ambíguo e é recusado (errar por 1000x é pior).
  * Retorna null se vazio, inválido, negativo ou acima de [MAX_VALOR_CENTAVOS] (sem estourar Long).
  */
 fun parseAmountCents(text: String): Long? {
     val s0 = text.replace("R$", "").replace(ESPACOS, "")
     if (s0.isEmpty() || !SO_NUMERO.matches(s0)) return null
-    val s = if (s0.contains(',')) {
+    val s = if (s0.contains(',') && s0.lastIndexOf('.') > s0.lastIndexOf(',')) {
+        if (!AMERICANO.matches(s0)) return null
+        s0.replace(",", "")
+    } else if (s0.contains(',')) {
+        if (s0.length - s0.lastIndexOf(',') > 3) return null // 3+ casas depois da vírgula
         s0.replace(".", "").replace(',', '.')
     } else {
         // só ponto: "45.90" é decimal; "1.234" é milhar

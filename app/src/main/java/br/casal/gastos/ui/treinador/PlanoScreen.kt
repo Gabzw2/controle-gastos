@@ -101,6 +101,7 @@ fun PlanoScreen(vm: TreinadorViewModel, onBack: () -> Unit, onAbrirDividas: () -
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
+                    if (lista.any { it.jurosCentesimosPctMes <= 0 }) AvisoSemJuros()
                     Text(
                         "${escolhida.meses.size} meses · ${brl(escolhida.totalJurosCents)} de juros · ${brl(escolhida.totalPagoCents)} no total",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

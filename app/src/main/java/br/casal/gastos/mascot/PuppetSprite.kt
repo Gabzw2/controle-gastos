@@ -10,9 +10,9 @@ import kotlin.math.min
  * Compose puro (sem android.*): a leitura de arquivos fica atrás de [PuppetFiles] (a de Android está em SpriteAssets.kt).
  *
  * Arquivos de uma skin:
- *  - <skin>.png        320x320 RGBA, olhando para a DIREITA em 3/4, pés na linha peY;
- *  - <skin>_rim.png    máscara branca da luz de contorno (alfa = intensidade);
- *  - <skin>_olhos.png  só os pixels dos olhos (alfa 0 no resto);
+ *  - <skin>.webp       (sem perda) 320x320 RGBA, olhando para a DIREITA em 3/4, pés na linha peY;
+ *  - <skin>_rim.webp   máscara branca da luz de contorno (alfa = intensidade);
+ *  - <skin>_olhos.webp só os pixels dos olhos (alfa 0 no resto);
  *  - <skin>.json       {"versao":3,"tam":320,"peY":300,"caixa":[..],"olhos":[..]|null,"cabecaY":y,"provisorio":bool}
  */
 
@@ -67,9 +67,9 @@ object PuppetPaths {
     const val ROOT = "mascotes/sprites"
 
     fun json(species: String, skin: String) = "$ROOT/$species/$skin.json"
-    fun body(species: String, skin: String) = "$ROOT/$species/$skin.png"
-    fun rim(species: String, skin: String) = "$ROOT/$species/${skin}_rim.png"
-    fun eyes(species: String, skin: String) = "$ROOT/$species/${skin}_olhos.png"
+    fun body(species: String, skin: String) = "$ROOT/$species/$skin.webp"
+    fun rim(species: String, skin: String) = "$ROOT/$species/${skin}_rim.webp"
+    fun eyes(species: String, skin: String) = "$ROOT/$species/${skin}_olhos.webp"
     fun rig(species: String, skin: String) = "$ROOT/$species/${skin}_rig.json"
 
     /**
@@ -88,7 +88,7 @@ interface PuppetFiles {
     /** Texto do arquivo, ou null se não existe. */
     fun readText(path: String): String?
 
-    /** Decodifica o PNG em RGBA 8 bits SEM reescalar; null se não existe ou falhou. */
+    /** Decodifica a imagem em RGBA 8 bits SEM reescalar; null se não existe ou falhou. */
     fun loadImage(path: String): ImageBitmap?
 }
 
@@ -108,7 +108,7 @@ class PuppetSprite(
     val rig: PuppetSkin? = null,
 ) {
     companion object {
-        /** Carrega a skin; null se o json não existe/é inválido ou o PNG principal falha. Bloqueante. */
+        /** Carrega a skin; null se o json não existe/é inválido ou a imagem principal falha. Bloqueante. */
         fun load(files: PuppetFiles, species: String, skin: String): PuppetSprite? {
             val text = files.readText(PuppetPaths.json(species, skin)) ?: return null
             val meta = PuppetMeta.parse(text) ?: return null

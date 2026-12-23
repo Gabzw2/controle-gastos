@@ -6,32 +6,40 @@ import org.junit.Test
 import kotlin.random.Random
 
 /**
- * Player de ponta a ponta (sem desenhar): sprite.json -> MascotClipPlayer -> clipe e quadro por tempo, como o laço do
- * MascotView faz a cada quadro.
+ * Player de ponta a ponta (sem desenhar): MascotClipPlayer -> clipe e quadro por tempo.
  */
 class MascotPlayerFrameTest {
     private val dt = 1f / 60f
 
-    private val clipsJson = MascotClipNames.ALL.joinToString(",") { n ->
-        val frames = when (n) { "idle" -> 20; "falar" -> 8; "feliz" -> 10; else -> 12 }
-        val loop = MascotClipNames.isLoop(n)
-        """"$n":{"quadros":$frames,"dur":${frames / 10.0},"loop":$loop}"""
+    /** Clipe de teste: [frames] quadros de 0,1 s. */
+    private class Clip(val name: String, val frames: Int, val loop: Boolean) {
+        val dur = frames / 10f
+        fun frameAt(t: Float): Int {
+            val x = if (loop) t % dur else t.coerceIn(0f, dur)
+            return (x / dur * frames).toInt().coerceIn(0, frames - 1)
+        }
     }
-    private val meta = SpriteMeta.parse("""{"cel":192,"peY":172,"fps":10,"alturaPx":118,"clipes":{$clipsJson}}""")!!
 
-    private fun player() = MascotClipPlayer(meta.toPlayerClips(), Random(1))
+    private val clips = MascotClipNames.ALL.associateWith { n ->
+        val frames = when (n) { "idle" -> 20; "falar" -> 8; "feliz" -> 10; else -> 12 }
+        Clip(n, frames, MascotClipNames.isLoop(n))
+    }
+
+    private fun player() = MascotClipPlayer(
+        MascotClipNames.ALL.withIndex().associate { (i, n) -> n to MascotClip(i, clips.getValue(n).dur) },
+        Random(1),
+    )
 
     /** O que o laço do MascotView calcula por quadro: (clipe, índice de quadro). */
     private fun step(p: MascotClipPlayer): Pair<String, Int> {
         val fr = p.update(dt)
-        val clip = meta.clip(fr.curName)!!
+        val clip = clips.getValue(fr.curName)
         return clip.name to clip.frameAt(fr.curTime)
     }
 
     @Test
     fun hasAllThirteenClips() {
-        assertEquals(13, meta.clips.size)
-        assertEquals(MascotClipNames.ALL.toSet(), meta.clips.keys)
+        assertEquals(13, MascotClipNames.ALL.toSet().size)
     }
 
     @Test
@@ -101,7 +109,7 @@ class MascotPlayerFrameTest {
         for (n in MascotClipNames.ALL) p.previewClip(n)
         repeat(60 * 60) {
             val fr = p.update(dt)
-            val c = meta.clip(fr.curName)!!
+            val c = clips.getValue(fr.curName)
             val f = c.frameAt(fr.curTime)
             assertTrue("${c.name} $f", f in 0 until c.frames)
         }

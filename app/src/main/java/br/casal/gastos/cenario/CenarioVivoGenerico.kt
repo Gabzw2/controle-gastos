@@ -18,6 +18,7 @@ import kotlin.math.sin
  */
 
 private const val DPI = (2 * PI).toFloat()
+private val GRAD_FEIXE = CacheBrush()
 
 private fun Color.al(a: Float) = copy(alpha = a.coerceIn(0f, 1f))
 private fun suave(x: Float, a: Float, b: Float): Float {
@@ -117,11 +118,13 @@ private fun DrawScope.desenharVivo(e: Vivo, c: VCtx, v: FloatArray?) {
         TipoVivo.FEIXE -> if (dentro(v, e.x - e.a - 20f, e.x + e.a + 20f)) {
             val br = 0.7f + 0.35f * c.org(e.seed.toFloat(), 0.4f)
             val p = caminhoA().apply { moveTo(e.x - 10f, e.y); lineTo(e.x + 10f, e.y); lineTo(e.x + e.a + 10f, e.y + e.b); lineTo(e.x - e.a - 10f, e.y + e.b); close() }
-            drawPath(
-                p,
-                Brush.verticalGradient(0f to e.cor.al(0.20f * br * e.alfa), 0.6f to e.cor.al(0.08f * br * e.alfa), 1f to e.cor.al(0f), startY = e.y, endY = e.y + e.b),
-                blendMode = BlendMode.Plus,
-            )
+            val topo = e.cor.al(0.20f * br * e.alfa)
+            val meio = e.cor.al(0.08f * br * e.alfa)
+            val altura = (e.y.toRawBits().toLong() shl 32) or (e.b.toRawBits().toLong() and 0xFFFFFFFFL)
+            val luz = GRAD_FEIXE.obter(topo.value.toLong(), meio.value.toLong(), altura) {
+                Brush.verticalGradient(0f to topo, 0.6f to meio, 1f to e.cor.al(0f), startY = e.y, endY = e.y + e.b)
+            }
+            drawPath(p, luz, blendMode = BlendMode.Plus)
             for (i in 0 until e.n) {
                 val u = c.cic(11f + 8f * h01(i, e.seed + 1), h01(i, e.seed + 2))
                 val y = e.y + e.b * u

@@ -3,6 +3,7 @@ package br.casal.gastos.sync
 import android.content.Context
 import android.util.Log
 import br.casal.gastos.core.TransactionType
+import br.casal.gastos.core.treinador.NegacaoSync
 import br.casal.gastos.data.TransactionEntity
 import br.casal.gastos.data.TransactionRepository
 import br.casal.gastos.data.TxSource
@@ -42,14 +43,26 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.security.SecureRandom
 import java.util.Date
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Estouro de tempo de uma operação de rede (separado de CancellationException para não matar corrotinas por engano). */
 class SyncTimeoutException : IOException("tempo esgotado")
+
+internal const val TIMEOUT_REDE_MS = 20_000L
+
+/** withTimeout lança TimeoutCancellationException (uma CancellationException): troca por IOException comum. */
+internal suspend fun <T> comTimeout(bloco: suspend () -> T): T =
+    try {
+        withTimeout(TIMEOUT_REDE_MS) { bloco() }
+    } catch (e: TimeoutCancellationException) {
+        throw SyncTimeoutException()
+    }
 
 /**
  * Sincronização do casal pelo Firestore (plano Spark, sem Cloud Functions).
@@ -85,6 +98,16 @@ class HouseholdSync(
     val regrasTreinadorDesatualizadas: StateFlow<Boolean> =
         treinadorSync?.regrasDesatualizadas ?: MutableStateFlow(false).asStateFlow()
 
+    private val _pendentes = MutableStateFlow(0)
+
+    /** Itens deste celular que ainda não chegaram à nuvem. */
+    val pendentes: StateFlow<Int> = _pendentes.asStateFlow()
+
+    /** Lançamentos que a nuvem recusou nesta execução (continuam pendentes). */
+    private val idsRecusados: MutableSet<String> = ConcurrentHashMap.newKeySet<String>()
+    private val _recusados = MutableStateFlow(0)
+    val recusados: StateFlow<Int> = _recusados.asStateFlow()
+
     private val lock = Any()
     private var scope: CoroutineScope? = null
     private var listenJob: Job? = null
@@ -107,7 +130,7 @@ class HouseholdSync(
     // ---------------------------------------------------------------- casa e convites
 
     /** Cria a casa (id longo) e um convite. Lança exceção se não conseguir criar a casa (sem rede, regras...). */
-    suspend fun createHousehold() {
+    suspend fun createHousehold(enviarHistorico: Boolean) {
         check(isConfigured) { "Firebase não configurado" }
         val uid = ensureSignedIn()
         val householdId = Codigos.gerar(Codigos.TAM_CASA, random)
@@ -120,7 +143,7 @@ class HouseholdSync(
                 null
             }).await()
         }
-        prefs.householdCode = householdId
+        adotarCasa(householdId, enviarHistorico)
         try {
             generateInvite()
         } catch (e: CancellationException) {
@@ -128,9 +151,33 @@ class HouseholdSync(
         } catch (e: Exception) {
             Log.w(TAG, "convite inicial não criado: ${e.javaClass.simpleName}")
         }
-        repository.markAllConfirmedPending()
-        treinador?.markAllPending()
+    }
+
+    /** Há algo neste celular que poderia ir para uma casa nova? */
+    suspend fun temHistorico(): Boolean =
+        repository.getAllConfirmed().isNotEmpty() || treinador?.temDados() == true
+
+    /**
+     * Passa a sincronizar com [householdId]. Sem [enviarHistorico], o que já existe fica só no aparelho (nada é
+     * apagado): as pendências saem ANTES de salvar a casa, para nenhum envio em paralelo levá-las.
+     */
+    private suspend fun adotarCasa(householdId: String, enviarHistorico: Boolean) {
+        pararEscuta()
+        flushMutex.withLock {
+            if (!enviarHistorico) {
+                repository.marcarTudoEnviado()
+                treinador?.marcarTudoEnviado()
+            }
+            limparRecusados()
+            prefs.householdCode = householdId
+        }
+        if (enviarHistorico) {
+            repository.markAllConfirmedPending()
+            treinador?.markAllPending()
+        }
+        _state.value = SyncState.CONECTANDO
         startListening()
+        atualizarPendentes()
     }
 
     /** Gera um novo convite (10 caracteres, vale 24 h, uso único) para a casa atual. */
@@ -168,7 +215,7 @@ class HouseholdSync(
     }
 
     /** Entra na casa com um código de convite. Distingue "sem conexão" de "código não encontrado". */
-    suspend fun joinHousehold(codigoDigitado: String): JoinResult {
+    suspend fun joinHousehold(codigoDigitado: String, enviarHistorico: Boolean): JoinResult {
         if (!isConfigured) return JoinResult.DESLIGADO
         val codigo = Codigos.normalizarConvite(codigoDigitado) ?: return JoinResult.CODIGO_INVALIDO
         return try {
@@ -177,24 +224,32 @@ class HouseholdSync(
             // Source.SERVER: sem rede falha com UNAVAILABLE em vez de responder "não existe" pelo cache
             val convite = comTimeout { conviteRef.get(Source.SERVER).await() }
             if (!convite.exists()) return JoinResult.NAO_ENCONTRADO
-            if (convite.getBoolean("used") == true) return JoinResult.JA_USADO
-            val expira = convite.getTimestamp("expiresAt")?.toDate()?.time ?: 0L
-            if (Codigos.expirou(expira, System.currentTimeMillis())) return JoinResult.EXPIRADO
             val householdId = convite.getString("householdId") ?: return JoinResult.NAO_ENCONTRADO
-            val casaRef = db.collection(HOUSEHOLDS).document(householdId)
-            comTimeout {
-                db.runTransaction(Transaction.Function<Any?> { tr ->
-                    tr.update(casaRef, "members", FieldValue.arrayUnion(uid), "joinInvite", codigo)
-                    tr.update(conviteRef, "used", true, "usedBy", uid)
-                    null
-                }).await()
+            val usado = convite.getBoolean("used") == true
+            // tentativa anterior que caiu no meio: o servidor já me pôs na casa, falta só salvar aqui
+            if (!Casa.jaEntrei(usado && convite.getString("usedBy") == uid, confirmarFiliacao(householdId))) {
+                if (usado) return JoinResult.JA_USADO
+                val expira = convite.getTimestamp("expiresAt")?.toDate()?.time ?: 0L
+                if (Codigos.expirou(expira, System.currentTimeMillis())) return JoinResult.EXPIRADO
+                val casaRef = db.collection(HOUSEHOLDS).document(householdId)
+                try {
+                    comTimeout {
+                        db.runTransaction(Transaction.Function<Any?> { tr ->
+                            tr.update(casaRef, "members", FieldValue.arrayUnion(uid), "joinInvite", codigo)
+                            tr.update(conviteRef, "used", true, "usedBy", uid)
+                            null
+                        }).await()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // a transação pode ter sido gravada mesmo sem a resposta chegar
+                    if (confirmarFiliacao(householdId) != Filiacao.MEMBRO) throw e
+                }
             }
-            prefs.householdCode = householdId
             // os dois celulares podem ter cadastrado a mesma dívida/conta/meta: o treinador pede para conferir
             prefs.conferirRepetidos = true
-            repository.markAllConfirmedPending()
-            treinador?.markAllPending()
-            startListening()
+            adotarCasa(householdId, enviarHistorico)
             JoinResult.OK
         } catch (e: CancellationException) {
             throw e
@@ -202,8 +257,7 @@ class HouseholdSync(
             Log.w(TAG, "entrar na casa falhou: ${e.javaClass.simpleName}")
             when {
                 semConexao(e) -> JoinResult.SEM_CONEXAO
-                e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ->
-                    JoinResult.RECUSADO
+                negado(e) -> JoinResult.RECUSADO
                 else -> JoinResult.ERRO
             }
         }
@@ -213,28 +267,144 @@ class HouseholdSync(
     suspend fun leaveHousehold(): LeaveResult {
         val householdId = prefs.householdCode ?: return LeaveResult.OK
         if (!isConfigured) return LeaveResult.ERRO
+        // o servidor já disse que não sou da casa: a saída local não pode depender dele
+        if (_state.value == SyncState.FORA_DA_CASA) {
+            try {
+                removerMeuCelular(householdId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "saída no servidor não feita: ${e.javaClass.simpleName}")
+            }
+            concluirSaida()
+            return LeaveResult.OK
+        }
         return try {
-            val uid = ensureSignedIn()
             // tenta subir o que ficou pendente antes de largar a casa
             comTimeout { flush() }
-            val casaRef = db.collection(HOUSEHOLDS).document(householdId)
-            comTimeout {
-                db.runTransaction(Transaction.Function<Any?> { tr ->
-                    tr.update(casaRef, "members", FieldValue.arrayRemove(uid))
-                    null
-                }).await()
-            }
-            pararEscuta()
-            prefs.householdCode = null
-            _state.value = SyncState.OK
+            revogarConvite()
+            removerMeuCelular(householdId)
+            concluirSaida()
             LeaveResult.OK
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "sair da casa falhou: ${e.javaClass.simpleName}")
-            if (semConexao(e)) LeaveResult.SEM_CONEXAO else LeaveResult.ERRO
+            if ((semConexao(e) || negado(e)) && confirmarFiliacao(householdId) == Filiacao.FORA) {
+                concluirSaida()
+                LeaveResult.OK
+            } else if (semConexao(e)) {
+                LeaveResult.SEM_CONEXAO
+            } else {
+                LeaveResult.ERRO
+            }
         }
     }
+
+    private suspend fun removerMeuCelular(householdId: String) {
+        val uid = ensureSignedIn()
+        val casaRef = db.collection(HOUSEHOLDS).document(householdId)
+        comTimeout {
+            db.runTransaction(Transaction.Function<Any?> { tr ->
+                tr.update(casaRef, "members", FieldValue.arrayRemove(uid))
+                null
+            }).await()
+        }
+    }
+
+    private fun concluirSaida() {
+        pararEscuta()
+        prefs.householdCode = null
+        limparRecusados()
+        _pendentes.value = 0
+        _state.value = SyncState.OK
+    }
+
+    /** Apaga o convite guardado neste celular (transação: offline não fica na fila). Falha não impede nada. */
+    private suspend fun revogarConvite() {
+        val codigo = prefs.inviteCode ?: return
+        try {
+            val ref = db.collection(INVITES).document(codigo)
+            comTimeout {
+                db.runTransaction(Transaction.Function<Any?> { tr ->
+                    tr.delete(ref)
+                    null
+                }).await()
+            }
+            prefs.inviteCode = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "convite não revogado: ${e.javaClass.simpleName}")
+        }
+    }
+
+    // ---------------------------------------------------------------- trocar o outro celular
+
+    /** Quantos celulares estão na casa; null = não deu para saber. */
+    suspend fun celularesNaCasa(): Int? {
+        val casa = prefs.householdCode ?: return null
+        if (!isConfigured) return null
+        return try {
+            lerMembros(casa)?.size
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Tira o outro celular da casa (trocado, perdido ou reinstalado) e gera um convite para o novo. */
+    suspend fun removeOtherPhone(): RemoveResult {
+        val householdId = prefs.householdCode ?: return RemoveResult.ERRO
+        if (!isConfigured) return RemoveResult.ERRO
+        return try {
+            val uid = ensureSignedIn()
+            val outros = lerMembros(householdId).orEmpty().filter { it != uid }
+            if (outros.isEmpty()) return RemoveResult.SEM_OUTRO
+            revogarConvite()
+            val casaRef = db.collection(HOUSEHOLDS).document(householdId)
+            comTimeout {
+                db.runTransaction(Transaction.Function<Any?> { tr ->
+                    tr.update(casaRef, "members", FieldValue.arrayRemove(outros.first()))
+                    null
+                }).await()
+            }
+            try {
+                generateInvite()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "convite novo não criado: ${e.javaClass.simpleName}")
+            }
+            RemoveResult.OK
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "remover o outro celular falhou: ${e.javaClass.simpleName}")
+            when {
+                semConexao(e) -> RemoveResult.SEM_CONEXAO
+                negado(e) -> RemoveResult.RECUSADO
+                else -> RemoveResult.ERRO
+            }
+        }
+    }
+
+    private suspend fun lerMembros(casa: String): List<String>? {
+        val doc = comTimeout { db.collection(HOUSEHOLDS).document(casa).get(Source.SERVER).await() }
+        return (doc.get("members") as? List<*>)?.filterIsInstance<String>()
+    }
+
+    /** Pergunta ao servidor se este celular ainda é da casa. */
+    private suspend fun confirmarFiliacao(casa: String): Filiacao =
+        try {
+            val uid = ensureSignedIn()
+            Casa.filiacao(negado = false, membros = lerMembros(casa), uid = uid)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (negado(e)) Filiacao.FORA else Filiacao.DESCONHECIDA
+        }
 
     // ---------------------------------------------------------------- envio (só o que mudou)
 
@@ -245,6 +415,7 @@ class HouseholdSync(
         val s = scope ?: return
         s.launch {
             try {
+                atualizarPendentes()
                 flush()
             } catch (e: CancellationException) {
                 throw e
@@ -255,36 +426,101 @@ class HouseholdSync(
     }
 
     /**
-     * Envia as linhas com syncPending e limpa a marca quando o set() é confirmado (await).
-     * Em falha de rede/servidor agenda nova tentativa com backoff; negado pelas regras (versão mais velha que a da
-     * nuvem, dado fora do esquema) não é repetido em laço: a escuta traz a versão mais nova.
+     * Envia as linhas com syncPending e limpa a marca quando o set() é confirmado (await, no máximo 20 s: sem rede a
+     * escrita fica na fila do Firestore e a nova tentativa repete o mesmo conteúdo).
+     * Em falha de rede/servidor agenda nova tentativa com backoff; negado pelas regras não é repetido em laço.
      */
     private suspend fun flush() {
         flushMutex.withLock {
             val casa = prefs.householdCode ?: return@withLock
             try {
                 ensureSignedIn()
+                var enviou = false
                 for (e in repository.getPendingSync()) {
+                    if (prefs.householdCode != casa) return@withLock
+                    val ref = docRef(casa, DocIds.transacao(e.id, e.dedupKey))
                     try {
-                        docRef(casa, DocIds.transacao(e.id, e.dedupKey)).set(toMap(e), SetOptions.merge()).await()
+                        comTimeout { ref.set(toMap(e), SetOptions.merge()).await() }
                         repository.markSynced(e.id, e.updatedAtMillis)
+                        marcarRecusa(e.id, false)
+                        enviou = true
                     } catch (ex: CancellationException) {
                         throw ex
                     } catch (ex: FirebaseFirestoreException) {
-                        if (ex.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw ex
-                        Log.w(TAG, "escrita negada pelas regras: doc ${e.id}")
+                        if (!negado(ex)) throw ex
+                        if (!resolverNegada(casa, ref, e)) return@withLock
                     }
                 }
                 // treinador: rede fora sobe daqui (nova tentativa com backoff); regras antigas só são logadas
                 treinadorSync?.flush(db, casa)
                 falhasEnvio = 0
+                if (enviou && (_state.value == SyncState.ERRO || _state.value == SyncState.SEM_CONEXAO)) {
+                    _state.value = SyncState.OK
+                }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
                 Log.w(TAG, "envio falhou: ${ex.javaClass.simpleName}")
-                _state.value = estadoPara(ex)
-                agendarNovoEnvio()
+                if (prefs.householdCode == casa && _state.value != SyncState.FORA_DA_CASA) {
+                    _state.value = estadoPara(ex)
+                    agendarNovoEnvio()
+                }
+            } finally {
+                atualizarPendentes()
             }
+        }
+    }
+
+    /**
+     * Lançamento negado: relê o doc. Nuvem mais nova = aplica a dela; senão fica pendente e conta como recusado.
+     * false = nem a leitura passa (fora da casa ou regras erradas): parar o envio.
+     */
+    private suspend fun resolverNegada(casa: String, ref: DocumentReference, local: TransactionEntity): Boolean {
+        val remoto = try {
+            comTimeout { ref.get(Source.SERVER).await() }
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: FirebaseFirestoreException) {
+            if (!negado(ex)) throw ex
+            if (confirmarFiliacao(casa) == Filiacao.FORA) {
+                _state.value = SyncState.FORA_DA_CASA
+            } else {
+                marcarRecusa(local.id, true)
+            }
+            return false
+        }
+        val versao = remoto.getLong("updatedAtMillis")
+        val daNuvem = if (NegacaoSync.versaoVelha(remoto.exists(), versao, local.updatedAtMillis)) {
+            toEntity(remoto.getString("id") ?: remoto.id, remoto)
+        } else {
+            null
+        }
+        if (daNuvem != null) {
+            repository.applyRemote(daNuvem)
+            repository.markSynced(local.id, local.updatedAtMillis)
+            marcarRecusa(local.id, false)
+        } else {
+            Log.w(TAG, "escrita negada pelas regras: doc ${local.id}")
+            marcarRecusa(local.id, true)
+        }
+        return true
+    }
+
+    private fun marcarRecusa(id: String, recusado: Boolean) {
+        if (recusado) idsRecusados.add(id) else idsRecusados.remove(id)
+        _recusados.value = idsRecusados.size
+    }
+
+    private fun limparRecusados() {
+        idsRecusados.clear()
+        _recusados.value = 0
+    }
+
+    private suspend fun atualizarPendentes() {
+        _pendentes.value = if (prefs.householdCode == null) {
+            0
+        } else {
+            repository.getPendingSync().size + (treinador?.getPendingSync()?.size ?: 0)
         }
     }
 
@@ -335,13 +571,16 @@ class HouseholdSync(
             var registroTreinador: ListenerRegistration? = null
             val falha = CompletableDeferred<Throwable>()
             val saudavel = AtomicBoolean(false)
-            val erro: Throwable = try {
-                _state.value = SyncState.CONECTANDO
+            // null = só reabrir com o cursor novo
+            val erro: Throwable? = try {
+                if (_state.value != SyncState.FORA_DA_CASA) _state.value = SyncState.CONECTANDO
                 ensureSignedIn()
+                val desde = Mescla.inicioConsulta(prefs.syncCursorMillis)
+                val desdeTreinador = Mescla.inicioConsulta(prefs.syncCursorTreinadorMillis)
                 registro = abrirEscuta(casa, falha, saudavel)
                 registroTreinador = abrirEscutaTreinador(casa)
                 requestFlush()
-                falha.await()
+                aguardarQuedaOuReabertura(falha, desde, desdeTreinador)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -350,10 +589,30 @@ class HouseholdSync(
                 registro?.remove()
                 registroTreinador?.remove()
             }
+            if (erro == null) continue
             Log.w(TAG, "escuta caiu: ${erro.javaClass.simpleName}")
-            _state.value = estadoPara(erro)
+            val filiacao = if (negado(erro)) confirmarFiliacao(casa) else Filiacao.DESCONHECIDA
+            _state.value = Casa.estadoAposQueda(_state.value, filiacao, semConexao(erro))
             if (saudavel.get()) tentativa = 0
             delay(Backoff.atrasoMs(tentativa++))
+        }
+    }
+
+    /**
+     * Espera a escuta cair (devolve o erro). No máximo uma vez por dia, se o cursor andou, devolve null para reabrir:
+     * assim um processo longo não relê, a cada reconexão, uma janela que só cresce.
+     */
+    private suspend fun aguardarQuedaOuReabertura(
+        falha: CompletableDeferred<Throwable>,
+        desde: Long,
+        desdeTreinador: Long,
+    ): Throwable? {
+        while (true) {
+            val erro = withTimeoutOrNull(Mescla.REABRIR_ESCUTA_MS) { falha.await() }
+            if (erro != null) return erro
+            if (Mescla.deveReabrir(desde, prefs.syncCursorMillis) ||
+                Mescla.deveReabrir(desdeTreinador, prefs.syncCursorTreinadorMillis)
+            ) return null
         }
     }
 
@@ -374,6 +633,8 @@ class HouseholdSync(
         var consulta: Query = db.collection(HOUSEHOLDS).document(casa).collection(TRANSACTIONS)
         val desde = Mescla.inicioConsulta(prefs.syncCursorMillis)
         if (desde > 0L) consulta = consulta.whereGreaterThan("updatedAt", Timestamp(Date(desde)))
+        // um doc que falhou segura o cursor até a escuta ser reaberta, senão a reabertura o pularia
+        val houveFalha = AtomicBoolean(false)
         return consulta.addSnapshotListener(snapshotExecutor, MetadataChanges.INCLUDE) { snapshot, error ->
             if (error != null) {
                 falha.complete(error)
@@ -381,12 +642,13 @@ class HouseholdSync(
             }
             if (snapshot == null) return@addSnapshotListener
             try {
-                runBlocking { processar(snapshot) }
+                runBlocking { processar(casa, snapshot, houveFalha) }
             } catch (e: Exception) {
                 Log.w(TAG, "falha ao processar mudanças: ${e.javaClass.simpleName}")
             }
+            if (prefs.householdCode != casa) return@addSnapshotListener
             if (snapshot.metadata.isFromCache) {
-                _state.value = SyncState.SEM_CONEXAO
+                if (_state.value != SyncState.FORA_DA_CASA) _state.value = SyncState.SEM_CONEXAO
             } else {
                 saudavel.set(true)
                 _state.value = SyncState.OK
@@ -394,10 +656,11 @@ class HouseholdSync(
         }
     }
 
-    private suspend fun processar(snapshot: QuerySnapshot) {
+    private suspend fun processar(casa: String, snapshot: QuerySnapshot, houveFalha: AtomicBoolean) {
+        // troca de casa no meio: nada da antiga pode entrar nem mexer no cursor da nova
+        if (prefs.householdCode != casa) return
         val anterior = prefs.syncCursorMillis
         var maior = anterior
-        var tudoCerto = true
         for (change in snapshot.documentChanges) {
             val doc = change.document
             // escrita local ainda não confirmada: o dado já está no Room
@@ -409,12 +672,12 @@ class HouseholdSync(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                tudoCerto = false
+                houveFalha.set(true)
                 Log.w(TAG, "falha ao aplicar doc ${doc.id}: ${e.javaClass.simpleName}")
             }
         }
         // só avança o cursor quando tudo foi aplicado (senão a próxima abertura tenta de novo)
-        if (tudoCerto && maior > anterior) prefs.syncCursorMillis = maior
+        if (!houveFalha.get() && maior > anterior && prefs.householdCode == casa) prefs.syncCursorMillis = maior
     }
 
     private suspend fun aplicarRemoto(doc: DocumentSnapshot) {
@@ -485,13 +748,8 @@ class HouseholdSync(
         return result.user?.uid ?: error("Falha na autenticação anônima")
     }
 
-    /** withTimeout lança TimeoutCancellationException (uma CancellationException): troca por IOException comum. */
-    private suspend fun <T> comTimeout(bloco: suspend () -> T): T =
-        try {
-            withTimeout(TIMEOUT_MS) { bloco() }
-        } catch (e: TimeoutCancellationException) {
-            throw SyncTimeoutException()
-        }
+    private fun negado(e: Throwable): Boolean =
+        e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
 
     private fun semConexao(e: Throwable): Boolean =
         e is SyncTimeoutException || e is IOException || e is FirebaseNetworkException ||
@@ -509,7 +767,6 @@ class HouseholdSync(
         const val HOUSEHOLDS = "households"
         const val TRANSACTIONS = "transactions"
         const val INVITES = "invites"
-        const val TIMEOUT_MS = 20_000L
         const val MAX_DESCRICAO = 500
         const val MAX_CURTO = 200
         const val MAX_NOTA = 2000

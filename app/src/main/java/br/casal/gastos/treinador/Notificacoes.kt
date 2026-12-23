@@ -34,6 +34,12 @@ object Notificacoes {
         nm.createNotificationChannel(canal)
     }
 
+    fun cancelar(context: Context, chave: String) = NotificationManagerCompat.from(context).cancel(chave, 0)
+
+    /** A notificação [chave] ainda está na barra? */
+    fun visivel(context: Context, chave: String): Boolean =
+        context.getSystemService(NotificationManager::class.java)?.activeNotifications?.any { it.tag == chave } == true
+
     /** Mostra (ou atualiza) a notificação [chave]. Sem permissão não faz nada: tudo segue como fala no app. */
     fun mostrar(context: Context, chave: String, titulo: String, texto: String, rota: String): Boolean {
         if (!podeNotificar(context)) return false

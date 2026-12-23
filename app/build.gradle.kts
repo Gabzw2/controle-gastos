@@ -12,6 +12,15 @@ if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
+// O Android 14 que o Robolectric usa vem pelo Gradle (com cache e novas tentativas). Baixado pelo próprio Robolectric
+// durante o teste, uma falha do servidor derrubava a compilação.
+val robolectricSdk: Configuration by configurations.creating
+val pastaRobolectric = layout.buildDirectory.dir("robolectric")
+val androidDoRobolectric = tasks.register<Sync>("androidDoRobolectric") {
+    from(robolectricSdk)
+    into(pastaRobolectric)
+}
+
 android {
     namespace = "br.casal.gastos"
     compileSdk = 36
@@ -63,6 +72,15 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true // Robolectric (banco e leitura de imagem)
+            all {
+                it.dependsOn(androidDoRobolectric)
+                it.systemProperty("robolectric.dependency.dir", pastaRobolectric.get().asFile.path)
+            }
+        }
+    }
 }
 
 kotlin {
@@ -103,6 +121,8 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    robolectricSdk(libs.robolectric.android14) { isTransitive = false }
     // o android.jar dos testes JVM só tem stubs de org.json (lançam "not mocked"); usa a implementação real
     testImplementation("org.json:json:20231013")
 }

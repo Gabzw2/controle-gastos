@@ -21,7 +21,7 @@ import kotlin.math.sqrt
  *   val luz = luzCena(ambiente, periodo, t)                       // t = mesmo tempo do drawCenario (s)
  *   drawSombraProjetada(feet, larguraCorpoPx, luz)                // ANTES do sprite (depois do chão da aura)
  *   sprite com ColorFilter.tint(luz.tintaMultiplicativa, BlendMode.Modulate)   // luz do ambiente + noite escura
- *   rim (negro_rim.png) com BlendMode.Plus tingido por luz.corRim // alfa = força; já pulsa com a luz do ambiente
+ *   rim (negro_rim.webp) com BlendMode.Plus tingido por luz.corRim // alfa = força; já pulsa com a luz do ambiente
  *   (opcional) rebote: gradiente de baixo p/ cima com luz.corRebote nos pés, BlendMode.Plus.
  */
 
@@ -171,6 +171,7 @@ fun luzCenaBase(ambiente: Ambiente, periodo: PeriodoDia, t: Float, ciclo: Float 
 }
 
 private val SOMBRA_CORPO = GradienteUnitario(floatArrayOf(0f, 0.55f, 0.85f, 1f), floatArrayOf(1f, 0.62f, 0.18f, 0f))
+private val SOMBRA_CONTATO = CacheBrush()
 
 /** Achatamento do chão (altura/largura da elipse em perspectiva), o mesmo da aura. */
 private const val CHAO_ACHATADO = 0.32f
@@ -201,12 +202,11 @@ fun DrawScope.drawSombraProjetada(feet: Offset, larguraCorpo: Float, luz: LuzCen
         }
         // contato: núcleo mais escuro e curto junto às patas
         withTransform({ scale(larguraCorpo * 0.42f, larguraCorpo * 0.30f, Offset.Zero) }) {
-            val br = Brush.radialGradient(
-                0f to Color.Black.copy(alpha = min(0.85f, luz.intensidadeSombra * 1.35f)),
-                0.7f to Color.Black.copy(alpha = luz.intensidadeSombra * 0.35f),
-                1f to Color.Black.copy(alpha = 0f),
-                center = Offset.Zero, radius = 1f,
-            )
+            val meio = Color.Black.copy(alpha = min(0.85f, luz.intensidadeSombra * 1.35f))
+            val borda = Color.Black.copy(alpha = luz.intensidadeSombra * 0.35f)
+            val br = SOMBRA_CONTATO.obter(meio.value.toLong(), borda.value.toLong()) {
+                Brush.radialGradient(0f to meio, 0.7f to borda, 1f to Color.Black.copy(alpha = 0f), center = Offset.Zero, radius = 1f)
+            }
             drawCircle(br, 1f, Offset.Zero, blendMode = BlendMode.SrcOver)
         }
     }

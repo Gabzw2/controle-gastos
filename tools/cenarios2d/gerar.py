@@ -33,7 +33,7 @@ import kit
 import mundo
 
 PREV = os.environ.get("CENAS_OUT", "/tmp/fase2/cenas")
-SPRITE = os.path.join(kit.ROOT, "app/src/main/assets/mascotes/sprites/dragao/negro.png")
+SPRITE = os.path.join(kit.ROOT, "app/src/main/assets/mascotes/sprites/dragao/negro.webp")
 
 
 def carregar_tema(tema):

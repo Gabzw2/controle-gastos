@@ -47,6 +47,14 @@ internal object ParserComprovante {
         return null
     }
 
+    /** Comprovante de agendamento ou de operação que falhou (rodapés de ajuda não casam). */
+    private val naoConcluido = Regex(
+        """comprovante de agendamento|agendamento (de|do) |(pix|pagamento|transferencia|boleto|ted) agendad[oa]|""" +
+            """(pix|pagamento|transferencia|compra|ted) (recusad|cancelad|negad|nao (autorizad|realizad|concluid))[oa]|""" +
+            """^\s*((status|situacao)[\s:]*)?(recusad|cancelad|agendad|negad)[oa]\s*$""",
+    )
+    private val agendadoFeito = Regex("""agendad[oa]\s+(foi\s+)?(enviad|realizad|efetuad|efetivad)""")
+
     data class Lado(val nome: String?, val instituicao: String?)
 
     fun ler(ls: List<Linha>, hoje: LocalDate, nomesDoUsuario: List<String>): ResultadoPrint {
@@ -78,6 +86,7 @@ internal object ParserComprovante {
         val data = escolhida?.second?.data
         val hora = escolhida?.let { PrintTexto.hora(it.first)?.hora }
 
+        val semEfeito = ls.any { naoConcluido.containsMatchIn(it.f) && !agendadoFeito.containsMatchIn(it.f) }
         var categoria = PrintParser.categoria(descricao, "", tipo)
         if (PrintParser.eOutros(categoria) && pixOuTransf) {
             categoria = if (entrada) "Pix recebido" else "Transferências"
@@ -98,7 +107,7 @@ internal object ParserComprovante {
             categoria = categoria,
             banco = meu.instituicao?.let { Bancos.porInstituicao(it) },
             confianca = confianca,
-            avisos = emptyList(),
+            avisos = if (semEfeito) listOf(PrintParser.AVISO_NAO_CONCLUIDO) else emptyList(),
         )
         return ResultadoPrint(TipoPrint.COMPROVANTE, listOf(candidato), 0)
     }

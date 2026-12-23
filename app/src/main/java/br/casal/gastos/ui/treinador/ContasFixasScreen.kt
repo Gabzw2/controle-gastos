@@ -58,8 +58,18 @@ fun ContasFixasScreen(vm: TreinadorViewModel, onBack: () -> Unit) {
     val editando = contas.firstOrNull { it.id == editandoId }
     var pagandoId by rememberSaveable { mutableStateOf<String?>(null) }
     val pagando = contas.firstOrNull { it.id == pagandoId }
-    val mes = YearMonth.now()
-    fun paga(c: ContaFixaEntity) = ContaPaga.pagaEm(c.pagaMes, mes)
+    var mesTrocado by rememberSaveable { mutableStateOf(false) }
+    var desmarcandoId by rememberSaveable { mutableStateOf<String?>(null) }
+    val desmarcando = contas.firstOrNull { it.id == desmarcandoId }
+    val hoje = LocalDate.now()
+    val mes = YearMonth.from(hoje)
+    fun paga(c: ContaFixaEntity) = ContaPaga.quitada(c.pagaMes, mes)
+    // a deste mês já está paga e a do mês que vem está chegando
+    fun proximoAPagar(c: ContaFixaEntity): YearMonth? {
+        val prox = mes.plusMonths(1)
+        val perto = java.time.temporal.ChronoUnit.DAYS.between(hoje, vencimentoEm(prox, c.diaVencimento)) <= ContaPaga.JANELA_VIRADA_DIAS
+        return prox.takeIf { c.ativa && perto && paga(c) && !ContaPaga.quitada(c.pagaMes, prox) }
+    }
 
     TelaTreinador(
         "Contas fixas", onBack,
@@ -96,13 +106,42 @@ fun ContasFixasScreen(vm: TreinadorViewModel, onBack: () -> Unit) {
         val ordenadas = contas.sortedWith(compareBy<ContaFixaEntity> { !it.ativa }.thenBy { paga(it) }.thenBy { it.diaVencimento })
         items(ordenadas.size, key = { ordenadas[it].id }) { i ->
             val c = ordenadas[i]
-            LinhaConta(c, paga = paga(c), vencimento = vencimentoEm(mes, c.diaVencimento),
-                onPaga = { marcar -> if (marcar) pagandoId = c.id else vm.marcarContaPaga(c.id, false) }, onEditar = { editandoId = c.id })
+            LinhaConta(c, paga = paga(c), vencimento = vencimentoEm(mes, c.diaVencimento), proximo = proximoAPagar(c),
+                onPaga = { marcar ->
+                    when {
+                        marcar -> pagandoId = c.id
+                        ContaPaga.txIdDe(c.pagaMes) != null -> desmarcandoId = c.id
+                        else -> vm.marcarContaPaga(c.id, false)
+                    }
+                },
+                onPagarProximo = { pagandoId = c.id }, onEditar = { editandoId = c.id })
         }
     }
 
     pagando?.let { c ->
-        DialogoContaPaga(c.nome, c.valorCents, onEscolher = { modo -> vm.marcarContaPaga(c.id, true, modo) }, onFechar = { pagandoId = null })
+        val escolha = ContaPaga.mesParaPagar(hoje, c.diaVencimento, c.pagaMes)
+        val referente = escolha.outro?.takeIf { mesTrocado } ?: escolha.mes
+        DialogoContaPaga(
+            c.nome, c.valorCents,
+            onEscolher = { modo -> vm.marcarContaPaga(c.id, true, modo, referente) },
+            onFechar = { pagandoId = null; mesTrocado = false },
+            referente = referente.takeIf { it != mes || escolha.outro != null },
+            outroMes = escolha.outro?.let { if (mesTrocado) escolha.mes else it },
+            onTrocarMes = { mesTrocado = !mesTrocado },
+        )
+    }
+    desmarcando?.let { c ->
+        fun desmarcar(apagar: Boolean) {
+            vm.marcarContaPaga(c.id, false, apagarGasto = apagar)
+            desmarcandoId = null
+        }
+        AlertDialog(
+            onDismissRequest = { desmarcandoId = null },
+            title = { Text("Desmarcar ${c.nome}") },
+            text = { Text("Apagar também o gasto lançado?") },
+            confirmButton = { TextButton(onClick = { desmarcar(true) }) { Text("Apagar") } },
+            dismissButton = { TextButton(onClick = { desmarcar(false) }) { Text("Manter") } },
+        )
     }
     if (nova || editando != null) {
         FormConta(
@@ -115,7 +154,15 @@ fun ContasFixasScreen(vm: TreinadorViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun LinhaConta(c: ContaFixaEntity, paga: Boolean, vencimento: LocalDate, onPaga: (Boolean) -> Unit, onEditar: () -> Unit) {
+private fun LinhaConta(
+    c: ContaFixaEntity,
+    paga: Boolean,
+    vencimento: LocalDate,
+    proximo: YearMonth?,
+    onPaga: (Boolean) -> Unit,
+    onPagarProximo: () -> Unit,
+    onEditar: () -> Unit,
+) {
     val g = MaterialTheme.gastos
     val hoje = LocalDate.now()
     val dias = java.time.temporal.ChronoUnit.DAYS.between(hoje, vencimento)
@@ -135,6 +182,8 @@ private fun LinhaConta(c: ContaFixaEntity, paga: Boolean, vencimento: LocalDate,
                     Text(
                         when {
                             !c.ativa -> "Pausada"
+                            paga && !ContaPaga.pagaEm(c.pagaMes, YearMonth.from(hoje)) ->
+                                "Paga até ${ContaPaga.mesDe(c.pagaMes)?.let { mesAnoLongo(YearMonth.parse(it)) }} ✓"
                             paga -> "Paga neste mês ✓"
                             dias == 0L -> "Vence hoje"
                             dias == 1L -> "Vence amanhã"
@@ -149,6 +198,11 @@ private fun LinhaConta(c: ContaFixaEntity, paga: Boolean, vencimento: LocalDate,
                 Text(brl(c.valorCents), style = MaterialTheme.typography.titleSmall, maxLines = 1)
             }
             IconButton(onClick = onEditar) { Icon(Icons.Filled.Edit, contentDescription = "Editar ${c.nome}") }
+        }
+        if (proximo != null) {
+            TextButton(onClick = onPagarProximo, modifier = Modifier.padding(start = Espaco.s)) {
+                Text("Já paguei a de ${mesAnoLongo(proximo)}")
+            }
         }
     }
 }
@@ -210,7 +264,15 @@ private fun FormConta(inicial: ContaFixaEntity?, onSalvar: (ContaFixaEntity) -> 
  * vinculado; "Já foi lançado" só marca; "Só marcar" conta o valor como pago no mês (sem lançamento).
  */
 @Composable
-fun DialogoContaPaga(nome: String, valorCents: Long, onEscolher: (ModoContaPaga) -> Unit, onFechar: () -> Unit) {
+fun DialogoContaPaga(
+    nome: String,
+    valorCents: Long,
+    onEscolher: (ModoContaPaga) -> Unit,
+    onFechar: () -> Unit,
+    referente: YearMonth? = null,
+    outroMes: YearMonth? = null,
+    onTrocarMes: () -> Unit = {},
+) {
     AlertDialog(
         onDismissRequest = onFechar,
         title = { Text("$nome paga") },
@@ -220,6 +282,20 @@ fun DialogoContaPaga(nome: String, valorCents: Long, onEscolher: (ModoContaPaga)
                     "Os ${brl(valorCents)} já estão nos lançamentos? Se não, eu lanço como gasto para o mês fechar certinho.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (referente != null) {
+                    Text("Conta de ${mesAnoLongo(referente)}", style = MaterialTheme.typography.titleSmall)
+                    if (referente < YearMonth.now()) {
+                        Text(
+                            "Se o dinheiro saiu agora, use \"Lançar como gasto\" para entrar nas contas deste mês.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (outroMes != null) {
+                    TextButton(onClick = onTrocarMes, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text("É a de ${mesAnoLongo(outroMes)}")
+                    }
+                }
                 TextButton(onClick = { onEscolher(ModoContaPaga.LANCAR_GASTO); onFechar() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text("Lançar como gasto")
                 }

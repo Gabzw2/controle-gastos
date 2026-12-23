@@ -28,6 +28,8 @@ sealed interface Verificacao {
     /** Repositório privado ou sem Releases: o GitHub responde 404 sem login. */
     data object Indisponivel : Verificacao
     data object SemConexao : Verificacao
+    /** O GitHub limitou as consultas sem login (403/429): adianta esperar. */
+    data object Limitado : Verificacao
 }
 
 /**
@@ -43,6 +45,7 @@ object Atualizador {
     private const val PREFS = "atualizador"
     private const val CHAVE_ULTIMA_VERIFICACAO = "ultimaVerificacao"
     private const val CHAVE_ADIADA = "versaoAdiada"
+    private const val PASTA = "atualizacao" // a mesma de res/xml/atualizacao_paths.xml
     private const val INTERVALO_AUTOMATICO_MS = 6L * 60 * 60 * 1000 // no máximo 4 consultas por dia (limite da API: 60/h)
 
     fun versaoInstalada(context: Context): Int {
@@ -62,6 +65,12 @@ object Atualizador {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
     } catch (e: Exception) {
         "?"
+    }
+
+    /** Apaga do cache os APKs que já foram instalados (ou são mais velhos que o app). */
+    suspend fun apagarApksInstalados(context: Context): Unit = withContext(Dispatchers.IO) {
+        val instalada = versaoInstalada(context)
+        File(context.cacheDir, PASTA).listFiles()?.forEach { if (apkJaInstalado(it.name, instalada)) it.delete() }
     }
 
     /** Verificação automática ao abrir: respeita o intervalo e a versão que a pessoa mandou "Depois". */
@@ -90,6 +99,13 @@ object Atualizador {
             con.setRequestProperty("User-Agent", "gastos-casal-app")
             val codigo = con.responseCode
             if (codigo == 404) return@withContext Verificacao.Indisponivel
+            if (limiteDoGitHub(codigo)) {
+                Log.w(TAG, "limite do GitHub: $codigo")
+                // guarda o horário para a verificação automática não insistir; o botão dos Ajustes continua valendo
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putLong(CHAVE_ULTIMA_VERIFICACAO, System.currentTimeMillis()).apply()
+                return@withContext Verificacao.Limitado
+            }
             if (codigo != 200) {
                 Log.w(TAG, "resposta $codigo")
                 return@withContext Verificacao.SemConexao
@@ -131,7 +147,7 @@ object Atualizador {
 
     /** Baixa o APK para o cache do app. [progresso] recebe 0..1 (ou -1 se o tamanho é desconhecido). */
     suspend fun baixar(context: Context, versao: NovaVersao, progresso: (Float) -> Unit): File = withContext(Dispatchers.IO) {
-        val pasta = File(context.cacheDir, "atualizacao").apply { mkdirs() }
+        val pasta = File(context.cacheDir, PASTA).apply { mkdirs() }
         pasta.listFiles()?.forEach { it.delete() } // só guarda o APK da vez
         val destino = File(pasta, "gastos-casal-v${versao.versionCode}.apk")
         val parcial = File(pasta, destino.name + ".parcial")

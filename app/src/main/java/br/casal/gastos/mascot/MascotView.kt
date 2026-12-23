@@ -22,7 +22,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,19 +50,16 @@ import br.casal.gastos.core.cenario.Estacao
 import br.casal.gastos.core.cenario.Ambiente
 import br.casal.gastos.core.cenario.PeriodoDia
 import androidx.lifecycle.compose.LifecycleEventEffect
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Mascote HD-2D: puppet nativo em Compose Canvas (sem 3D). Desenha os quadros do sprite
- * (legado; hoje o motor usa o puppet em assets/mascotes/sprites/<especie>/<skin>.png) em pixel art 100% nítido (FilterQuality.None, escala
- * inteira que cabe na área, pés ancorados em peY), sombra de contato, rim tingido pela aura e as 3 camadas da aura.
+ * Mascote: puppet 2.5D nativo em Compose Canvas (sem 3D), uma ilustração por skin animada por malha, com luz de contorno e
+ * as 3 camadas da aura.
  *
  * - [file]: identidade da skin (a mesma de sempre, guardada nas preferências); a pasta de sprites vem do catálogo, de
- *   [sprites] (se passada) ou é deduzida do nome. Sem a pasta (ou sprite.json inválido) mostra o emoji.
+ *   [sprites] (se passada) ou é deduzida do nome. Sem os arquivos do puppet (ou json inválido) mostra o emoji.
  * - [MascotClipPlayer] escolhe o clipe (idle/triste por humor, acenar ao aparecer, feliz no toque, tímido, dormir...) e a
  *   troca é imediata. [controller] (opcional): eventos, "testar animação" e fala (balão digitando -> clipe "falar").
  * - Arrastar na horizontal só espelha o mascote para olhar para o lado (sem rotação). Toque: squash & stretch + pulso da aura.
@@ -119,8 +115,7 @@ fun MascotView(
         else if (sprites != null && file == current) sprites
         else MascotCatalog.spritesFor(MascotCatalog.load(context), current)
     }
-    val files = remember(context) { AssetSpriteFiles(context.applicationContext.assets) }
-    // 1) puppet 2.5D (assets/mascotes/sprites/<esp>/<skin>.json), se existir; 2) player antigo de quadros; 3) emoji
+    // puppet 2.5D (assets/mascotes/sprites/<esp>/<skin>.json); sem ele, o emoji
     val puppetState = produceState<PuppetLoad>(PuppetLoad.Loading, dir) {
         value = PuppetLoad.Loading
         val ps = PuppetPaths.speciesAndSkin(dir)
@@ -129,19 +124,11 @@ fun MascotView(
                 .getOrNull()?.let { PuppetLoad.Ready(it) } ?: PuppetLoad.None
         }
     }
-    val puppetNone = puppetState.value === PuppetLoad.None
-    // sprite.json em segundo plano: null = ainda abrindo; Failed = pasta ausente/inválida (emoji)
-    val sheetState = produceState<SheetState>(SheetState.Loading, dir, puppetNone) {
-        value = SheetState.Loading
-        value = if (!puppetNone) SheetState.Loading
-        else if (dir == null) SheetState.Failed else withContext(Dispatchers.IO) {
-            runCatching { SpriteSheet.open(dir, files) }.getOrNull()?.let { SheetState.Ready(it) } ?: SheetState.Failed
-        }
-    }
-
-    val pst = puppetState.value
-    if (pst is PuppetLoad.Ready) {
-        key(pst.sprite) {
+    when (val pst = puppetState.value) {
+        PuppetLoad.Loading -> Box(modifier)
+        PuppetLoad.None -> MascotFallback(fallbackEmoji, reduced, modifier)
+        // key(sprite): outra skin = cena nova, com todo o estado (quadro, pose, caches, aura) do zero
+        is PuppetLoad.Ready -> key(pst.sprite) {
             MascotPuppetScene(
                 sprite = pst.sprite,
                 modifier = modifier,
@@ -161,30 +148,6 @@ fun MascotView(
                 estacao = estacao,
             )
         }
-        return
-    }
-    if (!puppetNone) {
-        Box(modifier)
-        return
-    }
-    when (val st = sheetState.value) {
-        SheetState.Failed -> MascotFallback(fallbackEmoji, reduced, modifier)
-        SheetState.Loading -> Box(modifier)
-        // key(sheet): outra skin = cena nova, com todo o estado (quadro, pose, caches, aura) do zero
-        is SheetState.Ready -> key(st.sheet) {
-            MascotScene(
-                sheet = st.sheet,
-                modifier = modifier,
-                mood = mood,
-                interactive = interactive,
-                exiting = exiting,
-                reducedMotion = reduced,
-                onTap = onTap,
-                aura = aura,
-                compactAura = compactAura,
-                controller = controller,
-            )
-        }
     }
 }
 
@@ -192,12 +155,6 @@ private sealed interface PuppetLoad {
     data object Loading : PuppetLoad
     data object None : PuppetLoad
     class Ready(val sprite: PuppetSprite) : PuppetLoad
-}
-
-private sealed interface SheetState {
-    data object Loading : SheetState
-    data object Failed : SheetState
-    class Ready(val sheet: SpriteSheet) : SheetState
 }
 
 @Composable
@@ -222,252 +179,6 @@ private fun MascotFallback(emoji: String, reduced: Boolean, modifier: Modifier) 
     }
 }
 
-/** Clipes carregados logo depois do idle, para a saudação, a fala e o toque não esperarem o disco. */
-private val PREFETCH = listOf(MascotClipNames.WAVE, MascotClipNames.TALK, MascotClipNames.HAPPY)
-
-/** Carrega um clipe fora da thread principal. Falha (inclusive falta de memória) = false; cancelamento é relançado. */
-private suspend fun loadClip(sheet: SpriteSheet, clip: String): Boolean =
-    runCatching { withContext(Dispatchers.IO) { sheet.load(clip) } }
-        .onFailure { if (it is CancellationException) throw it }
-        .getOrDefault(false)
-
-@Composable
-private fun MascotScene(
-    sheet: SpriteSheet,
-    modifier: Modifier,
-    mood: MascotMood,
-    interactive: Boolean,
-    exiting: Boolean,
-    reducedMotion: Boolean,
-    onTap: (() -> Unit)?,
-    aura: MascotAura?,
-    compactAura: Boolean,
-    controller: MascotController?,
-) {
-    val context = LocalContext.current
-    val density = LocalDensity.current
-    val meta = sheet.meta
-    val scope = rememberCoroutineScope()
-
-    val animator = remember(sheet) { MascotAnimator() }
-    val player = remember(sheet) { MascotClipPlayer(meta.toPlayerClips()) }
-    val cache = remember(sheet) { SpritePainterCache() }
-    val fx = remember(aura != null, compactAura, reducedMotion) {
-        aura?.let { AuraFx(it, compactAura, reducedMotion) }
-    }
-    val pose = remember { MascotPose() }
-    val onTapState = rememberUpdatedState(onTap)
-
-    // estado do desenho (escrito pelo laço de quadros, lido dentro do Canvas): só invalida o desenho, sem recomposição.
-    // O tick só sobe quando algo que se vê mudou (quadro, clipe, pose, passo da aura), não a cada vsync.
-    val tick = remember { mutableIntStateOf(0) }
-    val loadedTick = remember(sheet) { mutableIntStateOf(0) }
-    val draw = remember(sheet) { DrawState(meta.clips.keys.firstOrNull { it == MascotClipNames.IDLE } ?: meta.clips.keys.first()) }
-    // clipes já pedidos (ou em carga): só a thread principal mexe; o pedido é marcado ANTES do launch
-    val requested = remember(sheet) { HashSet<String>() }
-
-    var visible by remember { mutableStateOf(true) }
-    var resumed by remember { mutableStateOf(true) }
-    val area = remember { floatArrayOf(0f, 0f) }
-    val screenHeightPx = context.resources.displayMetrics.heightPixels
-    // pausa quando o app sai da tela (STOP), não num simples PAUSE (diálogo, multi-janela, permissão)
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { resumed = false }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { resumed = true }
-
-    SideEffect {
-        player.mood = mood
-        player.reducedMotion = reducedMotion
-        animator.reducedMotion = reducedMotion
-        animator.flipThreshold = with(density) { 22.dp.toPx() }
-        if (fx != null) {
-            fx.mood = mood
-            if (aura != null) fx.aura = aura
-        }
-    }
-
-    // controller: clipes disponíveis e dono (a cena antiga não limpa o estado da nova na troca de skin)
-    DisposableEffect(controller, sheet) {
-        controller?.let {
-            it.clipNames = meta.clips.keys
-            it.loaded = true
-            it.owner = sheet
-        }
-        onDispose {
-            if (controller != null && controller.owner === sheet) {
-                controller.owner = null
-                controller.talk.cancel()
-                controller.loaded = false
-                controller.clipNames = emptySet()
-            }
-        }
-    }
-
-    fun requestLoad(clip: String) {
-        if (meta.clip(clip) == null || sheet.isLoaded(clip) || sheet.wasRequested(clip)) return
-        if (!requested.add(clip)) return
-        scope.launch {
-            try {
-                if (loadClip(sheet, clip)) loadedTick.intValue++
-            } finally {
-                requested.remove(clip) // falhou: sheet.wasRequested impede insistir; solto pelo LRU: pode voltar
-            }
-        }
-    }
-
-    // o idle (quadro de repouso) primeiro; depois o que a saudação/fala/toque vão usar
-    LaunchedEffect(sheet) {
-        requested.add(MascotClipNames.IDLE)
-        loadClip(sheet, MascotClipNames.IDLE)
-        requested.remove(MascotClipNames.IDLE)
-        loadedTick.intValue++
-        tick.intValue++
-        for (c in PREFETCH) {
-            if (meta.clip(c) != null) {
-                requested.add(c)
-                loadClip(sheet, c)
-                requested.remove(c)
-                loadedTick.intValue++
-            }
-        }
-    }
-
-    LaunchedEffect(exiting) { if (exiting) animator.startExit() }
-
-    // laço de quadros: pausado fora da tela / segundo plano. Com "remover animações" ele NÃO para: quando tudo assentou,
-    // o tempo da animação/aura não avança e o laço só vigia (a cada IDLE_POLL_MS) toque, controller, humor e aura.
-    LaunchedEffect(sheet, fx, visible, resumed, reducedMotion, exiting) {
-        if (!visible || !resumed) return@LaunchedEffect
-        var last = 0L
-        var auraAcc = 0f
-        while (true) {
-            val dt: Float
-            if (reducedMotion && !exiting && animator.isSettled) {
-                delay(IDLE_POLL_MS)
-                last = 0L
-                dt = 0f
-            } else {
-                val frameNanos = withFrameNanos { it }
-                if (!RitmoQuadros.palco.desenhar(frameNanos)) continue
-                dt = if (last == 0L) 0f else (frameNanos - last) / 1_000_000_000f
-                last = frameNanos
-            }
-            var dirty = false
-
-            val p = animator.update(dt)
-            if (pose.offsetY != p.offsetY || pose.scaleX != p.scaleX || pose.scaleY != p.scaleY ||
-                pose.flipX != p.flipX || pose.alpha != p.alpha || pose.glow != p.glow
-            ) {
-                pose.offsetY = p.offsetY; pose.scaleX = p.scaleX; pose.scaleY = p.scaleY
-                pose.flipX = p.flipX; pose.alpha = p.alpha; pose.glow = p.glow
-                dirty = true
-            }
-
-            if (controller != null) {
-                player.talking = !reducedMotion && controller.talk.isTalking
-                controller.talk.update(dt)
-                controller.drain(player)
-            }
-            val fr = player.update(dt)
-            val clip = meta.clip(fr.curName)
-            if (clip != null) {
-                if (!sheet.isLoaded(clip.name)) requestLoad(clip.name)
-                val frame = clip.frameAt(fr.curTime)
-                // enquanto a tira do clipe novo carrega, segue o último quadro que já estava na tela
-                if (sheet.isLoaded(clip.name) && (draw.clip != clip.name || draw.frame != frame)) {
-                    draw.clip = clip.name
-                    draw.frame = frame
-                    draw.liftArt = clip.liftAt(frame)
-                    sheet.use(clip.name)
-                    dirty = true
-                }
-            }
-
-            if (fx != null) {
-                val g = SpriteLayout.fit(area[0], area[1], meta.cel, meta.peY, meta.alturaPx, sheet.box)
-                val liftPx = draw.liftArt * g.scale + pose.offsetY * g.size
-                if (reducedMotion) {
-                    if (kotlin.math.abs(liftPx - fx.liftPx) >= 1f) fx.update(0f, liftPx)
-                } else {
-                    // a aura anda em passos fixos de 1/20 s (e a elevação acompanha o sprite a cada quadro)
-                    fx.setLift(liftPx)
-                    auraAcc += dt
-                    if (auraAcc >= AURA_STEP_SEC) {
-                        fx.update(auraAcc, liftPx)
-                        auraAcc = 0f
-                    }
-                }
-                if (fx.rev != draw.auraRev) {
-                    draw.auraRev = fx.rev
-                    dirty = true
-                }
-                // pouso: a elevação cruzou o limiar PARA BAIXO
-                val landing = meta.alturaPx * JUMP_LIFT_BODY
-                if (draw.lastLiftArt > landing && draw.liftArt <= landing) fx.pulse(0.6f)
-            }
-            draw.lastLiftArt = draw.liftArt
-            if (dirty) tick.intValue++
-        }
-    }
-
-    Box(
-        modifier = modifier
-            .onGloballyPositioned { c ->
-                val b = c.boundsInWindow()
-                area[0] = c.size.width.toFloat()
-                area[1] = c.size.height.toFloat()
-                visible = c.isAttached && b.bottom > 0f && b.top < screenHeightPx && b.width > 0f
-            }
-            .then(
-                if (interactive) {
-                    Modifier
-                        .pointerInput(animator, fx, player) {
-                            detectTapGestures(onTap = {
-                                animator.tap()
-                                fx?.pulse(1f)
-                                player.tap()
-                                onTapState.value?.invoke()
-                            })
-                        }
-                        .pointerInput(animator) {
-                            detectHorizontalDragGestures(
-                                onDragStart = { animator.dragBegin() },
-                                onDragEnd = { animator.dragEnd() },
-                                onDragCancel = { animator.dragEnd() },
-                                onHorizontalDrag = { change, dx ->
-                                    change.consume()
-                                    animator.dragMove(dx)
-                                },
-                            )
-                        }
-                } else Modifier,
-            ),
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            tick.intValue // lê o estado: cada quadro do laço invalida só este desenho
-            loadedTick.intValue
-            drawMascot(
-                sheet = sheet,
-                cache = cache,
-                clip = draw.clip,
-                frame = draw.frame,
-                pose = pose,
-                liftArtPx = draw.liftArt,
-                fx = fx,
-            )
-        }
-    }
-}
-
-private class DrawState(initial: String) {
-    var clip = initial
-    var frame = 0
-    var liftArt = 0f
-    var lastLiftArt = 0f
-
-    /** Versão da aura que já foi vista pelo laço (para saber se há desenho novo). */
-    var auraRev = -1
-}
-
 /** Elevação (frações da altura do corpo) abaixo da qual o pulo "pousou" e dá o pulso da aura. */
 private const val JUMP_LIFT_BODY = 0.10f
 
@@ -478,7 +189,7 @@ private const val AURA_STEP_SEC = 1f / 20f
 private const val IDLE_POLL_MS = 100L
 
 /**
- * Cena do puppet 2.5D: uma ilustração única deformada por malha ([drawPuppet]). Mantém tudo o que a cena de quadros faz:
+ * Cena do puppet 2.5D: uma ilustração única deformada por malha ([drawPuppet]):
  * toque (squash + pulso da aura + clipe feliz), arrastar para espelhar, controller (eventos, teste, fala), pausa fora da
  * tela / segundo plano, "remover animações" (pose parada, sem partículas). O [MascotClipPlayer] escolhe o estado.
  */

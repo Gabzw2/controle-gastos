@@ -10,7 +10,7 @@ data class MascotSkin(
     val arquivo: String,
     val descricao: String,
     val personalidade: String,
-    /** Pasta/prefixo do puppet ("mascotes/sprites/<especie>/<skin>"): <skin>.png, _rim, _olhos, .json e _rig.json ficam em <especie>/. */
+    /** Pasta/prefixo do puppet ("mascotes/sprites/<especie>/<skin>"): <skin>.webp, _rim, _olhos, .json e _rig.json ficam em <especie>/. */
     val sprites: String,
     /** Tema do cenário ("<especie>_<skin>"; ver [br.casal.gastos.cenario.temaDe]). */
     val tema: String = "",

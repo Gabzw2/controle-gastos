@@ -273,31 +273,47 @@ class TreinadorViewModel(private val container: AppContainer) : ViewModel() {
     fun salvarConta(c: ContaFixaEntity) = lancar { treinador.salvarConta(c) }
     fun apagarConta(id: String) = lancar { treinador.apagarConta(id) }
     /**
-     * Marca/desmarca a conta fixa como paga neste mês. [modo] diz se o pagamento vira um lançamento (vinculado à conta),
-     * se já estava lançado, ou se só marca (aí o painel conta o valor como pago no mês, sem inflar o "pode gastar").
+     * Marca/desmarca a conta fixa como paga. [modo] diz se o pagamento vira um lançamento (vinculado à conta), se já
+     * estava lançado, ou se só marca (aí o painel conta o valor como pago, sem inflar o "pode gastar"). [mesEscolhido]
+     * nulo = o do vencimento mais próximo ainda não pago.
      */
-    fun marcarContaPaga(id: String, paga: Boolean = true, modo: ModoContaPaga = ModoContaPaga.SO_MARCAR) = lancar {
-        val mes = YearMonth.now(zona)
+    fun marcarContaPaga(
+        id: String,
+        paga: Boolean = true,
+        modo: ModoContaPaga = ModoContaPaga.SO_MARCAR,
+        mesEscolhido: YearMonth? = null,
+        apagarGasto: Boolean = false,
+    ) = lancar {
+        val c = treinador.conta(id) ?: return@lancar
         if (!paga) {
-            treinador.marcarContaPaga(id, mes, false)
+            val pago = ContaPaga.mesDe(c.pagaMes)?.let { YearMonth.parse(it) } ?: return@lancar
+            treinador.marcarContaPaga(id, pago, false)
+            if (apagarGasto) ContaPaga.txIdDe(c.pagaMes)?.let { container.repository.delete(it) }
             return@lancar
         }
+        val mes = mesEscolhido ?: ContaPaga.mesParaPagar(LocalDate.now(zona), c.diaVencimento, c.pagaMes).mes
         when (modo) {
             ModoContaPaga.LANCAR_GASTO -> {
-                val c = treinador.conta(id) ?: return@lancar
-                val tx = TransactionEntity(
-                    amountCents = c.valorCents,
-                    type = TransactionType.EXPENSE,
-                    description = c.nome,
-                    category = c.categoria,
-                    person = prefs.personName,
-                    bankName = null,
-                    source = TxSource.MANUAL,
-                    status = TxStatus.CONFIRMED,
-                    occurredAtMillis = System.currentTimeMillis(),
-                )
-                container.repository.addManual(tx)
-                treinador.marcarContaPaga(id, mes, true, txId = tx.id)
+                val txId = ContaPaga.lancamentoId(c.id, mes)
+                // ativo: fica como está (pode ter sido editado); apagado ou inexistente: grava de novo
+                if (container.repository.getById(txId) == null) {
+                    container.repository.addManual(
+                        TransactionEntity(
+                            id = txId,
+                            dedupKey = ContaPaga.lancamentoChave(c.id, mes),
+                            amountCents = c.valorCents,
+                            type = TransactionType.EXPENSE,
+                            description = c.nome,
+                            category = c.categoria,
+                            person = prefs.personName,
+                            bankName = null,
+                            source = TxSource.MANUAL,
+                            status = TxStatus.CONFIRMED,
+                            occurredAtMillis = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+                treinador.marcarContaPaga(id, mes, true, txId = txId)
             }
             ModoContaPaga.JA_LANCADO -> treinador.marcarContaPaga(id, mes, true, jaLancado = true)
             ModoContaPaga.SO_MARCAR -> treinador.marcarContaPaga(id, mes, true)

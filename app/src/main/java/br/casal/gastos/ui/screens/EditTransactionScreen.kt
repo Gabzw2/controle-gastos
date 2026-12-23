@@ -198,6 +198,11 @@ class EditViewModel(
         viewModelScope.launch {
             try {
                 val txId = gravar(cents, millis)
+                if (txId == null) {
+                    saving = false
+                    error = "Este lançamento foi apagado enquanto você editava. Nada foi salvo."
+                    return@launch
+                }
                 if (repete && dia != null) {
                     val gasto = GastoRecorrente(txId, description, cents, category, YearMonth.from(date))
                     treinador.marcarRecorrente(contaId, gastoAntes, gasto, dia, YearMonth.now(zone))
@@ -219,9 +224,10 @@ class EditViewModel(
         }
     }
 
-    /** Grava o lançamento e devolve o id. */
-    private suspend fun gravar(cents: Long, millis: Long): String {
+    /** Grava o lançamento e devolve o id; null se ele foi apagado nesse meio tempo. */
+    private suspend fun gravar(cents: Long, millis: Long): String? {
         val o = original
+        if (o == null && id != null) return null
         if (o == null) {
             val novo = TransactionEntity(
                 amountCents = cents,
@@ -240,7 +246,7 @@ class EditViewModel(
             original = novo
             return novo.id
         }
-        repository.update(
+        val gravou = repository.update(
             o.copy(
                 amountCents = cents,
                 type = type,
@@ -251,6 +257,7 @@ class EditViewModel(
                 note = note.trim().ifBlank { null },
             ),
         )
+        if (!gravou) return null
         if (o.status == TxStatus.PENDING_REVIEW) repository.confirm(o.id)
         nomes.lembrar(o.nomeOriginal, type, description, category)
         return o.id

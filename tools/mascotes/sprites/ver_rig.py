@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Confere o rig: desenha regioes, pivos, ossos e o mapa de pesos por cima da imagem.
 
-uso: python3 tools/mascotes/sprites/ver_rig.py [--rig negro_rig.json] [--png negro.png] [--saida /tmp/partes]
+uso: python3 tools/mascotes/sprites/ver_rig.py [--rig negro_rig.json] [--png negro.webp] [--saida /tmp/partes]
 Gera: rig_regioes.png (poligonos + pivos + pes do IK), rig_patas.png (recorte ampliado das patas), rig_pesos.png (osso dominante colorido), rig_folha.png (peso de cada osso).
 """
 import argparse
@@ -34,7 +34,7 @@ def fundo(png, S):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rig", default=os.path.join(DIR, "negro_rig.json"))
-    ap.add_argument("--png", default=os.path.join(DIR, "negro.png"))
+    ap.add_argument("--png", default=os.path.join(DIR, "negro.webp"))
     ap.add_argument("--saida", default="/tmp/partes")
     ap.add_argument("--patas", default="80,200,310,310", help="recorte x0,y0,x1,y1 (px de arte) de rig_patas.png")
     a = ap.parse_args()

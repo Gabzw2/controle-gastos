@@ -1,11 +1,13 @@
 package br.casal.gastos.data
 
 import android.util.Log
+import br.casal.gastos.core.NotificationDedup
 import br.casal.gastos.sync.Mescla
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.math.abs
 
 class TransactionRepository(private val dao: TransactionDao) {
 
@@ -36,16 +38,26 @@ class TransactionRepository(private val dao: TransactionDao) {
         notificar()
     }
 
-    /** false se o dedupKey (ou id) já existe (inclusive de um lançamento apagado). Pendentes não sobem para a nuvem. */
+    /**
+     * false se este aviso já está no banco (dedupKey ou id, inclusive de lançamento apagado; ou gravado pela v26
+     * com a chave antiga). Pendentes não sobem para a nuvem.
+     */
     suspend fun addFromNotification(entity: TransactionEntity): Boolean {
         val novo = entity.copy(
             updatedAtMillis = System.currentTimeMillis(),
             deleted = false,
             syncPending = entity.status == TxStatus.CONFIRMED,
         )
-        val inserido = escrita.withLock { dao.insertIgnore(novo) != -1L }
+        val inserido = escrita.withLock { !gravadoPelaV26(novo) && dao.insertIgnore(novo) != -1L }
         if (inserido && novo.syncPending) notificar()
         return inserido
+    }
+
+    /** Aviso que continua na bandeja depois da atualização não pode entrar de novo. */
+    private suspend fun gravadoPelaV26(novo: TransactionEntity): Boolean {
+        val (antiga, postTime) = novo.dedupKey?.let { NotificationDedup.chaveAntiga(it) } ?: return false
+        val linha = dao.getByDedupKey(antiga) ?: return false
+        return abs(linha.occurredAtMillis - postTime) <= NotificationDedup.MESMO_AVISO_MILLIS
     }
 
     suspend fun confirm(id: String) {
@@ -61,12 +73,19 @@ class TransactionRepository(private val dao: TransactionDao) {
         if (alterou) notificar()
     }
 
-    suspend fun update(entity: TransactionEntity) {
-        escrita.withLock {
+    /** false = foi apagado enquanto a pessoa editava (aqui ou no outro celular); nada é gravado. */
+    suspend fun update(entity: TransactionEntity): Boolean {
+        val gravou = escrita.withLock {
             val anterior = dao.getById(entity.id)
-            dao.upsert(carimbar(entity.copy(deleted = false), anterior))
+            if (anterior?.deleted == true) {
+                false
+            } else {
+                dao.upsert(carimbar(entity.copy(deleted = false), anterior))
+                true
+            }
         }
-        notificar()
+        if (gravou) notificar()
+        return gravou
     }
 
     /**
@@ -151,6 +170,9 @@ class TransactionRepository(private val dao: TransactionDao) {
         escrita.withLock { dao.markAllConfirmedPending() }
         notificar()
     }
+
+    /** Nada mais fica pendente de envio. */
+    suspend fun marcarTudoEnviado() = escrita.withLock { dao.marcarTudoEnviado() }
 
     /**
      * Aplica um documento remoto: vence a edição mais nova (updatedAtMillis), não a ordem de chegada.
