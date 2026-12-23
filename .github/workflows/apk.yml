@@ -44,7 +44,9 @@ jobs:
         run: ./gradlew :core:test -PsemAndroid --stacktrace
       # antes de publicar, e sem continue-on-error: teste quebrado não chega aos celulares
       - name: Testes unitários do app
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: |
+          ./gradlew :app:testDebugUnitTest --stacktrace
+          grep -hoE '<testsuite name="[^"]+" tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+"' app/build/test-results/testDebugUnitTest/*.xml
       # o esquema do Room fica no repositório: mudou uma tabela, precisa de migração e do JSON novo (impresso aqui)
       - name: Conferir o esquema do banco
         run: |
