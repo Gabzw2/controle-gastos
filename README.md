@@ -10,7 +10,7 @@ App Android para o casal acompanhar, em conjunto, os gastos e ganhos do mês. Ca
 - **Resumo do mês.** A aba "Resumo" mostra o total do mês por categoria e por pessoa. A aba "Extrato" lista tudo em ordem cronológica.
 - **Planejar.** A aba "Planejar" reúne contas fixas, dívidas, metas, limites por categoria, lista de desejos e conquistas.
 - **Falta ligar.** Enquanto houver algo desligado (leitura das notificações, lembretes, conexão dos dois celulares, nome), o Resumo mostra um cartão com o atalho de cada um.
-- **Sincronização do casal.** Os dois celulares entram na mesma "casa" por meio de um código de 6 caracteres: um celular cria a casa e o outro digita o código. Os lançamentos confirmados aparecem nos dois aparelhos pelo Firebase.
+- **Sincronização do casal.** Os dois celulares entram na mesma "casa" por meio de um código de 10 caracteres, que vale 24 horas e só serve uma vez: um celular cria a casa e o outro digita o código. Os lançamentos confirmados aparecem nos dois aparelhos pelo Firebase.
 
 Abas: Resumo, Extrato, Planejar, A revisar e Ajustes. Em Ajustes ficam o nome da pessoa usada nos lançamentos, a chave para ligar ou desligar a captura de notificações e o código da casa.
 
