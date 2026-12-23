@@ -197,7 +197,8 @@ fun SummaryScreen(
     val mesCorrente = month == YearMonth.now(zona)
     val painelDoMes = if (mesCorrente) painel else null
     val semente = rememberSaveable { kotlin.random.Random.nextInt(1000) }
-    val primeiraVezHoje = remember(painel?.hoje) { painel != null && treinador != null && treinador.primeiraVezHoje(painel.hoje) }
+    // salvável: a consulta marca o dia como visto, então girar a tela não pode perguntar de novo (a fala sumiria)
+    val primeiraVezHoje = rememberSaveable(painel?.hoje?.toEpochDay()) { painel != null && treinador != null && treinador.primeiraVezHoje(painel.hoje) }
     val falasTreinador = remember(paraFalas, checkins, poupado, mesCorrente, primeiraVezHoje) {
         if (paraFalas == null || !mesCorrente) emptyList()
         else {

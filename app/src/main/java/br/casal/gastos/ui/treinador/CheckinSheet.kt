@@ -29,7 +29,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,8 +53,8 @@ fun CheckinSheet(vm: TreinadorViewModel, pendentesRevisao: Int, onFechar: () -> 
     val painel by vm.painel.collectAsStateWithLifecycle()
     val mes by vm.mesBruto.collectAsStateWithLifecycle()
     val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var semGasto by remember { mutableStateOf(false) }
-    var pedirPermissao by remember { mutableStateOf(false) }
+    var semGasto by rememberSaveable { mutableStateOf(false) }
+    var pedirPermissao by rememberSaveable { mutableStateOf(false) }
     val prefs = rememberContainer().prefs
     val context = LocalContext.current
     val lancador = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onFechar() }

@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -37,6 +38,9 @@ private class AuraPlane(val follow: Float) {
     /** Deslocamento (px de tela, 0 até pp-1) que alinha a grade do bitmap à origem das células da camada. */
     var shiftX = 0
     var shiftY = 0
+
+    /** Pé (px de tela, inteiro) quando foi desenhada: a diferença para o de agora é quanto o mascote andou. */
+    var originX = 0
 
     /** Origem Y (px de tela) da camada quando foi desenhada: a diferença para a de agora é o deslocamento da elevação. */
     var originY = 0
@@ -75,7 +79,11 @@ class AuraRaster {
         }
         val ds = downscale(bodyPx)
         val groundLift = (fx.liftPx / (2f * ds)).roundToInt()
-        val allDirty = fx !== lastFx || fx.rev != lastRev || feet.x != lastFeetX || feet.y != lastFeetY ||
+        // andando ou rolando a tela, o pé muda a cada quadro: até o próximo passo da aura a imagem só se desloca (ver
+        // [blit]). Parada (movimento reduzido) não há próximo passo, então qualquer mudança redesenha.
+        val tolerancia = if (fx.reducedMotion) 0f else MAX_DESLOCAMENTO_PX
+        val andou = !(abs(feet.x - lastFeetX) <= tolerancia && abs(feet.y - lastFeetY) <= tolerancia)
+        val allDirty = fx !== lastFx || fx.rev != lastRev || andou ||
             bodyPx != lastBody || ds != lastDs || w != lastW || h != lastH
         // o chão encolhe com a elevação: refaz quando ela muda de um quadradinho; trás/frente só se deslocam
         val groundDirty = allDirty || groundLift != lastGroundLift
@@ -86,7 +94,8 @@ class AuraRaster {
             render(front, fx, feet, bodyPx, ds, w, h) { f, ft, b, hr -> drawAuraFrontH(f, ft, b, hr) }
         }
         renders++
-        lastFx = fx; lastRev = fx.rev; lastFeetX = feet.x; lastFeetY = feet.y; lastBody = bodyPx
+        if (allDirty) { lastFeetX = feet.x; lastFeetY = feet.y }
+        lastFx = fx; lastRev = fx.rev; lastBody = bodyPx
         lastDs = ds; lastW = w; lastH = h; lastGroundLift = groundLift
         return true
     }
@@ -99,8 +108,9 @@ class AuraRaster {
         val oy = auraOriginY(fx, feet.y, pl.follow)
         val shX = ((-ox % pp) + pp) % pp
         val shY = ((-oy % pp) + pp) % pp
-        val cols = ceil((w + shX) / pp).toInt().coerceAtLeast(1)
-        val rows = ceil((h + shY) / pp).toInt().coerceAtLeast(1)
+        // tamanho pelo maior alinhamento possível: não oscila 1 coluna (e realoca) conforme o pé anda
+        val cols = ceil((w + pp - 1) / pp).toInt().coerceAtLeast(1)
+        val rows = ceil((h + pp - 1) / pp).toInt().coerceAtLeast(1)
         if (pl.bmp == null || pl.cols != cols || pl.rows != rows) {
             val bm = ImageBitmap(cols, rows)
             pl.bmp = bm
@@ -110,6 +120,7 @@ class AuraRaster {
         }
         pl.shiftX = shX
         pl.shiftY = shY
+        pl.originX = ox
         pl.originY = oy
         val cv = pl.canvas ?: return
         val inv = 1f / pp
@@ -138,18 +149,22 @@ class AuraRaster {
         if (fx !== lastFx || fx.aura.isNone) return
         val pp = lastDs
         // elevação mudou desde o desenho: desloca em px inteiros de tela (o chão tem follow 0: não se mexe)
+        val dx = feet.x.roundToInt() - pl.originX
         val dy = auraOriginY(fx, feet.y, pl.follow) - pl.originY
         to.drawImage(
             bm,
             srcOffset = IntOffset.Zero,
             srcSize = IntSize(pl.cols, pl.rows),
-            dstOffset = IntOffset(-pl.shiftX, -pl.shiftY + dy),
+            dstOffset = IntOffset(-pl.shiftX + dx, -pl.shiftY + dy),
             dstSize = IntSize(pl.cols * pp, pl.rows * pp),
             filterQuality = if (pp > 1) FilterQuality.Low else FilterQuality.None,
         )
     }
 
     companion object {
+        /** Deslocamento máximo do pé (px) entre dois passos da aura sem redesenhar; acima disso é salto, não passo. */
+        private const val MAX_DESLOCAMENTO_PX = 24f
+
         /** Fator de redução do bitmap (1 = resolução cheia, 2 = metade) conforme a altura do corpo na tela. */
         fun downscale(bodyPx: Float): Int = if (bodyPx >= 390f) 2 else 1
     }

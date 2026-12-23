@@ -25,7 +25,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,8 +54,10 @@ fun vencimentoEm(mes: YearMonth, dia: Int): LocalDate = mes.atDay(dia.coerceIn(1
 fun ContasFixasScreen(vm: TreinadorViewModel, onBack: () -> Unit) {
     val contas by vm.contas.collectAsStateWithLifecycle()
     var nova by rememberSaveable { mutableStateOf(false) }
-    var editando by remember { mutableStateOf<ContaFixaEntity?>(null) }
-    var pagando by remember { mutableStateOf<ContaFixaEntity?>(null) }
+    var editandoId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editando = contas.firstOrNull { it.id == editandoId }
+    var pagandoId by rememberSaveable { mutableStateOf<String?>(null) }
+    val pagando = contas.firstOrNull { it.id == pagandoId }
     val mes = YearMonth.now()
     fun paga(c: ContaFixaEntity) = ContaPaga.pagaEm(c.pagaMes, mes)
 
@@ -96,19 +97,19 @@ fun ContasFixasScreen(vm: TreinadorViewModel, onBack: () -> Unit) {
         items(ordenadas.size, key = { ordenadas[it].id }) { i ->
             val c = ordenadas[i]
             LinhaConta(c, paga = paga(c), vencimento = vencimentoEm(mes, c.diaVencimento),
-                onPaga = { marcar -> if (marcar) pagando = c else vm.marcarContaPaga(c.id, false) }, onEditar = { editando = c })
+                onPaga = { marcar -> if (marcar) pagandoId = c.id else vm.marcarContaPaga(c.id, false) }, onEditar = { editandoId = c.id })
         }
     }
 
     pagando?.let { c ->
-        DialogoContaPaga(c.nome, c.valorCents, onEscolher = { modo -> vm.marcarContaPaga(c.id, true, modo) }, onFechar = { pagando = null })
+        DialogoContaPaga(c.nome, c.valorCents, onEscolher = { modo -> vm.marcarContaPaga(c.id, true, modo) }, onFechar = { pagandoId = null })
     }
     if (nova || editando != null) {
         FormConta(
             inicial = editando,
-            onSalvar = { vm.salvarConta(it); nova = false; editando = null },
-            onApagar = editando?.let { e -> { vm.apagarConta(e.id); editando = null } },
-            onFechar = { nova = false; editando = null },
+            onSalvar = { vm.salvarConta(it); nova = false; editandoId = null },
+            onApagar = editando?.let { e -> { vm.apagarConta(e.id); editandoId = null } },
+            onFechar = { nova = false; editandoId = null },
         )
     }
 }

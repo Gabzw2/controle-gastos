@@ -80,12 +80,17 @@ fun DividasScreen(vm: TreinadorViewModel, onBack: () -> Unit, onAbrirPlano: () -
     val painel by vm.painel.collectAsStateWithLifecycle()
     val movimentos by vm.movimentos.collectAsStateWithLifecycle()
     val config by vm.config.collectAsStateWithLifecycle()
-    var editando by remember { mutableStateOf<DividaEntity?>(null) }
+    // diálogos guardam só o id: continuam abertos ao girar a tela e mostram sempre a versão atual do banco
+    var editandoId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editando = dividas.firstOrNull { it.id == editandoId }
     var nova by rememberSaveable { mutableStateOf(false) }
-    var pagando by remember { mutableStateOf<DividaEntity?>(null) }
-    var atualizando by remember { mutableStateOf<DividaEntity?>(null) }
-    var apagando by remember { mutableStateOf<DividaEntity?>(null) }
-    var quitou by remember { mutableStateOf<String?>(null) }
+    var pagandoId by rememberSaveable { mutableStateOf<String?>(null) }
+    val pagando = dividas.firstOrNull { it.id == pagandoId }
+    var atualizandoId by rememberSaveable { mutableStateOf<String?>(null) }
+    val atualizando = dividas.firstOrNull { it.id == atualizandoId }
+    var apagandoId by rememberSaveable { mutableStateOf<String?>(null) }
+    val apagando = dividas.firstOrNull { it.id == apagandoId }
+    var quitou by rememberSaveable { mutableStateOf<String?>(null) }
 
     val ativas = dividas.filter { it.quitadaEmMillis == null }.sortedByDescending { d -> painel?.dividas?.firstOrNull { it.id == d.id }?.alvoDoPlano == true }
     val quitadas = dividas.filter { it.quitadaEmMillis != null }
@@ -144,7 +149,7 @@ fun DividasScreen(vm: TreinadorViewModel, onBack: () -> Unit, onAbrirPlano: () -
                 d, r, saldoAtualDe(d, r, movimentos), destaque = d.id == focoId,
                 movimentos = movimentos.filter { it.alvoId == d.id && it.alvoTipo == AlvoTipo.DIVIDA },
                 onDesfazer = { vm.desfazerMovimento(it.id) },
-                onPagar = { pagando = d }, onAtualizar = { atualizando = d }, onEditar = { editando = d }, onApagar = { apagando = d },
+                onPagar = { pagandoId = d.id }, onAtualizar = { atualizandoId = d.id }, onEditar = { editandoId = d.id }, onApagar = { apagandoId = d.id },
             )
         }
         if (quitadas.isNotEmpty()) {
@@ -164,7 +169,7 @@ fun DividasScreen(vm: TreinadorViewModel, onBack: () -> Unit, onAbrirPlano: () -
                         onDesfazer = { vm.desfazerMovimento(it.id) },
                     )
                     OutlinedButton(
-                        onClick = { atualizando = d }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        onClick = { atualizandoId = d.id }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         shape = MaterialTheme.shapes.medium,
                     ) { Text("Reabrir / Atualizar saldo", maxLines = 1) }
                 }
@@ -175,22 +180,22 @@ fun DividasScreen(vm: TreinadorViewModel, onBack: () -> Unit, onAbrirPlano: () -
     if (nova || editando != null) {
         FormDivida(
             inicial = editando,
-            onSalvar = { vm.salvarDivida(it); nova = false; editando = null },
-            onFechar = { nova = false; editando = null },
+            onSalvar = { vm.salvarDivida(it); nova = false; editandoId = null },
+            onFechar = { nova = false; editandoId = null },
         )
     }
     pagando?.let { d ->
-        DialogoPagamento(d, onFechar = { pagando = null }) { valor, dia, lancar ->
+        DialogoPagamento(d, onFechar = { pagandoId = null }) { valor, dia, lancar ->
             vm.registrarPagamento(d, valor, dia, lancar) { nome -> quitou = nome }
-            pagando = null
+            pagandoId = null
         }
     }
     atualizando?.let { d ->
         var texto by rememberSaveable(d.id) { mutableStateOf("") }
         DialogoForm(
             if (d.quitadaEmMillis != null) "Reabrir / Atualizar saldo" else "Atualizar saldo", podeSalvar = parseAmountCents(texto) != null,
-            onSalvar = { vm.atualizarSaldoDivida(d.id, parseAmountCents(texto) ?: 0L); atualizando = null },
-            onFechar = { atualizando = null },
+            onSalvar = { vm.atualizarSaldoDivida(d.id, parseAmountCents(texto) ?: 0L); atualizandoId = null },
+            onFechar = { atualizandoId = null },
         ) {
             Text(
                 "Confira no app do banco quanto falta hoje (com os juros do mês) e digite aqui. Eu recalculo o plano.",
@@ -201,11 +206,11 @@ fun DividasScreen(vm: TreinadorViewModel, onBack: () -> Unit, onAbrirPlano: () -
     }
     apagando?.let { d ->
         AlertDialog(
-            onDismissRequest = { apagando = null },
+            onDismissRequest = { apagandoId = null },
             title = { Text("Apagar ${d.nome}?") },
             text = { Text("Os pagamentos registrados nela também saem do plano.") },
-            confirmButton = { TextButton(onClick = { vm.apagarDivida(d.id); apagando = null }) { Text("Apagar") } },
-            dismissButton = { TextButton(onClick = { apagando = null }) { Text("Cancelar") } },
+            confirmButton = { TextButton(onClick = { vm.apagarDivida(d.id); apagandoId = null }) { Text("Apagar") } },
+            dismissButton = { TextButton(onClick = { apagandoId = null }) { Text("Cancelar") } },
         )
     }
     quitou?.let { nome ->

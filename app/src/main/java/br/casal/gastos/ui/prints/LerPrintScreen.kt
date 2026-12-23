@@ -111,7 +111,7 @@ fun LerPrintScreen(onBack: () -> Unit, onConcluido: (salvos: Int, jaExistiam: In
 
     BackHandler(enabled = etapa is EtapaLeitura.Lendo) { vm.cancelar() }
 
-    var ampliada by remember { mutableStateOf<Int?>(null) }
+    var ampliada by rememberSaveable { mutableStateOf<Int?>(null) }
     var dataDe by remember { mutableStateOf<ItemRevisao?>(null) }
 
     Scaffold(

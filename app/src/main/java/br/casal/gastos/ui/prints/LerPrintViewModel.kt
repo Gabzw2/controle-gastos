@@ -204,12 +204,14 @@ class LerPrintViewModel(
                 porImagem += r?.candidatos.orEmpty()
                 r?.puladas.orEmpty().forEach { puladasLidas += ItemPulado(proximoId++, i, it) }
             }
-            val unidos = DedupPrints.unirLoteIndexado(porImagem)
+            val unidos = withContext(Dispatchers.Default) { DedupPrints.unirLoteIndexado(porImagem) }
             val existentes = existentesPara(unidos.map { it.second } + puladasLidas.map { it.candidato }, hoje)
             existentesLidos = existentes
             val porId = existentes.associateBy { it.id }
-            val novos = unidos.map { (img, c) ->
-                val v = DedupPrints.comparar(c, existentes, hoje)
+            // compara cada item com até 400 dias de lançamentos: fora da thread da tela
+            val vereditos = withContext(Dispatchers.Default) { unidos.map { DedupPrints.comparar(it.second, existentes, hoje) } }
+            val novos = unidos.mapIndexed { k, (img, c) ->
+                val v = vereditos[k]
                 ItemRevisao(proximoId++, img, c, lidas[img].tipo, v, v.existenteId?.let { porId[it] }, prefs.personName, hoje)
             }
             imagens.clear()

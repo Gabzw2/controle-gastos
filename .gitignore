@@ -7,3 +7,4 @@ local.properties
 captures/
 __pycache__/
 *.pyc
+node_modules/

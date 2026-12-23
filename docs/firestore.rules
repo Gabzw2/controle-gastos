@@ -34,24 +34,31 @@ service cloud.firestore {
         && request.resource.data.expiresAt <= request.time + duration.value(25, 'h')
         && isMemberOf(request.resource.data.householdId);
 
-      // uso único: só false -> true, antes de expirar, gravando quem usou
+      // uso único: só false -> true, antes de expirar, gravando quem usou, e só quando a mesma transação põe essa
+      // pessoa na casa (senão alguém com o código poderia queimar o convite sem entrar)
       allow update: if signedIn()
         && resource.data.used == false
         && resource.data.expiresAt > request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedBy'])
         && request.resource.data.used == true
-        && request.resource.data.usedBy == request.auth.uid;
+        && request.resource.data.usedBy == request.auth.uid
+        && request.auth.uid in getAfter(/databases/$(database)/documents/households/$(resource.data.householdId)).data.members;
 
       // quem é da casa pode revogar o convite
       allow delete: if signedIn() && isMemberOf(resource.data.householdId);
     }
 
-    // convite válido para entrar na casa `code` (lido antes da escrita; o lote marca used=true junto)
+    // convite válido para entrar na casa `code`: livre antes da escrita e gasto por esta pessoa na mesma transação
+    // (sem o getAfter daria para entrar sem gastar o convite, e o código continuaria valendo para outra pessoa)
     function conviteValido(code, inviteId) {
-      let inv = get(/databases/$(database)/documents/invites/$(inviteId)).data;
-      return inv.householdId == code
-        && inv.used == false
-        && inv.expiresAt > request.time;
+      let caminho = /databases/$(database)/documents/invites/$(inviteId);
+      let antes = get(caminho).data;
+      let depois = getAfter(caminho).data;
+      return antes.householdId == code
+        && antes.used == false
+        && antes.expiresAt > request.time
+        && depois.used == true
+        && depois.usedBy == request.auth.uid;
     }
 
     match /households/{code} {
@@ -62,6 +69,7 @@ service cloud.firestore {
       allow create: if signedIn()
         && code.size() >= 16
         && request.resource.data.keys().hasOnly(['members', 'createdAt'])
+        && request.resource.data.createdAt == request.time
         && request.resource.data.members == [request.auth.uid];
 
       allow update: if signedIn() && (
@@ -127,12 +135,70 @@ service cloud.firestore {
       }
 
       // treinador: dívidas, metas, movimentos, limites, contas fixas, desejos e config da casa ({tipo}_{id})
+      // Campos e limites espelham TreinadorSync.toMap: campo novo lá precisa entrar aqui (e em docs/regras-teste).
       match /treinador/{docId} {
+        function texto(v, max) { return v is string && v.size() <= max; }
+        function textoOuNulo(v, max) { return v == null || texto(v, max); }
+        function dinheiro(v) { return v is int && v >= -1000000000000000 && v <= 1000000000000000; }
+        function instante(v) { return v is int && v >= 0; }
+        function instanteOuNulo(v) { return v == null || instante(v); }
+        function dia(v) { return v is int && v >= 0 && v <= 31; }
+        function campos(d, extras) {
+          return d.keys().hasOnly(['tipo', 'id', 'updatedAtMillis', 'deleted', 'updatedAt'].concat(extras));
+        }
+
+        function dividaValida(d) {
+          return campos(d, ['nome', 'saldoInicialCents', 'saldoBaseCents', 'saldoBaseEmMillis', 'jurosCentesimosPctMes',
+              'parcelaMinCents', 'diaVencimento', 'criadaEmMillis', 'quitadaEmMillis'])
+            && texto(d.nome, 200) && dinheiro(d.saldoInicialCents) && dinheiro(d.saldoBaseCents)
+            && instante(d.saldoBaseEmMillis) && d.jurosCentesimosPctMes is int && dinheiro(d.parcelaMinCents)
+            && dia(d.diaVencimento) && instante(d.criadaEmMillis) && instanteOuNulo(d.get('quitadaEmMillis', null));
+        }
+        function metaValida(d) {
+          return campos(d, ['nome', 'tipoMeta', 'alvoCents', 'aporteMensalCents', 'prazoEpochDay', 'criadaEmMillis',
+              'concluidaEmMillis'])
+            && texto(d.nome, 200) && d.tipoMeta in ['RESERVA', 'META'] && dinheiro(d.alvoCents)
+            && dinheiro(d.aporteMensalCents) && (d.get('prazoEpochDay', null) == null || d.prazoEpochDay is int)
+            && instante(d.criadaEmMillis) && instanteOuNulo(d.get('concluidaEmMillis', null));
+        }
+        function movimentoValido(d) {
+          return campos(d, ['alvoTipo', 'alvoId', 'valorCents', 'quandoMillis', 'pessoa', 'txId'])
+            && d.alvoTipo in ['DIVIDA', 'META'] && texto(d.alvoId, 200) && dinheiro(d.valorCents)
+            && instante(d.quandoMillis) && texto(d.pessoa, 200) && textoOuNulo(d.get('txId', null), 200);
+        }
+        function limiteValido(d) {
+          return campos(d, ['categoria', 'limiteCents']) && texto(d.categoria, 200) && dinheiro(d.limiteCents);
+        }
+        function contaValida(d) {
+          return campos(d, ['nome', 'valorCents', 'diaVencimento', 'categoria', 'ativa', 'pagaMes'])
+            && texto(d.nome, 200) && dinheiro(d.valorCents) && dia(d.diaVencimento) && texto(d.categoria, 200)
+            && d.ativa is bool && textoOuNulo(d.get('pagaMes', null), 20);
+        }
+        function desejoValido(d) {
+          return campos(d, ['nome', 'valorCents', 'criadoEmMillis', 'lembrarEmMillis', 'estado', 'decididoEmMillis', 'pessoa'])
+            && texto(d.nome, 200) && dinheiro(d.valorCents) && instante(d.criadoEmMillis) && instante(d.lembrarEmMillis)
+            && d.estado in ['ESPERANDO', 'COMPROU', 'DESISTIU'] && instanteOuNulo(d.get('decididoEmMillis', null))
+            && texto(d.pessoa, 200);
+        }
+        function configValida(d) {
+          return campos(d, ['valor']) && texto(d.valor, 200);
+        }
+        function treinadorValido(d) {
+          return texto(d.id, 200)
+            && docId == (d.tipo + '_' + d.id).replace('/', '_')
+            && instante(d.updatedAtMillis) && d.deleted is bool && d.updatedAt == request.time
+            && ((d.tipo == 'divida' && dividaValida(d))
+              || (d.tipo == 'meta' && metaValida(d))
+              || (d.tipo == 'movimento' && movimentoValido(d))
+              || (d.tipo == 'limite' && limiteValido(d))
+              || (d.tipo == 'conta' && contaValida(d))
+              || (d.tipo == 'desejo' && desejoValido(d))
+              || (d.tipo == 'config' && configValida(d)));
+        }
+
         allow read: if isMemberOf(code);
         allow create, update: if isMemberOf(code)
-          && request.resource.data.tipo in ['divida','meta','movimento','limite','conta','desejo','config']
-          && request.resource.data.updatedAtMillis is int && request.resource.data.deleted is bool
-          && request.resource.data.updatedAt == request.time && request.resource.data.keys().size() <= 24
+          && treinadorValido(request.resource.data)
           && (resource == null || request.resource.data.updatedAtMillis >= resource.data.get('updatedAtMillis', 0));
         allow delete: if false;
       }

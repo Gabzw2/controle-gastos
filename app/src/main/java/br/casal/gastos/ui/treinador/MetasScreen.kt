@@ -26,7 +26,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,10 +52,14 @@ fun MetasScreen(vm: TreinadorViewModel, onBack: () -> Unit) {
     val movimentos by vm.movimentos.collectAsStateWithLifecycle()
     fun movsDe(id: String) = movimentos.filter { it.alvoId == id && it.alvoTipo == AlvoTipo.META }
     fun guardadoDe(id: String) = painel?.metas?.firstOrNull { it.id == id }?.guardadoCents ?: maxOf(0L, movsDe(id).sumOf { it.valorCents })
-    var nova by remember { mutableStateOf<TipoMeta?>(null) }
-    var editando by remember { mutableStateOf<MetaEntity?>(null) }
-    var movendo by remember { mutableStateOf<Pair<MetaEntity, Boolean>?>(null) } // (meta, retirada)
-    var apagando by remember { mutableStateOf<MetaEntity?>(null) }
+    var nova by rememberSaveable { mutableStateOf<TipoMeta?>(null) }
+    var editandoId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editando = metas.firstOrNull { it.id == editandoId }
+    var movendoId by rememberSaveable { mutableStateOf<String?>(null) }
+    var retirada by rememberSaveable { mutableStateOf(false) }
+    val movendo = metas.firstOrNull { it.id == movendoId }
+    var apagandoId by rememberSaveable { mutableStateOf<String?>(null) }
+    val apagando = metas.firstOrNull { it.id == apagandoId }
 
     val sugerida = MetasCalc.reservaSugerida(medias.gastoMensalCents)
     val temReserva = metas.any { it.tipo == TipoMeta.RESERVA }
@@ -101,8 +104,8 @@ fun MetasScreen(vm: TreinadorViewModel, onBack: () -> Unit) {
             val prog = painel?.metas?.firstOrNull { it.id == m.id }
             CartaoMeta(
                 m, prog, movsDe(m.id), onDesfazer = { vm.desfazerMovimento(it.id) },
-                onGuardar = { movendo = m to false }, onRetirar = { movendo = m to true },
-                onEditar = { editando = m }, onApagar = { apagando = m },
+                onGuardar = { retirada = false; movendoId = m.id }, onRetirar = { retirada = true; movendoId = m.id },
+                onEditar = { editandoId = m.id }, onApagar = { apagandoId = m.id },
             )
         }
     }
@@ -111,19 +114,19 @@ fun MetasScreen(vm: TreinadorViewModel, onBack: () -> Unit) {
         FormMeta(
             tipo = editando?.tipo ?: nova ?: TipoMeta.META, inicial = editando,
             alvoSugerido = sugerida,
-            onSalvar = { vm.salvarMeta(it); nova = null; editando = null },
-            onFechar = { nova = null; editando = null },
+            onSalvar = { vm.salvarMeta(it); nova = null; editandoId = null },
+            onFechar = { nova = null; editandoId = null },
         )
     }
-    movendo?.let { (m, retirada) ->
+    movendo?.let { m ->
         var texto by rememberSaveable(m.id, retirada) { mutableStateOf(if (!retirada && m.aporteMensalCents > 0) centsToInput(m.aporteMensalCents) else "") }
         val v = parseAmountCents(texto)
         val guardado = guardadoDe(m.id)
         val dentro = !retirada || (v != null && MetasCalc.retiradaPermitida(guardado, v) == v)
         DialogoForm(
             if (retirada) "Retirar de ${m.nome}" else "Guardar em ${m.nome}", podeSalvar = v != null && v > 0 && dentro,
-            onSalvar = { vm.depositar(m, if (retirada) -(v ?: 0L) else (v ?: 0L)); movendo = null },
-            onFechar = { movendo = null }, textoSalvar = if (retirada) "Retirar" else "Guardar",
+            onSalvar = { vm.depositar(m, if (retirada) -(v ?: 0L) else (v ?: 0L)); movendoId = null },
+            onFechar = { movendoId = null }, textoSalvar = if (retirada) "Retirar" else "Guardar",
         ) {
             if (retirada) Text("Tudo bem usar a reserva: é para isso que ela existe.", style = MaterialTheme.typography.bodyMedium)
             CampoDinheiro(texto, { texto = it }, "Valor")
@@ -138,11 +141,11 @@ fun MetasScreen(vm: TreinadorViewModel, onBack: () -> Unit) {
     }
     apagando?.let { m ->
         AlertDialog(
-            onDismissRequest = { apagando = null },
+            onDismissRequest = { apagandoId = null },
             title = { Text("Apagar ${m.nome}?") },
             text = { Text("O histórico de depósitos dela também sai do app. O dinheiro guardado continua onde está.") },
-            confirmButton = { TextButton(onClick = { vm.apagarMeta(m.id); apagando = null }) { Text("Apagar") } },
-            dismissButton = { TextButton(onClick = { apagando = null }) { Text("Cancelar") } },
+            confirmButton = { TextButton(onClick = { vm.apagarMeta(m.id); apagandoId = null }) { Text("Apagar") } },
+            dismissButton = { TextButton(onClick = { apagandoId = null }) { Text("Cancelar") } },
         )
     }
 }

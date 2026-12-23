@@ -48,8 +48,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class ReviewViewModel(private val repository: TransactionRepository) : ViewModel() {
-    val pending: StateFlow<List<TransactionEntity>> = repository.observePending()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    /** null = ainda lendo o banco (não mostra "Nada para revisar" antes da hora). */
+    val pending: StateFlow<List<TransactionEntity>?> = repository.observePending()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     fun confirm(id: String) {
         viewModelScope.launch { repository.confirm(id) }
@@ -73,7 +74,8 @@ class ReviewViewModel(private val repository: TransactionRepository) : ViewModel
 @Composable
 fun ReviewScreen(onEdit: (String) -> Unit) {
     val vm = containerViewModel { ReviewViewModel(it.repository) }
-    val pending by vm.pending.collectAsStateWithLifecycle()
+    val pendentes by vm.pending.collectAsStateWithLifecycle()
+    val pending = pendentes.orEmpty()
     val snackbar = remember { SnackbarHostState() }
     val escopo = rememberCoroutineScope()
 
@@ -88,7 +90,9 @@ fun ReviewScreen(onEdit: (String) -> Unit) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        if (pending.isEmpty()) {
+        if (pendentes == null) {
+            // ainda lendo o banco
+        } else if (pending.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                 Text(
                     "Nada para revisar.\nOs gastos detectados nas notificações dos bancos aparecem aqui para você confirmar.",

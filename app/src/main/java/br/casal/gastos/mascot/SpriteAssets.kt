@@ -84,7 +84,8 @@ class AssetPuppetFiles(private val assets: AssetManager) : PuppetFiles {
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         return try {
-            assets.open(path).use { BitmapFactory.decodeStream(it, null, opts) }?.asImageBitmap()
+            assets.open(path).use { BitmapFactory.decodeStream(it, null, opts) }
+                ?.also { it.prepareToDraw() }?.asImageBitmap()
         } catch (e: Throwable) {
             null
         }

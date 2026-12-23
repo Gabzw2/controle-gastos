@@ -44,10 +44,6 @@ class MonthViewModel(private val repository: TransactionRepository) : ViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    val transactions: StateFlow<List<TransactionEntity>> = carregado
-        .map { it?.itens ?: emptyList() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
     fun shift(deltaMonths: Long) {
         _month.value = _month.value.plusMonths(deltaMonths)
     }
