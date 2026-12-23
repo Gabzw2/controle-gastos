@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone da barra de status: o Android usa só a transparência, por isso é uma silhueta (carteira com fecho vazado). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M5,4 L17,4 Q18.5,4 18.5,5.5 L18.5,6.2 L3.5,6.2 L3.5,5.5 Q3.5,4 5,4 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M4,7.6 L20,7.6 Q22,7.6 22,9.6 L22,18 Q22,20 20,20 L4,20 Q2,20 2,18 L2,9.6 Q2,7.6 4,7.6 Z M16.5,13.8 m-2.3,0 a2.3,2.3 0 1,0 4.6,0 a2.3,2.3 0 1,0 -4.6,0 Z" />
+</vector>
