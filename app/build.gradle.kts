@@ -63,6 +63,11 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true // Robolectric (banco e leitura de imagem)
+        }
+    }
 }
 
 kotlin {
@@ -103,6 +108,7 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
     // o android.jar dos testes JVM só tem stubs de org.json (lançam "not mocked"); usa a implementação real
     testImplementation("org.json:json:20231013")
 }
