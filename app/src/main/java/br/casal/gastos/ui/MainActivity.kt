@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import br.casal.gastos.core.treinador.RotaExterna
+import br.casal.gastos.notifications.EstadoLeitor
 import br.casal.gastos.ui.theme.GastosTheme
 import br.casal.gastos.update.AtualizacaoAutomatica
 
@@ -28,6 +29,11 @@ class MainActivity : ComponentActivity() {
                 AtualizacaoAutomatica()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        EstadoLeitor.religar(this)
     }
 
     override fun onNewIntent(intent: Intent) {

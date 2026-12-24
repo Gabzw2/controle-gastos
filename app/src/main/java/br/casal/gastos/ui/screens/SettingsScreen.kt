@@ -373,6 +373,8 @@ fun SettingsScreen(onOpenMascot: () -> Unit = {}, onOpenRotina: () -> Unit = {},
             )
             if (!accessEnabled) {
                 Button(onClick = { explicarAcesso = true }) { Text("Dar permissão") }
+            } else {
+                SituacaoLeitor()
             }
             HorizontalDivider()
             SecaoAvisosIgnorados()

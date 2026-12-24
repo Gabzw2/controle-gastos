@@ -12,6 +12,11 @@ class ListaIgnoradosTest {
         assertEquals(emptyList<Ignorado>(), ListaIgnorados.ler(""))
     }
 
+    @Test fun nomeDeAppComSeparadorNaoQuebraALista() {
+        val lista = listOf(Ignorado(1, "App|X", MotivoIgnorado.APP_FORA_DA_LISTA))
+        assertEquals("App X", ListaIgnorados.ler(ListaIgnorados.escrever(lista)).single().banco)
+    }
+
     @Test fun guardaSoOsUltimos50() {
         var lista = emptyList<Ignorado>()
         for (i in 1L..60L) lista = ListaIgnorados.somar(lista, aviso(i))

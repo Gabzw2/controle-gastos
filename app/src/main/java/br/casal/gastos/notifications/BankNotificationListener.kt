@@ -6,6 +6,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import br.casal.gastos.GastosApp
+import br.casal.gastos.core.AvisoDePix
 import br.casal.gastos.core.BankApps
 import br.casal.gastos.core.BankNotification
 import br.casal.gastos.core.NameQuality
@@ -29,6 +30,14 @@ class BankNotificationListener : NotificationListenerService() {
     companion object {
         private const val TAG = "BankNotifListener"
 
+        private val CONVERSAS = setOf(
+            Notification.CATEGORY_MESSAGE, Notification.CATEGORY_EMAIL, Notification.CATEGORY_SOCIAL, Notification.CATEGORY_CALL,
+        )
+        private val APPS_DE_CONVERSA = setOf(
+            "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "com.google.android.apps.messaging",
+            "com.samsung.android.messaging", "com.google.android.gm", "com.facebook.orca", "com.instagram.android",
+        )
+
         /** Na varredura inicial só entram notificações recentes (evita ressuscitar lançamentos apagados). */
         private const val SCAN_MAX_AGE_MILLIS = 2 * 60 * 60_000L
 
@@ -44,6 +53,7 @@ class BankNotificationListener : NotificationListenerService() {
     /** Ao conectar/religar, varre uma vez o que já está na barra (perdido enquanto o serviço estava fora). */
     override fun onListenerConnected() {
         super.onListenerConnected()
+        EstadoLeitor.conectado.value = true
         try {
             val atuais = activeNotifications ?: return
             val agora = System.currentTimeMillis()
@@ -57,6 +67,7 @@ class BankNotificationListener : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        EstadoLeitor.conectado.value = false
         try {
             requestRebind(ComponentName(this, BankNotificationListener::class.java))
         } catch (e: Exception) {
@@ -72,8 +83,12 @@ class BankNotificationListener : NotificationListenerService() {
         if (!prefs.captureEnabled) return
 
         val packageName = sbn.packageName ?: return
-        val banco = BankApps.bankNameFor(packageName) ?: return
         val app = applicationContext
+        val banco = BankApps.bankNameFor(packageName)
+        if (banco == null) {
+            anotarAppForaDaLista(sbn, packageName)
+            return
+        }
         fun ignorado(motivo: MotivoIgnorado) = RegistroIgnorados.anotar(app, Ignorado(sbn.postTime, banco, motivo))
 
         val notification = sbn.notification ?: return
@@ -83,7 +98,11 @@ class BankNotificationListener : NotificationListenerService() {
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
-        if (title.isBlank() && text.isBlank()) return
+        EstadoLeitor.anotarAviso(app, sbn.postTime, banco)
+        if (title.isBlank() && text.isBlank()) {
+            ignorado(MotivoIgnorado.SEM_VALOR)
+            return
+        }
 
         // Mesma notificação reapostada/atualizada (ou já vista na varredura): descarta antes do parser.
         when (recent.avaliar(sbn.key.orEmpty(), title, text, System.currentTimeMillis(), sbn.postTime)) {
@@ -103,7 +122,7 @@ class BankNotificationListener : NotificationListenerService() {
             return
         }
         if (parsed == null) {
-            ignorado(MotivoIgnorado.NAO_RECONHECIDO)
+            ignorado(if (AvisoDePix.semValor(title, text)) MotivoIgnorado.SEM_VALOR else MotivoIgnorado.NAO_RECONHECIDO)
             return
         }
 
@@ -136,7 +155,30 @@ class BankNotificationListener : NotificationListenerService() {
         }
     }
 
+    /**
+     * App que não está em [BankApps] mostrou um aviso de Pix com valor: anota só o nome do app, para dar para
+     * descobrir um banco que falta na lista. Conversas (WhatsApp, SMS, e-mail) ficam de fora.
+     */
+    private fun anotarAppForaDaLista(sbn: StatusBarNotification, packageName: String) {
+        if (packageName == applicationContext.packageName) return
+        val n = sbn.notification ?: return
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        if (n.category in CONVERSAS || packageName in APPS_DE_CONVERSA) return
+        val extras = n.extras ?: return
+        if (extras.containsKey(Notification.EXTRA_MESSAGES)) return
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        if (!AvisoDePix.temPixComValor(title, text)) return
+        val nome = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
+        } catch (e: Exception) {
+            packageName // Android 11+ pode esconder o nome de outros apps
+        }
+        RegistroIgnorados.anotar(applicationContext, Ignorado(sbn.postTime, nome, MotivoIgnorado.APP_FORA_DA_LISTA))
+    }
+
     override fun onDestroy() {
+        EstadoLeitor.conectado.value = false
         scope.cancel()
         super.onDestroy()
     }

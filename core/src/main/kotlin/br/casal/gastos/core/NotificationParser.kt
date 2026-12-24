@@ -83,15 +83,30 @@ object NotificationParser {
     private val paraMim = Regex("""\b(para voce|para (a )?sua conta|na sua conta)\b""")
     /** "Sua transferência para Ana foi enviada". */
     private val foiEnviado = Regex("""\b(pix|transferencia)\b.{0,60}\bfoi enviad[ao]\b""")
+    /** "Maria transferiu R$ 50 para você", "Maria fez um Pix pra você", "Maria te mandou R$ 50". */
+    private val alguemMandou = Regex(
+        """\b(transferiu|enviou|mandou|(fez|realizou) (um |uma )?(pix|transferencia))\b.{0,60}\b(para|pra) (voce|(a )?sua conta)\b|""" +
+            """\bte (enviou|mandou|transferiu|fez (um |uma )?(pix|transferencia))\b""",
+    )
+    private val euMandei = Regex("""\bvoce (enviou|transferiu|mandou|fez|realizou)\b""")
+    private val chegouPix = Regex("""\b(caiu|chegou) (um |uma |seu |sua )?(pix|transferencia)\b(?! (parcelado|automatico|garantido))""")
+    /** "Você fez um Pix de R$ 50", "Seu Pix ... foi concluído", "Pix feito". Só vale depois das palavras de ganho. */
+    private val pixSaiu = Regex(
+        """\bvoce (fez|realizou|mandou) (um |uma )?(pix|transferencia)\b|""" +
+            """\b(pix|transferencia) (feit|concluid)[oa]\b|""" +
+            """\b(pix|transferencia)\b.{0,60}\bfoi (feit|concluid|realizad|efetuad|enviad)[oa]\b""",
+    )
+    /** "Pix recebido no valor de 50,00": alguns avisos não trazem o "R$". */
+    private val valorSemCifrao = Regex("""(?i)\bvalor(?: de)?:?\s+(?=\d[\d.]*,\d{2}(?!\d))""")
     private val rendeu = Regex("""\b(dinheiro|saldo|conta|caixinha|cofrinho|porquinho)\b.{0,30}\brendeu\b|\brendeu r \d""")
     /** Onde o nome da loja/pessoa acaba e começa o que aconteceu com a transação. */
     private val fimDoNome = Regex(
         """(?i)[,;!?]|\s-\s|\s(?=(foi|está|esta|não|nao|recusad[ao]|negad[ao]|cancelad[ao]|estornad[ao]|agendad[ao]|""" +
-            """pendente|aprovad[ao])(?!\p{L}))""",
+            """pendente|aprovad[ao]|creditad[ao])(?!\p{L}))""",
     )
     private val naoEhNome = Regex("""(?i)^(R\$|sua|seu|conta|d[eé]bito|cr[eé]dito|dinheiro|fatura|boleto)(?!\p{L})""")
-    /** Sobra depois do nome nos avisos que só passaram a ser lidos agora (não mexe na chave dos antigos). */
-    private val sobraDoNome = Regex("""(?i)\s+(foi|via pix)(?!\p{L}).*$""")
+    /** O que sobra colado no nome: "Maria Silva foi enviado". */
+    private val sobraDoNome = Regex("""(?i)\s+(foi|via pix|creditad[ao])(?!\p{L}).*$""")
     private val expenseWords = listOf(
         "compra", "aprovada", "pagamento", "pago", "pagou", "pix enviado", "pix realizado", "pix efetuado",
         "transferencia enviada", "transferencia realizada", "transferiu", "enviou", "debito", "saque", "boleto",
@@ -109,7 +124,7 @@ object NotificationParser {
         RegexOption.IGNORE_CASE,
     )
     private val senderBeforeEnviou = Regex(
-        """^(.+?)\s+enviou\b""", RegexOption.IGNORE_CASE,
+        """^(.+?)\s+(?:te\s+)?(?:enviou|mandou|transferiu|fez um pix|fez uma transfer[eê]ncia)\b""", RegexOption.IGNORE_CASE,
     )
     // "em 3x de R$ 10,00", "3x R$ 10", "em 3 vezes de R$ 10,00", "em 3x"
     private val parcela = Regex(
@@ -122,7 +137,9 @@ object NotificationParser {
     fun parse(n: BankNotification): ParsedTransaction? {
         val bank = BankApps.bankNameFor(n.packageName) ?: return null
         val title = MoneyParser.normalizeSpaces(n.title).trim()
-        val text = MoneyParser.normalizeSpaces(n.text).trim()
+        val original = MoneyParser.normalizeSpaces(n.text).trim()
+        val text = if (MoneyParser.find("$title $original") != null) original
+            else original.replace(valorSemCifrao) { it.value + "R$ " }
         val full = "$title $text"
         val norm = CategoryGuesser.normalize(full)
         val cleaned = full.replace(parcela, " ").replace(Regex("\\s+"), " ").trim()
@@ -162,9 +179,14 @@ object NotificationParser {
             devolveu -> TransactionType.EXPENSE
             devolvido || refundWords.any { hasWord(frase, it) } -> TransactionType.INCOME
             enviouParaVoce.containsMatchIn(frase) -> TransactionType.INCOME
+            alguemMandou.containsMatchIn(frase) && !euMandei.containsMatchIn(frase) -> TransactionType.INCOME
             clara -> TransactionType.EXPENSE // compra/pagamento claro vence palavra de ganho
             foiEnviado.containsMatchIn(frase) && !paraMim.containsMatchIn(frase) -> TransactionType.EXPENSE
+            chegouPix.containsMatchIn(frase) -> TransactionType.INCOME
             rendimento || incomeWords.any { hasWord(frase, it) } -> TransactionType.INCOME
+            pixSaiu.containsMatchIn(frase) ->
+                if (paraMim.containsMatchIn(frase) && !euMandei.containsMatchIn(frase)) TransactionType.INCOME
+                else TransactionType.EXPENSE
             doBanco -> if (paraMim.containsMatchIn(frase)) TransactionType.INCOME else TransactionType.EXPENSE
             hasWord(frase, "enviou") && !voceEnviou.containsMatchIn(frase) -> TransactionType.INCOME // "Fulano enviou R$ 50"
             expenseWords.any { hasWord(frase, it) } -> TransactionType.EXPENSE
@@ -172,7 +194,7 @@ object NotificationParser {
         }
 
         var description = extractDescription(cleaned, title, text, type).ifBlank { title }
-        if (devolveu || devolvido || doBanco) description = description.replace(sobraDoNome, "")
+        description = description.replace(sobraDoNome, "")
         description = description.replace(Regex("\\s+"), " ").trim().take(60).trim().ifBlank { title.take(60) }
         val category = if (rendimento && type == TransactionType.INCOME) "Rendimentos"
             else CategoryGuesser.guess("$description $title", type)
